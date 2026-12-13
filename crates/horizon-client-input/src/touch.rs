@@ -305,6 +305,7 @@ pub struct TouchControls {
     debug: bool,
     /// The button currently being moved in the layout editor.
     editor_finger: Option<(u64, TouchButton)>,
+    editor_offset: [f32; 2],
 }
 
 impl Default for TouchControls {
@@ -322,6 +323,7 @@ impl Default for TouchControls {
             pause: None,
             debug: false,
             editor_finger: None,
+            editor_offset: [0.0; 2],
         }
     }
 }
@@ -334,6 +336,8 @@ impl TouchControls {
     /// Begin dragging a visible control in the layout editor.
     pub fn editor_start(&mut self, id: u64, at: [f32; 2]) -> Option<TouchButton> {
         let button = TouchButton::ALL.into_iter().find(|button| self.layout.button(*button).contains(at))?;
+        let rect = self.layout.button(button);
+        self.editor_offset = [at[0] - rect.x - rect.w / 2.0, at[1] - rect.y - rect.h / 2.0];
         self.editor_finger = Some((id, button));
         Some(button)
     }
@@ -342,15 +346,18 @@ impl TouchControls {
     pub fn editor_move(&self, id: u64, at: [f32; 2]) -> Option<(TouchButton, [f32; 2])> {
         let (finger, button) = self.editor_finger?;
         (finger == id).then_some((button, [
-            (at[0] / self.layout.width.max(1.0)).clamp(0.0, 1.0),
-            (at[1] / self.layout.height.max(1.0)).clamp(0.0, 1.0),
+            ((at[0] - self.editor_offset[0]) / self.layout.width.max(1.0)).clamp(0.0, 1.0),
+            ((at[1] - self.editor_offset[1]) / self.layout.height.max(1.0)).clamp(0.0, 1.0),
         ]))
     }
 
     /// Finish dragging a control.
     pub fn editor_end(&mut self, id: u64) -> Option<TouchButton> {
         if self.editor_finger.is_some_and(|(finger, _)| finger == id) {
-            self.editor_finger.take().map(|(_, button)| button)
+            self.editor_finger.take().map(|(_, button)| {
+                self.editor_offset = [0.0; 2];
+                button
+            })
         } else {
             None
         }
