@@ -15726,8 +15726,10 @@ fn run_loading(
     // The process working directory remains untouched until the worker has stopped.
     let menu = startup_menu::StartupMenu::new(&options, pack_error.as_deref())?;
     let settings = menu.selected_settings()?;
-    let (receiver, loader) =
-        startup_menu::spawn_loader(&options, &settings, &vanilla_root, started, &progress)?;
+    let game_dir = menu.selected_game_dir()?;
+    let (receiver, loader) = startup_menu::spawn_loader(
+        &options, &settings, &vanilla_root, &game_dir, started, &progress,
+    )?;
     let loading = Loading {
         window: None,
         renderer: None,
