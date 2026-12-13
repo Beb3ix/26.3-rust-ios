@@ -322,6 +322,17 @@ mod tests {
     }
 
     #[test]
+    fn selected_profile_survives_store_reopen() {
+        let temp = TestDir::new();
+        let store = ProfileStore::new(&temp.0);
+        let profile = store.create("Main", "26.3").unwrap();
+        assert_eq!(store.selected_id().unwrap(), None);
+        store.select(&profile.id).unwrap();
+        let reopened = ProfileStore::new(&temp.0);
+        assert_eq!(reopened.selected_id().unwrap(), Some(profile.id));
+    }
+
+    #[test]
     fn rejects_path_traversal_profile_ids() {
         assert!(validate_id("../other").is_err());
         assert!(validate_id("A_PROFILE").is_err());
