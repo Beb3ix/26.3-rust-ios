@@ -1201,7 +1201,18 @@ impl Loading {
                 let button_gap = 12.0;
                 let button_width = (content_width - button_gap) / 2.0;
                 if (left..=left + button_width).contains(&self.menu.cursor.0) {
-                    if self.menu.local_mods.iter().any(|item| item.id.as_deref() == Some(id.as_str()) && item.problem.is_none()) {
+                    let previous = self.menu.local_mods.iter()
+                        .find(|item| item.id.as_deref() == Some(id.as_str()))
+                        .cloned();
+                    let fresh = self.menu.profile_store.as_ref()
+                        .and_then(|store| self.menu.selected_profile.as_deref()
+                            .and_then(|profile| store.mods_dir(profile).ok()))
+                        .map(|dir| horizon_client::mod_list::discover_local(&dir, &self.settings.mods))
+                        .unwrap_or_default();
+                    let current = fresh.iter()
+                        .find(|item| item.id.as_deref() == Some(id.as_str()))
+                        .cloned();
+                    if previous == current && current.as_ref().is_some_and(|item| item.problem.is_none()) {
                         if !self.settings.mods.enabled.remove(&id) {
                             self.settings.mods.enabled.insert(id);
                         }
@@ -1211,8 +1222,12 @@ impl Loading {
                         self.menu.refresh_local_mods(&self.settings);
                         self.menu.profile_error = None;
                     } else {
-                        self.menu.pending_mod_toggle = None;
-                        self.menu.profile_error = Some("Пакет больше не доступен для включения.".into());
+                        self.menu.local_mods = fresh;
+                        self.menu.pending_mod_toggle = self.menu.local_mods.iter()
+                            .find(|item| item.id.as_deref() == Some(id.as_str()) && item.problem.is_none())
+                            .and_then(|item| item.id.clone());
+                        self.menu.mod_details_scroll = 0;
+                        self.menu.profile_error = Some("Пакет изменился после проверки. Проверьте обновлённые сведения.".into());
                     }
                 } else if (left + button_width + button_gap..=left + content_width).contains(&self.menu.cursor.0) {
                     self.menu.pending_mod_toggle = None;
