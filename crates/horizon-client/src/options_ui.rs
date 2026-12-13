@@ -1551,7 +1551,13 @@ impl OptionsUi {
             Page::Touch => {
                 let mut rows = vec![
                     Row::Buttons(
-                        button(0.0, 0.0, 310.0, Text::literal("Edit Touch Layout"), Act::ToggleTouchLayoutEdit),
+                        button(
+                            0.0,
+                            0.0,
+                            310.0,
+                            Text::literal(if s.touch.editing_layout { "Stop Editing Touch Layout" } else { "Edit Touch Layout" }),
+                            Act::ToggleTouchLayoutEdit,
+                        ),
                         None,
                     ),
                     Row::Buttons(
