@@ -257,6 +257,11 @@ impl TouchLayout {
     pub fn close(&self) -> Rect {
         Rect::new(self.width - self.right - 20.0, self.top, 20.0, 20.0)
     }
+    /// The editor's Done control, placed at the top-left so it never covers Pause.
+    pub fn editor_done(&self) -> Rect {
+        Rect::new(self.left, self.top, 28.0, 18.0)
+    }
+
     /// The button that hides the system keyboard, left of the close button: the iPhone's
     /// keyboard has no key of its own for it.
     pub fn keyboard_hide(&self) -> Rect {
