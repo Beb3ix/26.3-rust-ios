@@ -1555,16 +1555,16 @@ impl OptionsUi {
                             0.0,
                             0.0,
                             310.0,
-                            Text::literal(if s.touch.editing_layout { "Stop Editing Touch Layout" } else { "Edit Touch Layout" }),
+                            Text::literal(if s.touch.editing_layout { "Завершить настройку кнопок" } else { "Настроить расположение кнопок" }),
                             Act::ToggleTouchLayoutEdit,
                         ),
                         None,
                     ),
                     Row::Buttons(
-                        button(0.0, 0.0, 310.0, Text::literal("Reset Touch Layout"), Act::ResetTouchLayout),
+                        button(0.0, 0.0, 310.0, Text::literal("Сбросить расположение кнопок"), Act::ResetTouchLayout),
                         None,
                     ),
-                    Row::Note("Enable editing, close Options, then drag buttons to move them.".into()),
+                    Row::Note("Включите режим, закройте меню и перетаскивайте кнопки.".into()),
                 ];
                 rows.extend(pairs(&[
                     Opt::TouchLookSensitivity,
