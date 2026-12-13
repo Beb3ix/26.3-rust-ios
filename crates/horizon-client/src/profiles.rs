@@ -498,6 +498,7 @@ mod tests {
         let temp = TestDir::new();
         let store = ProfileStore::new(&temp.0);
         fs::write(temp.0.join("options.txt"), "lang:ru_ru").unwrap();
+        fs::write(temp.0.join("horizon-player.txt"), "name:OldPlayer42\n").unwrap();
         fs::create_dir_all(temp.0.join("saves/OldWorld")).unwrap();
         fs::write(temp.0.join("saves/OldWorld/level.dat"), "legacy world").unwrap();
         fs::create_dir_all(temp.0.join("horizon-mods")).unwrap();
@@ -507,9 +508,11 @@ mod tests {
         let copied = store.migrate_legacy_data(&profile.id).unwrap();
         let target = store.profile_dir(&profile.id).unwrap();
         assert!(copied.contains(&"options.txt".to_owned()));
+        assert!(copied.contains(&"horizon-player.txt".to_owned()));
         assert!(copied.contains(&"saves".to_owned()));
         assert!(copied.contains(&"horizon-mods".to_owned()));
         assert_eq!(fs::read_to_string(target.join("options.txt")).unwrap(), "lang:ru_ru");
+        assert_eq!(fs::read_to_string(target.join("horizon-player.txt")).unwrap(), "name:OldPlayer42\n");
         assert_eq!(fs::read_to_string(target.join("saves/OldWorld/level.dat")).unwrap(), "legacy world");
         assert_eq!(fs::read_to_string(target.join("horizon-mods/example.hmod")).unwrap(), "legacy mod");
         assert_eq!(fs::read_to_string(temp.0.join("options.txt")).unwrap(), "lang:ru_ru");
