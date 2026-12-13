@@ -15408,6 +15408,23 @@ impl Loading {
     fn finish(&mut self, loaded: Loaded) -> Result<Option<Game<'static>>> {
         let handoff_at = Instant::now();
         let mut options = self.options.take().ok_or("loading already finished")?;
+        if let (Some(store), Some(id)) =
+            (&self.menu.profile_store, &self.menu.selected_profile)
+        {
+            let profile_dir = store.profile_dir(id).map_err(std::io::Error::other)?;
+            std::fs::create_dir_all(profile_dir.join("saves"))?;
+            // The resource worker has completed; it is now safe to switch the
+            // process working directory for profile-owned game data.
+            std::env::set_current_dir(&profile_dir)?;
+            self.settings = Settings::load(&profile_dir.join("options.txt"));
+            self.menu.title = Some(Title::new(
+                profile_dir.join("saves"),
+                &self.menu.root,
+            ));
+            if let Some(title) = &mut self.menu.title {
+                title.last_server = self.settings.file.string("lastServer");
+            }
+        }
         options.resources = loaded.root.clone();
         // StartupMenu owns world selection until it can hand it to Game.
         options.world = None;
