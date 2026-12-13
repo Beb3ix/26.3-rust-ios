@@ -332,7 +332,7 @@ mod tests {
         let profile = store.create("Survival", "26.3").unwrap();
         assert_eq!(profile.minecraft_version, "26.3");
         assert_eq!(store.get(&profile.id).unwrap(), profile);
-        for dir in ["mods", "saves", "resourcepacks", "shaderpacks", "config"] {
+        for dir in ["horizon-mods", "saves", "resourcepacks", "shaderpacks", "config"] {
             assert!(store.profile_dir(&profile.id).unwrap().join(dir).is_dir());
         }
         assert_eq!(store.list().unwrap(), vec![profile]);
