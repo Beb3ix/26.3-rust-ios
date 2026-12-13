@@ -9,16 +9,18 @@ The information architecture takes inspiration from mobile Minecraft Java launch
 
 The target is a portrait-first iPhone interface, with adaptive layouts for iPad and landscape. The launcher is implemented in Rust and rendered through the project's existing wgpu/winit graphics path. It must not embed a web page or create a second GPU context. The game runtime remains the existing 26.3 client.
 
-## Navigation
+## Navigation and profile flow
 
-Persistent destinations:
-- **Главная** — selected runtime, account summary, resource readiness and primary Play action.
-- **Версии** — installed/available runtime list. Initially only the bundled 26.3 runtime is launchable.
-- **Моды** — future mod catalogue and build/profile composition. The tab is visible from the first launcher shell, but shows a clear planned-state page until a mobile-safe catalogue, compatibility checks, installation and rollback are implemented.
-- **Аккаунты** — Microsoft account status and sign-in entry point. Existing auth and ownership checks remain authoritative.
+The primary destination is **Сборки**, not a global Mods page. The player manages named instances and launches one selected instance.
+
+- **Главная** — selected build summary, account state, resource readiness and Play.
+- **Сборки** — list of profiles; create, duplicate, rename, choose and open a profile.
+- **Аккаунты** — Microsoft account status and sign-in entry point. Existing authentication and ownership checks remain authoritative.
 - **Настройки** — launcher preferences and links to actual game settings. No fake toggles.
 
-On compact phones, use a bottom navigation bar with safe-area inset. On wide screens, use a navigation rail. Keep the primary Play action prominent on Home.
+A profile detail view owns its Minecraft version, selected mods, resource packs, shader packs and game settings. The Mods catalogue is opened from inside the selected profile, so adding a mod changes only that profile. The first release offers only Minecraft Java 26.3, the only runtime currently integrated into this iOS client.
+
+On compact phones, use a bottom navigation bar with safe-area inset. On wide screens, use a navigation rail. Keep the primary Play action prominent on the selected profile and Home.
 
 ## Visual language
 
@@ -49,28 +51,30 @@ The launcher is a new UI layer, not a replacement game engine:
 
 This avoids introducing a second rendering stack into the current iOS process. A separate declarative toolkit may be reconsidered only if it can share the iOS lifecycle and renderer without a second event loop or GPU context.
 
-## Mods tab — future integration contract
+## Per-profile mods and compatibility
 
-The project already has a Horizon mod API/runtime foundation, but the iOS launcher does not yet provide a mobile mod catalogue or modpack builder. The future tab must not imply that installing arbitrary Java/Fabric/NeoForge JARs is supported.
+The project has a Horizon mod API/runtime foundation. A profile's mod list is part of that profile's manifest; there is no global mod selection shared by every build.
 
-Planned capabilities, only after implementation:
-1. Browse trusted, signed catalogue entries and view compatibility/API requirements.
-2. Select compatible Horizon mods and content packs for a named profile.
-3. Resolve dependencies and conflicts before applying changes.
-4. Stage changes transactionally; retain previous profile and allow rollback.
-5. Show permissions/capabilities before enabling code mods.
-6. Validate the selected profile against the installed runtime before Play.
+The manager must not imply that arbitrary Java/Fabric/NeoForge JARs execute natively. The client uses Horizon's own sandboxed WebAssembly mods and supported content/resource packs. Java mod ports or imported packs must go through the documented compatibility/porting pipeline; unsupported code must be refused with a clear explanation.
 
-The initial tab is informational only. Install controls stay disabled until these guarantees exist.
+Before enabling catalogue installation, implement:
+1. Search and project/version details from supported sources.
+2. Minecraft/runtime and Horizon mod API compatibility checks.
+3. Required dependency resolution and conflict detection.
+4. Download verification, signed Horizon registry checks and safe staging.
+5. Per-profile install/remove/update and rollback.
+6. Capability/permission disclosure before enabling code mods.
+7. A final profile validation before Play.
+
+The current profile model stores selected project/version IDs only. It does not yet download, install or execute mods.
 
 ## Current implementation in Rust
 
 `crates/horizon-client/src/launcher.rs` contains:
 - truthful runtime catalogue (bundled Java 26.3 only);
-- five primary destinations and navigation state;
-- explicit planned state for the Mods tab;
+- profile-first navigation destinations and state;
 - compact/regular/wide layout classes;
 - frame-rate-independent cubic ease-out motion;
 - unit tests for navigation, breakpoints, mod-tab gating and animation.
 
-This is the model layer, not yet the rendered launcher screen. The next milestone is drawing these states in the existing renderer and routing touch input to the navigation and Play action.
+This is the model layer, not yet the rendered launcher screen. `crates/horizon-client/src/profiles.rs` adds persistent profile storage, cloning, version validation and profile-scoped mod selections. The next milestone is rendering the profile list and creation flow, then connecting Play to the selected profile.
