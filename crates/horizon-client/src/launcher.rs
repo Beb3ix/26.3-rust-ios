@@ -34,56 +34,27 @@ pub const fn available_runtimes() -> &'static [RuntimeDescriptor] {
     &[CURRENT_RUNTIME]
 }
 
-/// Primary destinations in the mobile launcher.
+/// Primary destinations in the mobile launcher. Mods are configured inside
+/// each build rather than in a global, detached mods page.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LauncherTab {
     #[default]
     Home,
-    Versions,
-    Mods,
+    Builds,
     Accounts,
     Settings,
 }
 
 impl LauncherTab {
-    pub const ALL: [Self; 5] = [
-        Self::Home,
-        Self::Versions,
-        Self::Mods,
-        Self::Accounts,
-        Self::Settings,
-    ];
+    pub const ALL: [Self; 4] = [Self::Home, Self::Builds, Self::Accounts, Self::Settings];
 
     pub const fn label(self) -> &'static str {
         match self {
             Self::Home => "Главная",
-            Self::Versions => "Версии",
-            Self::Mods => "Моды",
+            Self::Builds => "Сборки",
             Self::Accounts => "Аккаунты",
             Self::Settings => "Настройки",
         }
-    }
-}
-
-/// The mods destination is visible from day one, but deliberately non-interactive
-/// until a real mobile-compatible catalogue and install pipeline exist.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ModsPageState {
-    #[default]
-    Planned,
-}
-
-impl ModsPageState {
-    pub const fn title(self) -> &'static str {
-        "Моды"
-    }
-
-    pub const fn message(self) -> &'static str {
-        "Каталог модов появится в будущих обновлениях. Здесь можно будет выбирать моды и собирать собственную конфигурацию."
-    }
-
-    pub const fn is_install_enabled(self) -> bool {
-        false
     }
 }
 
@@ -102,8 +73,8 @@ impl LauncherState {
         }
     }
 
-    pub fn is_mods_page(&self) -> bool {
-        self.tab == LauncherTab::Mods
+    pub fn is_builds_page(&self) -> bool {
+        self.tab == LauncherTab::Builds
     }
 }
 
@@ -216,17 +187,10 @@ mod tests {
     #[test]
     fn launcher_navigation_remembers_previous_tab() {
         let mut state = LauncherState::default();
-        state.select(LauncherTab::Mods);
-        assert_eq!(state.tab, LauncherTab::Mods);
+        state.select(LauncherTab::Builds);
+        assert_eq!(state.tab, LauncherTab::Builds);
         assert_eq!(state.previous_tab, LauncherTab::Home);
-        assert!(state.is_mods_page());
-    }
-
-    #[test]
-    fn mods_are_visible_but_cannot_be_installed_yet() {
-        assert_eq!(LauncherTab::ALL[2], LauncherTab::Mods);
-        assert!(!ModsPageState::Planned.is_install_enabled());
-        assert!(ModsPageState::Planned.message().contains("будущих обновлениях"));
+        assert!(state.is_builds_page());
     }
 
     #[test]
