@@ -1071,7 +1071,10 @@ impl Loading {
                         return;
                     };
                     let result = store.delete(&id);
-                    self.menu.profiles = store.list().unwrap_or_default();
+                    match store.list() {
+                        Ok(profiles) => self.menu.profiles = profiles,
+                        Err(error) => self.menu.profile_error = Some(format!("Не удалось обновить список сборок: {error}")),
+                    }
                     self.menu.selected_profile = store.selected_id().ok().flatten();
                     self.menu.profile_scroll = self.menu.profile_scroll.min(self.menu.profiles.len().saturating_sub(1));
                     if let Some(selected) = self.menu.selected_profile.as_deref() {
