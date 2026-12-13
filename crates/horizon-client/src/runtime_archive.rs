@@ -40,6 +40,17 @@ struct Asset {
 pub fn install_pinned_github_release_resources(
     data_dir: impl AsRef<Path>,
 ) -> Result<u64, String> {
+    install_pinned_github_release_resources_with_progress(data_dir, |_, _| {})
+}
+
+/// Same pinned installer with byte-level download progress for the launcher UI.
+pub fn install_pinned_github_release_resources_with_progress<F>(
+    data_dir: impl AsRef<Path>,
+    on_progress: F,
+) -> Result<u64, String>
+where
+    F: FnMut(u64, u64),
+{
     let api = format!(
         "https://api.github.com/repos/{OWNER}/{REPOSITORY}/releases/tags/{RELEASE_TAG}"
     );
@@ -75,10 +86,13 @@ pub fn install_pinned_github_release_resources(
     {
         return Err("Архив в GitHub Release не совпадает с закреплённой версией.".into());
     }
-    install_archive(&asset.browser_download_url, data_dir.as_ref())
+    install_archive(&asset.browser_download_url, data_dir.as_ref(), on_progress)
 }
 
-fn install_archive(url: &str, data_dir: &Path) -> Result<u64, String> {
+fn install_archive<F>(url: &str, data_dir: &Path, mut on_progress: F) -> Result<u64, String>
+where
+    F: FnMut(u64, u64),
+{
     fs::create_dir_all(data_dir).map_err(|e| format!("Папка данных приложения: {e}"))?;
     let root = fs::canonicalize(data_dir).map_err(|e| e.to_string())?;
     // Include the process and wall-clock identity so an interrupted install from
@@ -118,6 +132,7 @@ fn install_archive(url: &str, data_dir: &Path) -> Result<u64, String> {
             .map_err(|e| format!("Создание временного архива: {e}"))?;
         let mut hash = Sha256::new();
         let mut total = 0u64;
+        let mut last_reported = 0u64;
         let mut buffer = [0u8; 128 * 1024];
         loop {
             let count = input.read(&mut buffer).map_err(|e| format!("Загрузка прервана: {e}"))?;
@@ -126,7 +141,12 @@ fn install_archive(url: &str, data_dir: &Path) -> Result<u64, String> {
             if total > ARCHIVE_SIZE { return Err("Загруженный архив больше ожидаемого.".into()); }
             hash.update(&buffer[..count]);
             output.write_all(&buffer[..count]).map_err(|e| format!("Запись архива: {e}"))?;
+            if total.saturating_sub(last_reported) >= 1024 * 1024 {
+                on_progress(total, ARCHIVE_SIZE);
+                last_reported = total;
+            }
         }
+        on_progress(total, ARCHIVE_SIZE);
         output.sync_all().map_err(|e| format!("Сохранение архива: {e}"))?;
         drop(output);
         if total != ARCHIVE_SIZE {
