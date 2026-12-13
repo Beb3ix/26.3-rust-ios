@@ -53,6 +53,12 @@ fn launcher_mod_detail_button_y(height: f32) -> f32 {
     height - 58.0 - 42.0 - 12.0
 }
 
+fn launcher_mod_detail_visible_lines(height: f32) -> usize {
+    let list_top = 142.0;
+    let bottom = launcher_mod_detail_button_y(height) - 24.0;
+    ((bottom - list_top).max(0.0) / 12.0).floor() as usize
+}
+
 fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
     let section_y = if height < 390.0 { 192.0 } else { 216.0 };
     let button_y = if height < 500.0 {
@@ -920,7 +926,7 @@ impl Loading {
                         if let Some(item) = self.menu.local_mods.iter().find(|item| item.id.as_deref() == Some(id)) {
                             let content_width = (batch.width - 40.0).clamp(280.0, 560.0);
                             let lines = local_mod_detail_lines(item, &self.gui.as_ref().unwrap().atlas, content_width - 24.0);
-                            let visible = ((batch.height - 236.0).max(0.0) / 12.0).floor() as usize;
+                            let visible = launcher_mod_detail_visible_lines(batch.height);
                             let max_scroll = lines.len().saturating_sub(visible.max(1));
                             if amount > 0.0 {
                                 self.menu.mod_details_scroll = self.menu.mod_details_scroll.saturating_sub(amount.ceil() as usize);
@@ -1673,7 +1679,7 @@ impl Loading {
             let line_height = 12.0;
             let button_y = launcher_mod_detail_button_y(height);
             let bottom = button_y - 24.0;
-            let visible = ((bottom - list_top).max(0.0) / line_height).floor() as usize;
+            let visible = launcher_mod_detail_visible_lines(height);
             let max_scroll = lines.len().saturating_sub(visible.max(1));
             let scroll = self.menu.mod_details_scroll.min(max_scroll);
             for (index, line) in lines.iter().skip(scroll).take(visible.max(1)).enumerate() {
@@ -1960,6 +1966,10 @@ mod tests {
 
             let mod_detail_button_y = launcher_mod_detail_button_y(height);
             assert!(mod_detail_button_y + 42.0 <= navigation_top - 12.0);
+            assert_eq!(
+                launcher_mod_detail_visible_lines(height),
+                ((mod_detail_button_y - 24.0 - 142.0).max(0.0) / 12.0).floor() as usize
+            );
         }
     }
 
