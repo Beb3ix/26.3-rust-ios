@@ -115,6 +115,21 @@ impl StartupMenu {
         Ok(menu)
     }
 
+    /// Settings for the selected profile, loaded before the resource worker starts.
+    /// This keeps resource-pack and mod selection in sync with the profile that will launch.
+    pub(super) fn selected_settings(&self) -> Result<Settings> {
+        let (Some(store), Some(id)) = (&self.profile_store, &self.selected_profile) else {
+            return Ok(Settings::default());
+        };
+        let path = store.options_path(id).map_err(std::io::Error::other)?;
+        Ok(Settings::load(&path))
+    }
+
+    fn selected_game_path(&self, name: &str) -> Option<PathBuf> {
+        let (store, id) = (self.profile_store.as_ref()?, self.selected_profile.as_deref()?);
+        store.game_path(id, name).ok()
+    }
+
     pub(super) fn set_root(&mut self, root: PathBuf, settings: &Settings) {
         horizon_client::ui::load_metadata(&root);
         horizon_client::lang::set(horizon_client::lang::Language::load(
@@ -385,7 +400,8 @@ impl Loading {
                 horizon_client::options_file::V::Str(title.last_server.clone()),
             );
         }
-        self.settings.save(&Game::options_path());
+        let path = self.menu.selected_game_path("options.txt").unwrap_or_else(Game::options_path);
+        self.settings.save(&path);
     }
 
     fn open_menu_options(&mut self, page: Page) {
@@ -422,24 +438,27 @@ impl Loading {
                     self.menu.reload_packs = true;
                 }
                 Event::OpenPackFolder => {
-                    let dir = packs::packs_dir();
+                    let dir = self.menu.selected_game_path("resourcepacks").unwrap_or_else(packs::packs_dir);
                     let _ = std::fs::create_dir_all(&dir);
                     packs::open_folder(&dir);
                 }
                 Event::OpenModFolder => {
-                    let dir = Game::options_path().with_file_name(horizon_client::mod_list::DIR);
+                    let dir = self.menu.selected_game_path(horizon_client::mod_list::DIR)
+                        .unwrap_or_else(|| Game::options_path().with_file_name(horizon_client::mod_list::DIR));
                     let _ = std::fs::create_dir_all(&dir);
                     packs::open_folder(&dir);
                 }
                 // The account screen needs the game: its options open once it has loaded.
                 Event::Account => {}
                 Event::ListShaderPacks => {
-                    self.settings.shader_packs =
-                        horizon_client::shader_pack_list::scan(&Game::shader_packs_dir());
+                    let dir = self.menu.selected_game_path(horizon_client::shader_pack_list::DIR)
+                        .unwrap_or_else(Game::shader_packs_dir);
+                    self.settings.shader_packs = horizon_client::shader_pack_list::scan(&dir);
                 }
                 Event::ShaderPack => self.save_menu_settings(),
                 Event::OpenShaderPackFolder => {
-                    let dir = Game::shader_packs_dir();
+                    let dir = self.menu.selected_game_path(horizon_client::shader_pack_list::DIR)
+                        .unwrap_or_else(Game::shader_packs_dir);
                     let _ = std::fs::create_dir_all(&dir);
                     packs::open_folder(&dir);
                 }
@@ -843,8 +862,15 @@ impl Loading {
                 if let Some(store) = &self.menu.profile_store {
                     match store.select(&id) {
                         Ok(()) => {
-                            self.menu.selected_profile = Some(id);
+                            self.menu.selected_profile = Some(id.clone());
+                            self.settings = match self.menu.profile_store.as_ref()
+                                .and_then(|store| store.options_path(&id).ok()) {
+                                Some(path) => Settings::load(&path),
+                                None => Settings::default(),
+                            };
+                            self.menu.reload_packs = true;
                             self.menu.profile_error = None;
+                            self.apply_menu_settings();
                         }
                         Err(error) => self.menu.profile_error = Some(error),
                     }
