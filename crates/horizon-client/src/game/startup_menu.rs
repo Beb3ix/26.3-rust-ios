@@ -84,7 +84,10 @@ impl StartupMenu {
         };
         self.local_mods = self.profile_store.as_ref()
             .and_then(|store| store.mods_dir(&id).ok())
-            .map(|dir| horizon_client::mod_list::discover_local(&dir, &settings.mods))
+            .map(|dir| {
+                let _ = std::fs::create_dir_all(&dir);
+                horizon_client::mod_list::discover_local(&dir, &settings.mods)
+            })
             .unwrap_or_default();
         self.local_mods_profile = Some(id);
         self.local_mod_scroll = 0;
