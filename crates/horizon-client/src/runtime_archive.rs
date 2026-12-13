@@ -35,9 +35,9 @@ struct Asset {
 
 /// Downloads the pinned resource archive, verifies its exact size and SHA-256,
 /// safely extracts it, locates horizon-resources.json, then atomically publishes
-/// that directory as <profile>/resources.
+/// that directory as <data directory>/resources.
 pub fn install_pinned_github_release_resources(
-    profile_dir: impl AsRef<Path>,
+    data_dir: impl AsRef<Path>,
 ) -> Result<u64, String> {
     let api = format!(
         "https://api.github.com/repos/{OWNER}/{REPOSITORY}/releases/tags/{RELEASE_TAG}"
@@ -74,12 +74,12 @@ pub fn install_pinned_github_release_resources(
     {
         return Err("Архив в GitHub Release не совпадает с закреплённой версией.".into());
     }
-    install_archive(&asset.browser_download_url, profile_dir.as_ref())
+    install_archive(&asset.browser_download_url, data_dir.as_ref())
 }
 
-fn install_archive(url: &str, profile: &Path) -> Result<u64, String> {
-    fs::create_dir_all(profile).map_err(|e| format!("Папка сборки: {e}"))?;
-    let root = fs::canonicalize(profile).map_err(|e| e.to_string())?;
+fn install_archive(url: &str, data_dir: &Path) -> Result<u64, String> {
+    fs::create_dir_all(data_dir).map_err(|e| format!("Папка данных приложения: {e}"))?;
+    let root = fs::canonicalize(data_dir).map_err(|e| e.to_string())?;
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     let zip_path = root.join(format!(".horizon-resources-{id}.zip.part"));
     let stage = root.join(format!(".horizon-resources-{id}.staging"));
