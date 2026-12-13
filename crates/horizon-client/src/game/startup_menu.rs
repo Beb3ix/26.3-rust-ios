@@ -753,39 +753,11 @@ impl Loading {
                         Err(error) => self.menu.profile_error = Some(error),
                     }
                 }
-            } else if let (Some(store), Some(id)) =
-                (&self.menu.profile_store, &self.menu.selected_profile)
-            {
-                match store.profile_dir(id) {
-                    Ok(profile_dir) => {
-                        let setup = std::fs::create_dir_all(&profile_dir)
-                            .and_then(|_| std::fs::create_dir_all(profile_dir.join("saves")));
-                        match setup {
-                            Err(error) => self.menu.profile_error = Some(error.to_string()),
-                            Ok(()) => match std::env::set_current_dir(&profile_dir) {
-                                Err(error) => self.menu.profile_error = Some(format!(
-                                    "Не удалось открыть папку сборки: {error}"
-                                )),
-                                Ok(()) => {
-                                    // Each profile now owns options.txt and saves/.
-                                    // Shared resources and account credentials stay outside it.
-                                    self.settings = Settings::load(&profile_dir.join("options.txt"));
-                                    self.menu.title = Some(Title::new(
-                                        profile_dir.join("saves"),
-                                        &self.menu.root,
-                                    ));
-                                    if let Some(title) = &mut self.menu.title {
-                                        title.last_server = self.settings.file.string("lastServer");
-                                    }
-                                    self.menu.profiles_open = false;
-                                    self.menu.profile_error = None;
-                                    self.apply_menu_settings();
-                                }
-                            },
-                        }
-                    }
-                    Err(error) => self.menu.profile_error = Some(error),
-                }
+            } else if self.menu.selected_profile.is_some() {
+                // Activate only after the resource worker has finished. Changing
+                // the process CWD while it is loading could redirect its paths.
+                self.menu.profiles_open = false;
+                self.menu.profile_error = None;
             }
         }
     }
