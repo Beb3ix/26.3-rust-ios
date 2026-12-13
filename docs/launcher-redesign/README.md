@@ -100,6 +100,11 @@ These changes have not yet been verified by an iOS build. The final validation r
 - A dedicated native iOS touch-layout editor, graphics diagnostics dashboard, and a tested return-to-launcher lifecycle.
 - On-device verification of install, launch, account sign-in, pack reload and profile switching.
 
-## Immediate next engineering task
+## Immediate next engineering tasks
 
-The profile-first startup screen and profile working-directory handoff are now implemented. Continue with a path-consumer audit: find any absolute or app-global reads/writes for saves, settings, mods, resource packs and shader packs that bypass the selected profile. Keep `Documents/resources` and authentication/session storage shared. Add regression tests before migrating any legacy global data; migration must copy only into empty profile destinations and must never overwrite or delete the original.
+1. Add a per-profile local mod manager for installed `.hmod` packages, using the existing `horizon-mods/` directory and `horizon-mods.txt` enablement model. Keep catalogue downloads separate until the legitimate package source and version compatibility checks are integrated.
+2. Add profile deletion with an explicit confirmation step and a guard that prevents deleting the last profile.
+3. Complete the touch-layout editor milestone with one persisted layout model shared by HUD rendering and hit-testing.
+4. Add focused Rust tests and formatting checks, then run one final iOS IPA build only after the remaining launcher work is complete.
+
+The selected-profile path audit is now implemented. Keep `Documents/resources` and Microsoft authentication/session storage shared. Legacy migration must copy only into empty destinations and must never overwrite or delete the original data.
