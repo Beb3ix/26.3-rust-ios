@@ -63,7 +63,12 @@ pub(super) struct StartupMenu {
 
 impl StartupMenu {
     pub fn new(options: &Options, pack_error: Option<&str>) -> Result<Self> {
-        let pending = if let Some(address) = &options.server {
+        // An iOS app launch must always land in the launcher. Quick-play
+        // arguments are retained for desktop/CLI use, but must never bypass
+        // the mobile launcher's explicit Play action.
+        let pending = if cfg!(target_os = "ios") {
+            None
+        } else if let Some(address) = &options.server {
             Some(PendingWorldEntry::Server {
                 address: address.clone(),
                 // Filled from the selected profile after its ID is resolved below.
@@ -634,7 +639,16 @@ impl Loading {
                 ..
             } if self.menu.profiles_open => {
                 if state == ElementState::Pressed {
-                    self.profile_manager_click();
+                    // Tapping anywhere outside the active editor dismisses the
+                    // iOS software keyboard without discarding the text. A
+                    // second tap can reopen it from the edit action.
+                    if self.menu.profile_name_edit.is_some() {
+                        if let Some(window) = &self.window {
+                            window.set_ime_allowed(false);
+                        }
+                    } else {
+                        self.profile_manager_click();
+                    }
                 }
             }
             WindowEvent::MouseInput {
