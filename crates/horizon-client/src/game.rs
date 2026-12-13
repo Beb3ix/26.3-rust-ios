@@ -15722,9 +15722,12 @@ fn run_loading(
     started: Instant,
 ) -> Result<()> {
     let progress = Progress::new();
+    // Resolve the selected profile before the worker reads resource-pack and mod settings.
+    // The process working directory remains untouched until the worker has stopped.
+    let menu = startup_menu::StartupMenu::new(&options, pack_error.as_deref())?;
+    let settings = menu.selected_settings()?;
     let (receiver, loader) =
         startup_menu::spawn_loader(&options, &settings, &vanilla_root, started, &progress)?;
-    let menu = startup_menu::StartupMenu::new(&options, pack_error.as_deref())?;
     let loading = Loading {
         window: None,
         renderer: None,
