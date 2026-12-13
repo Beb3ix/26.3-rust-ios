@@ -157,8 +157,7 @@ impl StartupMenu {
                 create: None,
             },
             Action::Create {
-                folder,
-                name,
+                folder,                name,
                 seed,                creative,
                 options,
             } => PendingWorldEntry::Local {
@@ -317,8 +316,7 @@ impl Loading {
         self.restart_menu_resources()
     }
     pub(super) fn apply_menu_settings(&mut self) {
-        if let Some(renderer) = &mut self.renderer {
-            renderer.gamma = self.settings.gamma;            renderer.set_present_mode(self.settings.vsync, self.settings.horizon.present_mode);
+        if let Some(renderer) = &mut self.renderer {            renderer.gamma = self.settings.gamma;            renderer.set_present_mode(self.settings.vsync, self.settings.horizon.present_mode);
         }
         horizon_client::hud::GUI_SCALE.store(self.settings.gui_scale, Ordering::Relaxed);
         if let Some(gui) = &mut self.gui {
@@ -478,7 +476,6 @@ impl Loading {
             }
         }
         self.save_menu_address();    }
-
     pub(super) fn menu_event(
         &mut self,
         event_loop: &ActiveEventLoop,
@@ -637,8 +634,7 @@ impl Loading {
                         self.menu.profile_scroll = self.menu.profile_scroll.saturating_sub(amount.ceil() as usize);
                     } else if amount < 0.0 {
                         self.menu.profile_scroll = self.menu.profile_scroll.saturating_add((-amount).ceil() as usize).min(max_scroll);
-                    }
-                } else if let Some(title) = &mut self.menu.title {
+                    }                } else if let Some(title) = &mut self.menu.title {
                     title.scroll_worlds(amount, self.menu.cursor, (batch.width, batch.height));
                 }
             }
@@ -726,7 +722,8 @@ impl Loading {
         if self.menu.cursor.1 >= list_top {
             let visible = ((height - 245.0).max(0.0) / (card_height + card_gap)).floor() as usize;
             let row = ((self.menu.cursor.1 - list_top) / (card_height + card_gap)).floor() as usize;
-            let index = self.menu.profile_scroll + row;
+            let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
+            let index = self.menu.profile_scroll.min(max_scroll) + row;
             if self.menu.cursor.0 >= left
                 && self.menu.cursor.0 <= left + content_width
                 && index < self.menu.profiles.len()
@@ -797,8 +794,7 @@ impl Loading {
     fn draw_profile_manager(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
-        batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));
-        batch.text(atlas, "МОИ СБОРКИ", 28.0, 42.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+        batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));        batch.text(atlas, "МОИ СБОРКИ", 28.0, 42.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
         batch.text(atlas, "Независимые профили Minecraft", 28.0, 66.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
@@ -957,8 +953,7 @@ mod tests {
             focus: 0,
             options: Default::default(),
         };
-        title.type_text("My world");
-        loading.set_ui(gui(&root), root);
+        title.type_text("My world");        loading.set_ui(gui(&root), root);
         let action = loading.menu.title.as_ref().unwrap().create_action();
         loading.menu.queue_entry(action, "Player".into());
         assert!(
