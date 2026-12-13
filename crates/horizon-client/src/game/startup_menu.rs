@@ -1540,8 +1540,48 @@ impl Loading {
         };
         batch.text(atlas, &format!("Профиль: {}", profile.name), left, 68.0,
             horizon_client::hud::rgba(155, 166, 184, 255), false);
-        batch.text(atlas, "Нажмите на пакет, чтобы включить или выключить его.", left, 90.0,
+        batch.text(atlas, "Выберите пакет, чтобы сначала проверить его разрешения.", left, 90.0,
             horizon_client::hud::rgba(155, 166, 184, 255), false);
+        if let Some(id) = self.menu.pending_mod_toggle.as_deref() {
+            let Some(item) = self.menu.local_mods.iter().find(|item| item.id.as_deref() == Some(id)) else {
+                batch.text(atlas, "Пакет больше не найден. Вернитесь к списку.", left, 128.0,
+                    horizon_client::hud::rgba(255, 145, 145, 255), false);
+                return;
+            };
+            let title = format!("{}  ·  {}", item.title, item.version.as_deref().unwrap_or("версия не указана"));
+            batch.text(atlas, &title.chars().take(52).collect::<String>(), left, 108.0,
+                horizon_client::hud::rgba(245, 247, 252, 255), true);
+            let detail_width = content_width - 24.0;
+            let lines = local_mod_detail_lines(item, atlas, detail_width);
+            let list_top = 132.0;
+            let line_height = 12.0;
+            let bottom = height - 94.0;
+            let visible = ((bottom - list_top).max(0.0) / line_height).floor() as usize;
+            let max_scroll = lines.len().saturating_sub(visible.max(1));
+            let scroll = self.menu.mod_details_scroll.min(max_scroll);
+            for (index, line) in lines.iter().skip(scroll).take(visible.max(1)).enumerate() {
+                batch.text_styled(atlas, line, left + 12.0, list_top + index as f32 * line_height,
+                    horizon_client::hud::rgba(205, 214, 228, 255), false);
+            }
+            if lines.len() > visible.max(1) {
+                batch.text(atlas, &format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1),
+                    left + content_width - 120.0, bottom + 8.0,
+                    horizon_client::hud::rgba(125, 138, 158, 255), false);
+            }
+            let button_y = height - 68.0;
+            let button_gap = 12.0;
+            let button_width = (content_width - button_gap) / 2.0;
+            batch.fill(atlas, left, button_y, button_width, 42.0,
+                horizon_client::hud::rgba(39, 68, 105, 255));
+            batch.fill(atlas, left + button_width + button_gap, button_y, button_width, 42.0,
+                horizon_client::hud::rgba(42, 48, 61, 255));
+            let action = if item.enabled { "ОТКЛЮЧИТЬ" } else { "ВКЛЮЧИТЬ" };
+            batch.text(atlas, action, left + 12.0, button_y + 25.0,
+                horizon_client::hud::rgba(245, 247, 252, 255), true);
+            batch.text(atlas, "НАЗАД", left + button_width + button_gap + 12.0, button_y + 25.0,
+                horizon_client::hud::rgba(205, 214, 228, 255), true);
+            return;
+        }
         let list_top = 112.0;
         let row_height = 72.0;
         let row_gap = 8.0;
@@ -1584,13 +1624,12 @@ impl Loading {
             };
             batch.text(atlas, status, left + content_width - 88.0, y + 20.0, status_color, true);
             if item.problem.is_none() {
-                let permissions = if item.capabilities.is_empty() {
-                    "без дополнительных разрешений".to_owned()
+                let detail = if item.capabilities.is_empty() {
+                    format!("{} · без дополнительных разрешений", item.side)
                 } else {
-                    item.capabilities.join(", ")
+                    format!("{} · {} разрешений · нажмите для просмотра", item.side, item.capabilities.len())
                 };
-                let detail = format!("{} · {}", item.side, permissions);
-                batch.text(atlas, &detail.chars().take(52).collect::<String>(), left + 12.0, y + 48.0,
+                batch.text(atlas, &detail.chars().take(56).collect::<String>(), left + 12.0, y + 48.0,
                     horizon_client::hud::rgba(165, 177, 195, 255), false);
             }
         }
