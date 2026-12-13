@@ -96,3 +96,19 @@ Example manifest shape:
 3. Add safe mod catalogue integration, dependency resolution, checksums/signatures and rollback.
 4. Audit absolute-path and app-global storage consumers that may bypass the selected profile.
 5. Add on-device verification of profile switching, saves, settings, packs and mods.
+
+## GitHub Releases download source
+
+The verified downloader can resolve a manifest asset from a public GitHub Release without a Cloudflare account, API token or payment card:
+
+- `fetch_latest_github_release_manifest(owner, repository, asset_name)` selects the latest published stable release.
+- `fetch_github_release_manifest(owner, repository, tag, asset_name)` selects a pinned release tag.
+- The selected release must contain the named JSON manifest asset. Its file entries point to HTTPS GitHub release asset URLs and include exact byte sizes and SHA-256 hashes.
+- The downloader verifies every downloaded file before publishing it into the profile directory. It rejects unsafe paths, unexpected sizes and hash mismatches.
+
+For example, a separate public repository such as `OWNER/minecraft-runtime-files` can publish a release containing `manifest.json` and the runtime files. The app can request the latest release or pin a known tag. The repository hosting the app does not have to be the file source.
+
+GitHub Release assets are limited to 2 GiB per individual file. Split larger archives into smaller independently hashed assets. GitHub's unauthenticated REST API is rate-limited, so the app should cache release metadata rather than query it repeatedly.
+
+This is source resolution and verified transport only: the launcher UI does not yet invoke it automatically, and no Minecraft runtime files have been published as release assets.
+
