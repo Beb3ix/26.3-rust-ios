@@ -15792,14 +15792,15 @@ fn ensure_ios_runtime_resources(root: &std::path::Path) -> Result<()> {
         path.join("horizon-resources.json").is_file()
             && path.join("block-behaviours.json").is_file()
     };
-    if complete(root) {
-        return Ok(());
-    }
-
     let data_dir = root
         .parent()
         .ok_or("iOS resources path has no application data directory")?;
     let setup_note = data_dir.join("PUT RESOURCES HERE.txt");
+    if complete(root) {
+        let _ = std::fs::remove_file(setup_note);
+        return Ok(());
+    }
+
     log::info!("Horizon: prepared resources are missing; installing the pinned runtime archive");
     horizon_client::runtime_archive::install_pinned_github_release_resources(data_dir)
         .map_err(|error| -> Box<dyn std::error::Error> {
