@@ -55,7 +55,7 @@ Turn the current one-screen iOS game app into a profile-first mobile launcher. T
 
 ### M2 — Touch layout editor
 - Define a serializable touch-layout model with schema version and defaults.
-- Add edit mode, drag handles, reset, scale/opacity controls and presets.
+- Add edit mode, drag controls, reset, and scale/opacity controls; presets are optional follow-up work.
 - Validate safe-area bounds and prevent overlapping critical controls.
 - Connect the model to both HUD drawing and input hit-testing (one source of truth).
 - Exit criteria: custom layout survives app restart and controls still hit the correct actions.
