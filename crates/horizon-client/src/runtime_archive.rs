@@ -395,7 +395,6 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
     #[test]
-    #[test]
     fn resumes_a_partial_archive_with_an_http_range() {
         use std::{net::TcpListener, thread};
 
@@ -498,6 +497,7 @@ mod tests {
         assert!(!is_expected_content_range("bytes 100-999/1001", 100, 1000));
     }
 
+    #[test]
     fn release_constants_are_consistent() {
         assert_eq!(ARCHIVE_ASSET, "26.3.3.zip");
         assert_eq!(ARCHIVE_SIZE, 895_192_012);
