@@ -59,7 +59,7 @@ pub(super) struct StartupMenu {
     account_sign_in: Option<horizon_account::SignIn>,
     #[cfg(target_os = "ios")]
     account_error: Option<String>,
-    resource_install: Option<Receiver<Result<u64, String>>>,
+    resource_install: Option<Receiver<std::result::Result<u64, String>>>,
     resource_install_status: Option<String>,
 }
 
