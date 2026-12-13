@@ -88,7 +88,7 @@ The profile-first startup screen and the first profile path audit are now implem
 - Startup settings, resource-pack selection, mod selection and shader-pack discovery are loaded from the selected profile.
 - Changing the selected profile while the loading screen is open updates its settings and restarts resource preparation against that profile.
 - Launcher edits and pack-folder actions write to the selected profile rather than the old global game directory.
-- Derived registry caches and Discord presence preferences follow the selected profile. The Microsoft account remains shared in the app Library.
+- Derived registry caches, Discord presence preferences and the offline player identity follow the selected profile. Legacy migration preserves the existing offline name. The Microsoft account remains shared in the app Library.
 - Profile path tests now cover resource-pack and shader-pack directory isolation.
 
 These changes have not yet been verified by an iOS build. The final validation remains deferred until the launcher work is complete, as agreed.
