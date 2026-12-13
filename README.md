@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="docs/media/brand/icon-1024.png" alt="Horizon" width="128">
+  <img src="docs/media/brand/icon-1024.png" alt="26.3 Rust iOS" width="128">
 </p>
 
-<h1 align="center">Horizon for iOS</h1>
+<h1 align="center">26.3 Rust iOS</h1>
 
 <p align="center">
-  Minecraft: Java Edition 26.3, rewritten in Rust, on iPhone and iPad, with Bedrock-style touch controls.
+  An independent iOS adaptation of Minecraft: Java Edition 26.3, with custom touch controls and interface.
 </p>
 
 <p align="center">
@@ -15,21 +15,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Sparkkilyy/horizon-ios/releases/tag/ios-latest"><b>Download the IPA</b></a> ·
   <a href="docs/ios.md"><b>iOS notes</b></a> ·
-  <a href="https://github.com/horizon-rust/horizon"><b>Upstream Horizon</b></a>
+  <a href="LICENSE"><b>License</b></a>
 </p>
 
-This is an unofficial fork of [Horizon](https://github.com/horizon-rust/horizon), a native Rust
-rewrite of Minecraft: Java Edition 26.3 that reads the same worlds, follows the same rules and
-generates the same terrain as the Java game. The fork adds an iOS build: Metal rendering, touch
-controls modelled on Bedrock Edition, touch-friendly menus, the system keyboard, controllers,
-haptics, and Microsoft sign-in inside the game (iOS has no launcher). Everything else, the game
-itself, comes from upstream Horizon; credit for it goes to its authors.
+**26.3 Rust iOS** is an independent community project maintained by **Beb3ix**.
+
+This repository is developed as a separate iOS-focused project, with its own direction, interface
+changes and touch-control work. It is **not an official Horizon release** and is **not affiliated
+with or endorsed by the Horizon project or its maintainers**.
+
+The project originated from the open-source [Horizon](https://github.com/horizon-rust/horizon)
+codebase. The upstream foundation and contributions remain credited to their original authors;
+their copyright notices and applicable license terms are preserved. Changes made in this
+repository are maintained independently by Beb3ix.
 
 > Not an official Minecraft product, and not approved by or associated with Mojang or Microsoft.
-> Neither this fork nor Horizon contains any Minecraft code, assets or data: you need your own
-> legally obtained copy of Minecraft: Java Edition.
+> This project does not include Minecraft code, assets or game data. You need your own legally
+> obtained copy of Minecraft: Java Edition.
 
 ## Requirements
 
@@ -47,7 +50,7 @@ itself, comes from upstream Horizon; credit for it goes to its authors.
    It is rebuilt automatically on every change. Feather and AltStore can also add the source
    `feather-source.json` from the same release.
 2. Sign and install it with your sideloading app.
-3. Open Horizon once. It creates its folder in **Files › On My iPhone › Horizon** and tells you
+3. Open the app once. It creates its folder in **Files › On My iPhone › 26.3 Rust iOS** and tells you
    the resources are missing.
 
 **Updating:** install the new IPA *over* the existing app, without deleting it first, using the
@@ -73,7 +76,7 @@ launcher. Until the app can download them itself, copy them over from a computer
 3. **Clean it.** Delete any `*.log` files inside it. They are the computer's game logs and don't
    belong on the phone.
 4. **Copy it to the phone** and rename it to `resources`, so that you end up with
-   **On My iPhone › Horizon › resources**. Any of these works:
+   **On My iPhone › 26.3 Rust iOS › resources**. Any of these works:
    - **Windows:** the Apple Devices app (or iTunes) → your iPhone → Files → Horizon → drag the
      folder in.
    - **Mac:** Finder → your iPhone → Files → Horizon → drag the folder in.
@@ -162,11 +165,12 @@ them too (Rust uses Java's own float maths on each platform).
 ## Building
 
 The IPA is built by GitHub Actions on macOS ([`.github/workflows/ios.yml`](.github/workflows/ios.yml))
-for every push to the `ios` branch. No Mac is needed to work on the fork. See
-[docs/ios.md](docs/ios.md) for how the iOS code fits into Horizon. For the game itself, its
-documentation and contributing, see [upstream Horizon](https://github.com/horizon-rust/horizon)
-and [CONTRIBUTING.md](CONTRIBUTING.md).
+for every push to the `ios` branch. No Mac is needed to work on this repository. See
+[docs/ios.md](docs/ios.md) for iOS implementation notes. The original codebase and its history
+are documented at [Horizon](https://github.com/horizon-rust/horizon); see also
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT, like Horizon: see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+MIT: see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Upstream
+copyright notices and third-party license terms remain applicable and are preserved.
