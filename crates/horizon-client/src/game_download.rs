@@ -220,7 +220,7 @@ pub fn download_profile_files(
     let mut report = DownloadReport::default();
     for entry in &manifest.files {
         let relative = validate_relative_path(&entry.path)?;
-        let destination = ensure_safe_destination(&root, relative)?;
+        let destination = ensure_safe_destination(&root, &relative)?;
         let parent = destination.parent().ok_or("download destination has no parent")?;
         let temp = parent.join(format!(
             ".horizon-download-{}-{}.part",
