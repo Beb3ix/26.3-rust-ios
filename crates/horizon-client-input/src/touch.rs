@@ -1077,19 +1077,18 @@ buttonScale:0.1
     #[test]
     fn layout_editor_drag_tracks_only_the_selected_finger() {
         let mut c = controls();
-        let now = Instant::now();
         let jump = c.layout.button(TouchButton::Jump);
-        let start = [jump.x + jump.w / 2.0, jump.y + jump.h / 2.0];
+        // Grab near the upper-left corner: the button center must retain this offset.
+        let start = [jump.x + 4.0, jump.y + 6.0];
         assert_eq!(c.editor_start(7, start), Some(TouchButton::Jump));
         assert_eq!(c.editor_move(8, [300.0, 100.0]), None);
         let moved = c.editor_move(7, [300.0, 100.0]).unwrap();
         assert_eq!(moved.0, TouchButton::Jump);
-        assert_eq!(moved.1, [300.0 / c.layout.width, 100.0 / c.layout.height]);
+        assert_eq!(moved.1, [311.0 / c.layout.width, 109.0 / c.layout.height]);
         assert!(c.held(TouchButton::Jump));
         assert_eq!(c.editor_end(8), None);
         assert_eq!(c.editor_end(7), Some(TouchButton::Jump));
         assert!(!c.held(TouchButton::Jump));
-        let _ = now;
     }
 
     #[test]
