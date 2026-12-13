@@ -3,10 +3,17 @@ name: iOS IPA build
 on:
   push:
     branches:
+      - main
       - ios-ipa-build
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "packaging/ios/**"
+      - "docs/media/brand/icon-1024.png"
+      - ".github/workflows/ios-build.yml"
   pull_request:
     paths:
-      - ".github/workflows/ios-build.yml"
       - "Cargo.toml"
       - "Cargo.lock"
       - "crates/**"
