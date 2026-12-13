@@ -109,7 +109,7 @@ impl ProfileStore {
     }
 
     /// Root directory used as the game's working directory for this instance.
-    /// All relative game paths (saves/, options.txt, mods/, packs) resolve here.
+    /// All relative game paths (saves/, options.txt, horizon-mods/, packs) resolve here.
     pub fn game_dir(&self, id: &str) -> Result<PathBuf, String> {
         let dir = self.profile_dir(id)?;
         if !dir.join("profile.json").is_file() {
@@ -123,7 +123,7 @@ impl ProfileStore {
     /// or file name, not an arbitrary path supplied by a mod or UI.
     pub fn game_path(&self, id: &str, name: &str) -> Result<PathBuf, String> {
         const ALLOWED: &[&str] = &[
-            "options.txt", "saves", "mods", "resourcepacks", "shaderpacks",
+            "options.txt", "saves", "mods", "horizon-mods", "resourcepacks", "shaderpacks",
             "config", "assets", "screenshots", "logs", "crash-reports",
             ".horizon-cache", "horizon-player.txt",
         ];
@@ -142,7 +142,7 @@ impl ProfileStore {
     }
 
     pub fn mods_dir(&self, id: &str) -> Result<PathBuf, String> {
-        self.game_path(id, "mods")
+        self.game_path(id, "horizon-mods")
     }
 
     pub fn list(&self) -> Result<Vec<InstanceProfile>, String> {
@@ -272,7 +272,7 @@ impl ProfileStore {
 }
 
 fn create_profile_dirs(dir: &Path) -> Result<(), String> {
-    fs::create_dir_all(dir.join("mods")).map_err(|e| format!("{}: {e}", dir.display()))?;
+    fs::create_dir_all(dir.join("horizon-mods")).map_err(|e| format!("{}: {e}", dir.join("horizon-mods").display()))?;
     for child in ["saves", "resourcepacks", "shaderpacks", "config"] {
         fs::create_dir_all(dir.join(child)).map_err(|e| format!("{}: {e}", dir.join(child).display()))?;
     }
@@ -389,7 +389,7 @@ mod tests {
         let root = store.game_dir(&profile.id).unwrap();
         assert_eq!(store.options_path(&profile.id).unwrap(), root.join("options.txt"));
         assert_eq!(store.saves_dir(&profile.id).unwrap(), root.join("saves"));
-        assert_eq!(store.mods_dir(&profile.id).unwrap(), root.join("mods"));
+        assert_eq!(store.mods_dir(&profile.id).unwrap(), root.join("horizon-mods"));
         assert!(store.game_path(&profile.id, "../selected-instance").is_err());
         assert!(store.game_path(&profile.id, "auth.json").is_err());
         assert!(store.game_dir("missing-profile").is_err());
