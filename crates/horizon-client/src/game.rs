@@ -341,11 +341,13 @@ impl Options {
     /// The name to join servers with: the one given, else the offline name kept
     /// next to options.txt (created on first use).
     fn player_name(&self) -> String {
+        let dir = std::env::current_dir().unwrap_or_default();
+        self.player_name_in(&dir)
+    }
+
+    fn player_name_in(&self, game_dir: &std::path::Path) -> String {
         self.player_name.clone().unwrap_or_else(|| {
-            std::env::current_dir().map_or_else(
-                |_| horizon_client::offline_name::generate(0),
-                |dir| horizon_client::offline_name::load_or_create(&dir),
-            )
+            horizon_client::offline_name::load_or_create(game_dir)
         })
     }
     fn read() -> Result<Option<Self>> {
