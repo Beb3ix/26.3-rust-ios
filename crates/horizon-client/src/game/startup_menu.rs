@@ -1462,7 +1462,7 @@ impl Loading {
         batch.fill(atlas, delete_x, actions_y, action_width, 52.0, horizon_client::hud::rgba(116, 54, 60, 255));
         batch.text(atlas, "Удалить", delete_x + 7.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
         let continue_x = left + (action_width + action_gap) * 4.0;
-        batch.fill(atlas, continue_x, actions_y, action_width + 5.0, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
+        batch.fill(atlas, continue_x, actions_y, action_width, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
         batch.text(atlas, "Играть", continue_x + 10.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
         if let Some(id) = &self.menu.pending_delete_profile {
             let profile_name = self.menu.profiles.iter().find(|profile| &profile.id == id)
