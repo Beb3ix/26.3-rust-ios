@@ -60,16 +60,16 @@ impl StartupMenu {
         menu.root = options.resources.clone();
         let profile_root = std::env::current_dir()?;
         let store = ProfileStore::new(profile_root);
-        let mut profiles = store.list()?;
+        let mut profiles = store.list().map_err(std::io::Error::other)?;
         if profiles.is_empty() {
-            profiles.push(store.create("Моя сборка", "26.3")?);
+            profiles.push(store.create("Моя сборка", "26.3").map_err(std::io::Error::other)?);
         }
         let selected = store
-            .selected_id()?
+            .selected_id().map_err(std::io::Error::other)?
             .filter(|id| profiles.iter().any(|profile| &profile.id == id))
             .or_else(|| profiles.first().map(|profile| profile.id.clone()));
         if let Some(id) = &selected {
-            store.select(id)?;
+            store.select(id).map_err(std::io::Error::other)?;
         }
         menu.profile_store = Some(store);
         menu.profiles = profiles;
