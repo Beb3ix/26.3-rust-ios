@@ -233,7 +233,9 @@ impl TouchLayout {
         let overlaps = |a: Rect, b: Rect| {
             a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
         };
-        if TouchButton::ALL.into_iter().any(|other| other != button && overlaps(candidate, self.button(other))) {
+        if overlaps(candidate, self.editor_done())
+            || TouchButton::ALL.into_iter().any(|other| other != button && overlaps(candidate, self.button(other)))
+        {
             return false;
         }
         !(0..9).any(|slot| overlaps(candidate, self.hotbar_slot(slot)))
@@ -1142,6 +1144,7 @@ buttonScale:0.1
         let layout = TouchLayout::new(633.0, 293.0);
         assert!(!layout.can_place_button(TouchButton::Jump, 0.5, 0.5));
         assert!(!layout.can_place_button(TouchButton::Jump, 0.5, 0.93), "must not cover the hotbar");
+        assert!(!layout.can_place_button(TouchButton::Pause, 0.05, 0.05), "must not cover Done");
         assert!(!layout.can_place_button(TouchButton::Jump, f32::NAN, 0.5));
         assert!(layout.can_place_button(TouchButton::Jump, 0.15, 0.25));
     }
