@@ -709,7 +709,9 @@ impl Loading {
 
     pub(super) fn draw_menu(&mut self, batch: &mut HudBatch) {
         let Some(gui) = &self.gui else { return };
-        if self.menu.profiles_open && self.menu.pending.is_none() {
+        if self.menu.options_open {
+            self.menu.options.draw(&self.settings, batch, &gui.atlas, self.menu.cursor);
+        } else if self.menu.profiles_open && self.menu.pending.is_none() {
             match self.menu.launcher_page {
                 LauncherPage::Home => self.draw_launcher_home(batch, &gui.atlas),
                 LauncherPage::Builds => self.draw_profile_manager(batch, &gui.atlas),
@@ -1071,7 +1073,6 @@ impl Loading {
             batch.text(atlas, name, dialog_x + 20.0, dialog_y + 53.0, horizon_client::hud::rgba(255, 255, 255, 255), false);
             batch.text(atlas, "Enter — сохранить · Esc — отменить", dialog_x + 14.0, dialog_y + 88.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
         }
-        self.draw_launcher_navigation(batch, atlas);
         if self.menu.profiles.len() > visible.max(1) {
             let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
             batch.text(atlas, &hint, left + content_width - 112.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
