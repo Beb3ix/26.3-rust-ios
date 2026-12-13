@@ -372,6 +372,9 @@ fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
 impl TouchControls {
     /// Begin dragging a visible control in the layout editor.
     pub fn editor_start(&mut self, id: u64, at: [f32; 2]) -> Option<TouchButton> {
+        if self.editor_finger.is_some() {
+            return None;
+        }
         let button = TouchButton::ALL.into_iter().find(|button| self.layout.button(*button).contains(at))?;
         let rect = self.layout.button(button);
         self.editor_offset = [at[0] - rect.x - rect.w / 2.0, at[1] - rect.y - rect.h / 2.0];
@@ -1156,6 +1159,7 @@ buttonScale:0.1
         // Grab near the upper-left corner: the button center must retain this offset.
         let start = [jump.x + 4.0, jump.y + 6.0];
         assert_eq!(c.editor_start(7, start), Some(TouchButton::Jump));
+        assert_eq!(c.editor_start(8, centre(c.layout.button(TouchButton::Use))), None);
         assert_eq!(c.editor_move(8, [300.0, 100.0]), None);
         let moved = c.editor_move(7, [300.0, 100.0]).unwrap();
         assert_eq!(moved.0, TouchButton::Jump);
