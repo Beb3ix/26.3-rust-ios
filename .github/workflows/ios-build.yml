@@ -69,6 +69,9 @@ jobs:
       - name: Run runtime resource installer tests
         run: cargo test --locked -p horizon-client --no-default-features runtime_archive::tests
 
+      - name: Run manifest downloader tests
+        run: cargo test --locked -p horizon-client --no-default-features game_download::tests
+
       - name: Build iOS client
         run: cargo build --release --locked --target aarch64-apple-ios -p horizon-client --bin horizon-client --no-default-features --features audio
 
