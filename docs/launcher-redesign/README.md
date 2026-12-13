@@ -90,6 +90,9 @@ The profile-first startup screen and the first profile path audit are now implem
 - Launcher edits and pack-folder actions write to the selected profile rather than the old global game directory.
 - Derived registry caches, Discord presence preferences and the offline player identity follow the selected profile. Legacy migration preserves the existing offline name. The Microsoft account remains shared in the app Library.
 - Profile path tests now cover resource-pack and shader-pack directory isolation.
+- The build manager now supports profile deletion behind an explicit confirmation dialog; the last remaining profile cannot be deleted, and deleting the selected profile selects a replacement first.
+- Profile deletion refuses symlinked profile storage and profile manifests.
+- The first-run resource installer now reports byte-level download progress and switches to a verification/extraction status after the archive is received.
 
 These changes have not yet been verified by an iOS build. The final validation remains deferred until the launcher work is complete, as agreed.
 
@@ -103,8 +106,7 @@ These changes have not yet been verified by an iOS build. The final validation r
 ## Immediate next engineering tasks
 
 1. Add a per-profile local mod manager for installed `.hmod` packages, using the existing `horizon-mods/` directory and `horizon-mods.txt` enablement model. Keep catalogue downloads separate until the legitimate package source and version compatibility checks are integrated.
-2. Add profile deletion with an explicit confirmation step and a guard that prevents deleting the last profile.
-3. Complete the touch-layout editor milestone with one persisted layout model shared by HUD rendering and hit-testing.
-4. Add focused Rust tests and formatting checks, then run one final iOS IPA build only after the remaining launcher work is complete.
+2. Complete the touch-layout editor milestone with one persisted layout model shared by HUD rendering and hit-testing.
+3. Finish the launcher regression suite, including profile deletion and live resource download progress, then run one final iOS IPA build only after the remaining launcher work is complete.
 
 The selected-profile path audit is now implemented. Keep `Documents/resources` and Microsoft authentication/session storage shared. Legacy migration must copy only into empty destinations and must never overwrite or delete the original data.
