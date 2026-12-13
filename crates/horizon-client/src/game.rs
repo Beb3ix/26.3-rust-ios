@@ -15769,6 +15769,9 @@ pub fn run() -> Result<()> {
     let Some(mut options) = Options::read()? else {
         return Ok(());
     };
+    // Resolve shared resources before the mobile profile manager changes the
+    // process working directory to instances/<id>/.
+    options.resources = std::path::absolute(&options.resources)?;
     // No launcher on iOS: the account signed in the game itself, renewed in the background.
     #[cfg(target_os = "ios")]
     account::restore_in_background();
