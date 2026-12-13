@@ -1,0 +1,78 @@
+name: Launcher regression tests (Linux)
+
+on:
+  push:
+    branches:
+      - launcher-redesign
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - ".github/workflows/launcher-tests-linux.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - ".github/workflows/launcher-tests-linux.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launcher-regression-linux-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    name: Launcher and runtime regression tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Install native build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config \
+            libvulkan-dev mesa-vulkan-drivers \
+            libx11-dev libxcursor-dev libxi-dev libxrandr-dev libxinerama-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev \
+            libxext-dev libxfixes-dev libxrender-dev libxss-dev
+
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: launcher-regression-linux
+
+      - name: Run touch input tests
+        run: cargo test --locked -p horizon-client-input --no-default-features --lib touch
+
+      - name: Run account tests
+        run: cargo test --locked -p horizon-account --lib
+
+      - name: Run launcher model tests
+        run: cargo test --locked -p horizon-client --no-default-features --lib launcher::tests
+
+      - name: Run profile tests
+        run: cargo test --locked -p horizon-client --no-default-features --lib profiles::tests
+
+      - name: Run runtime archive installer tests
+        run: cargo test --locked -p horizon-client --no-default-features --lib runtime_archive::tests
+
+      - name: Run manifest downloader tests
+        run: cargo test --locked -p horizon-client --no-default-features --lib game_download::tests
+
+      - name: Run local mod discovery tests
+        run: cargo test --locked -p horizon-client --no-default-features --lib mod_list::tests
+
+      - name: Check launcher binary
+        run: cargo check --locked -p horizon-client --no-default-features --bin horizon-client
