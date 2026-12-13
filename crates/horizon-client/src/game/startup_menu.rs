@@ -812,7 +812,12 @@ impl Loading {
                                 self.menu.profile_error = Some(error);
                             } else {
                                 self.menu.selected_profile = Some(profile.id.clone());
+                                self.settings = store.options_path(&profile.id)
+                                    .map(|path| Settings::load(&path))
+                                    .unwrap_or_default();
+                                self.menu.reload_packs = true;
                                 self.menu.profile_error = None;
+                                self.apply_menu_settings();
                             }
                         }
                     }
