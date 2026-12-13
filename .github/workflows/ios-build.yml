@@ -30,7 +30,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: ios-ipa-\${{ github.workflow }}-\${{ github.ref }}
+  group: ios-ipa-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -73,7 +73,7 @@ jobs:
 
       - name: Package unsigned IPA
         env:
-          RELEASE_VERSION: \${{ inputs.release_version }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
         shell: bash
         run: |
           set -euo pipefail
@@ -81,8 +81,8 @@ jobs:
           mkdir -p "$app"
           cp target/aarch64-apple-ios/release/horizon-client "$app/"
           app_version="$RELEASE_VERSION"
-          if [[ -z "$app_version" ]]; then app_version="0.1.\${GITHUB_RUN_NUMBER}"; fi
-          sed -e "s/@BUILD@/\${GITHUB_RUN_NUMBER}/g" -e "s/@VERSION@/\${app_version}/g" packaging/ios/Info.plist > "$app/Info.plist"
+          if [[ -z "$app_version" ]]; then app_version="0.1.${GITHUB_RUN_NUMBER}"; fi
+          sed -e "s/@BUILD@/${GITHUB_RUN_NUMBER}/g" -e "s/@VERSION@/${app_version}/g" packaging/ios/Info.plist > "$app/Info.plist"
           plutil -lint "$app/Info.plist"
           printf 'APPL????' > "$app/PkgInfo"
           icon="docs/media/brand/icon-1024.png"
@@ -104,14 +104,14 @@ jobs:
           retention-days: 14
 
       - name: Publish GitHub Release
-        if: \${{ inputs.release_version != '' }}
+        if: ${{ inputs.release_version != '' }}
         env:
-          GH_TOKEN: \${{ github.token }}
-          RELEASE_VERSION: \${{ inputs.release_version }}
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.release_version }}
         shell: bash
         run: |
           set -euo pipefail
-          tag="v\${RELEASE_VERSION}"
+          tag="v${RELEASE_VERSION}"
           cat > release-notes.md <<'NOTES'
           ## 26.3 Rust iOS 1.0.1
 
