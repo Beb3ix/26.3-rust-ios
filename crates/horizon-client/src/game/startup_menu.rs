@@ -818,7 +818,7 @@ impl Loading {
         let list_top = 112.0;
         let card_height = 54.0;
         let card_gap = 10.0;
-        if self.menu.cursor.1 >= list_top {
+        if self.menu.launcher_page == LauncherPage::Builds && self.menu.cursor.1 >= list_top {
             let visible = ((height - 245.0).max(0.0) / (card_height + card_gap)).floor() as usize;
             let row = ((self.menu.cursor.1 - list_top) / (card_height + card_gap)).floor() as usize;
             let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
@@ -870,7 +870,7 @@ impl Loading {
                 && self.menu.cursor.0 >= left && self.menu.cursor.0 <= left + content_width
                 && self.menu.cursor.1 >= 174.0 && self.menu.cursor.1 <= 222.0
             {
-                self.menu.options.open_at(false, Page::Video);
+                self.menu.options.open_at(false, Page::Main);
                 self.menu.options_open = true;
             }
             return;
