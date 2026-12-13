@@ -1176,6 +1176,32 @@ impl Loading {
             }
             return;
         }
+        if let Some(id) = self.menu.pending_mod_toggle.clone() {
+            let button_y = height - 68.0;
+            if (button_y..=button_y + 42.0).contains(&self.menu.cursor.1) {
+                let button_gap = 12.0;
+                let button_width = (content_width - button_gap) / 2.0;
+                if (left..=left + button_width).contains(&self.menu.cursor.0) {
+                    if self.menu.local_mods.iter().any(|item| item.id.as_deref() == Some(&id) && item.problem.is_none()) {
+                        if !self.settings.mods.enabled.remove(&id) {
+                            self.settings.mods.enabled.insert(id);
+                        }
+                        if let Ok(game_dir) = self.menu.selected_game_dir() {
+                            self.settings.save(&game_dir.join("options.txt"));
+                        }
+                        self.menu.refresh_local_mods(&self.settings);
+                        self.menu.profile_error = None;
+                    } else {
+                        self.menu.pending_mod_toggle = None;
+                        self.menu.profile_error = Some("Пакет больше не доступен для включения.".into());
+                    }
+                } else if (left + button_width + button_gap..=left + content_width).contains(&self.menu.cursor.0) {
+                    self.menu.pending_mod_toggle = None;
+                    self.menu.mod_details_scroll = 0;
+                }
+            }
+            return;
+        }
         if self.menu.launcher_page == LauncherPage::Mods {
             let list_top = 112.0;
             let row_height = 72.0;
@@ -1196,13 +1222,8 @@ impl Loading {
                     (item.id.clone().filter(|_| item.problem.is_none()), item.problem.clone())
                 };
                 if let Some(id) = mod_id {
-                    if !self.settings.mods.enabled.remove(&id) {
-                        self.settings.mods.enabled.insert(id);
-                    }
-                    if let Ok(game_dir) = self.menu.selected_game_dir() {
-                        self.settings.save(&game_dir.join("options.txt"));
-                    }
-                    self.menu.refresh_local_mods(&self.settings);
+                    self.menu.pending_mod_toggle = Some(id);
+                    self.menu.mod_details_scroll = 0;
                     self.menu.profile_error = None;
                 } else if let Some(problem) = problem {
                     self.menu.profile_error = Some(problem);
