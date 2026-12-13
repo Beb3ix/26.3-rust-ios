@@ -263,4 +263,65 @@ mod tests {
         assert_eq!(find_resource_root(&temp).unwrap(), nested);
         let _ = fs::remove_dir_all(temp);
     }
+
+    fn temporary_test_dir(label: &str) -> PathBuf {
+        let path = std::env::temp_dir().join(format!(
+            "horizon-{label}-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed),
+        ));
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    fn write_test_zip(path: &Path, entries: &[(&str, &[u8])]) {
+        let file = File::create(path).unwrap();
+        let mut archive = zip::ZipWriter::new(file);
+        for (name, bytes) in entries {
+            archive
+                .start_file(*name, zip::write::SimpleFileOptions::default())
+                .unwrap();
+            archive.write_all(bytes).unwrap();
+        }
+        archive.finish().unwrap();
+    }
+
+    #[test]
+    fn rejects_parent_traversal_entries_before_writing_outside_stage() {
+        let temp = temporary_test_dir("zip-traversal");
+        let archive = temp.join("unsafe.zip");
+        let stage = temp.join("stage");
+        fs::create_dir(&stage).unwrap();
+        write_test_zip(&archive, &[( "../outside.txt", b"nope" )]);
+
+        let error = extract_safely(&archive, &stage).unwrap_err();
+        assert!(error.contains("небезопасный путь"));
+        assert!(!temp.join("outside.txt").exists());
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
+    fn rejects_duplicate_archive_paths() {
+        let temp = temporary_test_dir("zip-duplicate");
+        let archive = temp.join("duplicate.zip");
+        let stage = temp.join("stage");
+        fs::create_dir(&stage).unwrap();
+        write_test_zip(&archive, &[("resources/data.bin", b"first"), ("resources/data.bin", b"second")]);
+
+        let error = extract_safely(&archive, &stage).unwrap_err();
+        assert!(error.contains("повторяющиеся пути"));
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
+    fn rejects_ambiguous_resource_roots() {
+        let temp = temporary_test_dir("marker-ambiguous");
+        for name in ["first", "second"] {
+            let dir = temp.join(name);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("horizon-resources.json"), "{}").unwrap();
+        }
+        assert!(find_resource_root(&temp).unwrap_err().contains("несколько наборов"));
+        let _ = fs::remove_dir_all(temp);
+    }
 }
