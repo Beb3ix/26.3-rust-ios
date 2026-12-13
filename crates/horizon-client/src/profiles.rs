@@ -229,6 +229,18 @@ impl ProfileStore {
         write_profile(&dir, profile)
     }
 
+    /// Rename a profile without changing its stable ID, selected state or game data.
+    pub fn rename(&self, id: &str, name: &str) -> Result<InstanceProfile, String> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 48 {
+            return Err("Profile name must contain 1–48 characters.".into());
+        }
+        let mut profile = self.get(id)?;
+        profile.name = name.to_owned();
+        self.update(&profile)?;
+        Ok(profile)
+    }
+
     pub fn set_minecraft_version(&self, id: &str, version: &str) -> Result<InstanceProfile, String> {
         if !SUPPORTED_MINECRAFT_VERSIONS.contains(&version) {
             return Err(format!("Minecraft {version} is not supported. Available: {}.", SUPPORTED_MINECRAFT_VERSIONS.join(", ")));
@@ -381,6 +393,24 @@ mod tests {
         assert!(store.game_path(&profile.id, "../selected-instance").is_err());
         assert!(store.game_path(&profile.id, "auth.json").is_err());
         assert!(store.game_dir("missing-profile").is_err());
+    }
+
+    #[test]
+    fn rename_preserves_profile_id_selection_and_game_data() {
+        let temp = TestDir::new();
+        let store = ProfileStore::new(&temp.0);
+        let profile = store.create("Before", "26.3").unwrap();
+        store.select(&profile.id).unwrap();
+        fs::write(store.saves_dir(&profile.id).unwrap().join("keep.txt"), "world data").unwrap();
+
+        let renamed = store.rename(&profile.id, "After").unwrap();
+        assert_eq!(renamed.id, profile.id);
+        assert_eq!(renamed.name, "After");
+        assert_eq!(store.selected_id().unwrap(), Some(profile.id.clone()));
+        assert_eq!(store.get(&profile.id).unwrap().name, "After");
+        assert_eq!(fs::read_to_string(store.saves_dir(&profile.id).unwrap().join("keep.txt")).unwrap(), "world data");
+        assert!(store.rename(&profile.id, "   ").is_err());
+        assert!(store.rename(&profile.id, &"x".repeat(49)).is_err());
     }
 
     #[test]
