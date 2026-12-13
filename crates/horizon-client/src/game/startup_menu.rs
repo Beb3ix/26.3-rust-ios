@@ -74,6 +74,10 @@ impl StartupMenu {
             self.resource_install_status = Some("Сначала выберите сборку.".into());
             return;
         }
+        if self.resource_restart_required {
+            self.resource_install_status = Some("Ресурсы уже установлены. Перезапустите приложение.".into());
+            return;
+        }
         // Options.resources is resolved from the app's Documents/resources
         // before the profile working directory is activated. Install the
         // shared client resources beside instances/, not inside one profile.
@@ -89,9 +93,12 @@ impl StartupMenu {
             let result = horizon_client::runtime_archive::install_pinned_github_release_resources(resources_parent);
             let _ = sender.send(result);
         }) {
-            Ok(_) => {
+            Ok(handle) => {
                 self.resource_install = Some(receiver);
                 self.resource_install_status = Some("Загрузка архива 26.3.3.zip и проверка SHA-256…".into());
+                // The receiver indicates completion; retain the worker only until
+                // it finishes so a panic/disconnect is surfaced by poll_resource_install.
+                drop(handle);
             }
             Err(error) => self.resource_install_status = Some(format!("Не удалось запустить установщик: {error}")),
         }
