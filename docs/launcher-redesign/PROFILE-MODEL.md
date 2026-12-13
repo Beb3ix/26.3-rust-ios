@@ -58,6 +58,37 @@ After the shared resource-loading phase completes, the startup handoff switches 
 
 The `mods` array is currently a selection manifest only. It does not download, install, enable or execute mods. Before wiring a catalogue, the app must use Horizon's own signed `.hmod` registry and compatibility/capability checks. Arbitrary Fabric/NeoForge JAR execution is not supported by this client.
 
+## Remote game file source foundation
+
+`crates/horizon-client/src/game_download.rs` now defines the first source-independent download contract:
+
+- the launcher fetches a bounded JSON manifest from a configured HTTPS URL;
+- manifest schema is versioned and pinned to the currently supported Minecraft Java `26.3` runtime;
+- each file declares a profile-relative destination, HTTPS URL, byte size and SHA-256;
+- paths are validated against absolute paths and traversal; writes refuse symlinked parent components;
+- downloads stream to temporary files and become visible only after exact size and SHA-256 verification;
+- the manifest and each file are bounded, and source URLs are not hard-coded.
+
+The manifest source is intentionally not configured yet. Once the owner supplies the source URL and its hosting/API format, wire that source into the profile creation/install flow. This module currently provides the transport and verification primitives; it does not yet expose download UI, retries/resume, progress reporting, cancellation, or automatic invocation during profile creation. The source must provide a manifest compatible with `DownloadManifest`.
+
+Example manifest shape:
+
+```json
+{
+  "schema_version": 1,
+  "minecraft_version": "26.3",
+  "source_name": "My Minecraft mirror",
+  "files": [
+    {
+      "path": "assets/indexes/26.json",
+      "url": "https://your-source.example/files/assets/indexes/26.json",
+      "size_bytes": 12345,
+      "sha256": "<64-character SHA-256 hex>"
+    }
+  ]
+}
+```
+
 ## Next steps
 
 1. Add profile rename and duplicate actions to the screen.
