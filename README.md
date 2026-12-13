@@ -10,7 +10,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Minecraft-Java%2026.3-5D9C3F" alt="Minecraft Java 26.3">
-  <img src="https://img.shields.io/badge/vanilla%20parity-100%25-F0795A" alt="Vanilla parity 100%">
+  <a href="https://github.com/Obemestandoff2-ai/26.3-rust-ios/actions/workflows/ios-build.yml"><img src="https://github.com/Obemestandoff2-ai/26.3-rust-ios/actions/workflows/ios-build.yml/badge.svg?branch=main" alt="iOS IPA build"></a>
   <img src="https://img.shields.io/badge/platform-iOS%2015%2B-2A2470" alt="iOS 15 or later">
 </p>
 
@@ -41,6 +41,32 @@ repository are maintained independently by Beb3ix.
 - **AI development assistant:** ChatGPT by OpenAI — assists with code review, implementation planning, documentation and CI workflows. Project ownership, technical direction and final decisions remain with Beb3ix.
 
 For project updates and contact: [t.me/tadcode](https://t.me/tadcode).
+
+## TAD Project
+
+<p align="center">
+  <img src="docs/media/tad-project-logo.svg" alt="TAD Project — The Axioma Dev Project" width="420">
+</p>
+
+**The Axioma Dev Project** is the umbrella identity for the independent development work and creative projects maintained by Beb3ix.
+
+### TAD participants
+
+- [@Beb3ix](https://t.me/Beb3ix) — project lead
+- [@Cassreed](https://t.me/Cassreed)
+- [@Rinakuro](https://t.me/Rinakuro)
+- [@Ketayashi](https://t.me/Ketayashi)
+- [@Qwwsp1ch](https://t.me/Qwwsp1ch)
+- [@Kirizumu](https://t.me/Kirizumu)
+- [@Futoyaba](https://t.me/Futoyaba)
+- [@fuji_koba](https://t.me/fuji_koba)
+- [@Hinata_Koba](https://t.me/Hinata_Koba)
+- [@N1samoki](https://t.me/N1samoki)
+- [@Samotash](https://t.me/Samotash)
+- [@Takoyaba](https://t.me/Takoyaba)
+- [@Sakomori](https://t.me/Sakomori)
+- [@Yominoshi](https://t.me/Yominoshi)
+- [@Nisamori](https://t.me/Nisamori)
 
 ## Requirements
 
