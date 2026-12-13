@@ -36,7 +36,7 @@ repository are maintained independently by Beb3ix.
 
 ## Requirements
 
-- An iPhone or iPad on iOS 15 or later (tested on an iPhone 12, iOS 27).
+- An iPhone or iPad running iOS 15 or later (arm64 with Metal; device compatibility still needs runtime verification).
 - A way to sideload apps: Feather, Signulous, AltStore, SideStore or similar, with your own
   signing certificate. The IPA is unsigned.
 - A computer (Windows, macOS or Linux) with the
@@ -45,13 +45,10 @@ repository are maintained independently by Beb3ix.
 
 ## Install
 
-1. Download `Horizon.ipa` from the
-   [`ios-latest` release](https://github.com/Sparkkilyy/horizon-ios/releases/tag/ios-latest).
-   It is rebuilt automatically on every change. Feather and AltStore can also add the source
-   `feather-source.json` from the same release.
-2. Sign and install it with your sideloading app.
-3. Open the app once. It creates its folder in **Files › On My iPhone › 26.3 Rust iOS** and tells you
-   the resources are missing.
+1. This repository does not currently publish an IPA release. The old upstream release link is not
+   a release of this project and should not be used as its download source.
+2. An iOS build and release workflow still needs to be added and verified before installation
+   instructions can be provided.
 
 **Updating:** install the new IPA *over* the existing app, without deleting it first, using the
 same certificate. iOS then keeps the app's folder: your resources, worlds and settings.
@@ -76,7 +73,7 @@ launcher. Until the app can download them itself, copy them over from a computer
 3. **Clean it.** Delete any `*.log` files inside it. They are the computer's game logs and don't
    belong on the phone.
 4. **Copy it to the phone** and rename it to `resources`, so that you end up with
-   **On My iPhone › 26.3 Rust iOS › resources**. Any of these works:
+   **On My iPhone › Horizon › resources**. Any of these works:
    - **Windows:** the Apple Devices app (or iTunes) → your iPhone → Files → Horizon → drag the
      folder in.
    - **Mac:** Finder → your iPhone → Files → Horizon → drag the folder in.
@@ -130,7 +127,8 @@ pre-commit check (`tools/check_public_tree.py`) keeps them out of commits.
 
 ## The game underneath
 
-Upstream Horizon checks the game against vanilla Java Edition with 281 differential harnesses.
+The following parity figures describe the upstream Horizon codebase and have not been independently
+re-run for this repository. They are not a current test report for this iOS project.
 This is its audit, copied as it stood when the fork was made (`tests/test_parity.py` keeps the
 percentage in sync with the table):
 
@@ -164,11 +162,11 @@ them too (Rust uses Java's own float maths on each platform).
 
 ## Building
 
-The IPA is built by GitHub Actions on macOS ([`.github/workflows/ios.yml`](.github/workflows/ios.yml))
-for every push to the `ios` branch. No Mac is needed to work on this repository. See
-[docs/ios.md](docs/ios.md) for iOS implementation notes. The original codebase and its history
-are documented at [Horizon](https://github.com/horizon-rust/horizon); see also
-[CONTRIBUTING.md](CONTRIBUTING.md).
+This repository currently has no iOS build workflow: `.github/workflows/ios.yml` is not present,
+so an IPA cannot yet be built or published through this repository's Actions. The existing
+workflow only imports the source snapshot. See [docs/ios.md](docs/ios.md) for the current iOS
+implementation notes. The original codebase and its history are documented at
+[Horizon](https://github.com/horizon-rust/horizon); see also [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
