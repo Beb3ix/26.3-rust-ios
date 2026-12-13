@@ -93,19 +93,20 @@ The profile-first startup screen and the first profile path audit are now implem
 - The build manager now supports profile deletion behind an explicit confirmation dialog; the last remaining profile cannot be deleted, and deleting the selected profile selects a replacement first.
 - Profile deletion refuses symlinked profile storage and profile manifests.
 - The first-run resource installer now reports byte-level download progress and switches to a verification/extraction status after the archive is received.
+- The launcher now has a profile-scoped Mods tab. It discovers local .hmod files, validates their manifests, flags broken packages and duplicate IDs, shows requested capabilities before enabling, and saves per-profile toggles to horizon-mods.txt. Package files can be placed in the profile's horizon-mods folder through the iOS Files app; the launcher does not download or execute them during discovery.
 
 These changes have not yet been verified by an iOS build. The final validation remains deferred until the launcher work is complete, as agreed.
 
 ### Still not implemented (do not present as available)
 
-- A mod catalogue/download flow and a complete per-profile mod editor. Profile metadata can store mod selections, but that metadata is not yet a complete install/enable pipeline.
+- A mod catalogue/download flow, in-app .hmod import and package updates. Local discovery and per-profile enable/disable are implemented; packages are currently added through the iOS Files app.
 - Multiple Minecraft versions or selectable Rust runtimes. Only the bundled Minecraft Java 26.3 runtime is supported.
 - A dedicated native iOS touch-layout editor, graphics diagnostics dashboard, and a tested return-to-launcher lifecycle.
 - On-device verification of install, launch, account sign-in, pack reload and profile switching.
 
 ## Immediate next engineering tasks
 
-1. Add a per-profile local mod manager for installed `.hmod` packages, using the existing `horizon-mods/` directory and `horizon-mods.txt` enablement model. Keep catalogue downloads separate until the legitimate package source and version compatibility checks are integrated.
+1. Add a safe in-app .hmod import flow and package update checks. Keep catalogue downloads separate until the legitimate package source, signatures and version compatibility checks are integrated.
 2. Complete the touch-layout editor milestone with one persisted layout model shared by HUD rendering and hit-testing.
 3. Finish the launcher regression suite, including profile deletion and live resource download progress, then run one final iOS IPA build only after the remaining launcher work is complete.
 
