@@ -381,28 +381,35 @@ pub(super) fn spawn_loader(
         .name("resource-loader".into())
         .spawn(move || {
             let mut pack_error = None;
-            let root = packs::startup_root_at(&vanilla_root, &settings.resource_packs, &[], &game_dir)
+            #[cfg(target_os = "ios")]
+            let install_result = super::ensure_ios_runtime_resources(&vanilla_root)
+                .map_err(|error| error.to_string());
+            #[cfg(not(target_os = "ios"))]
+            let install_result: std::result::Result<(), String> = Ok(());
+            let result = install_result.and_then(|()| {
+                let root = packs::startup_root_at(&vanilla_root, &settings.resource_packs, &[], &game_dir)
                 .unwrap_or_else(|error| {
                     pack_error = Some(error.to_string());
                     vanilla_root.clone()
                 });
             let root = mods::content_root_at(&root, &settings.mods.enabled, &dev_mods, &game_dir);
-            let result = load_resources(
-                root,
-                &vanilla_root,
-                &settings,
-                started,
-                true,
-                &progress,
-                &mut |gui, root| {
-                    let _ = sender.send(LoaderMsg::Ui(gui, root.to_path_buf()));
-                },
-            )
-            .map(|mut loaded| {
-                loaded.pack_error = loaded.pack_error.or(pack_error);
-                loaded
-            })
-            .map_err(|error| error.to_string());
+                load_resources(
+                    root,
+                    &vanilla_root,
+                    &settings,
+                    started,
+                    true,
+                    &progress,
+                    &mut |gui, root| {
+                        let _ = sender.send(LoaderMsg::Ui(gui, root.to_path_buf()));
+                    },
+                )
+                .map(|mut loaded| {
+                    loaded.pack_error = loaded.pack_error.or(pack_error);
+                    loaded
+                })
+                .map_err(|error| error.to_string())
+            });
             let _ = sender.send(LoaderMsg::Done(result));
         })?;
     Ok((receiver, handle))
