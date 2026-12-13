@@ -73,9 +73,9 @@ For project updates and contact: [t.me/tadcode](https://t.me/tadcode).
 - An iPhone or iPad running iOS 15 or later (arm64 with Metal; device compatibility still needs runtime verification).
 - A way to sideload apps: Feather, Signulous, AltStore, SideStore or similar, with your own
   signing certificate. The IPA is unsigned.
-- A computer (Windows, macOS or Linux) with the
-  [Horizon launcher](https://playhorizon.dev) and a Microsoft account that owns Minecraft: Java
-  Edition, to prepare the game's resources once (below).
+- An internet connection for the first launch. The app downloads the pinned Minecraft 26.3
+  resource archive automatically; allow roughly 900 MB for the download plus additional space
+  for extraction. The download can resume after an interrupted connection.
 
 ## Install
 
@@ -90,33 +90,23 @@ The IPA is **unsigned for App Store distribution**. Sign it with your own suppor
 
 ## Setting up the resources
 
-Horizon draws and plays with the files from your own copy of Minecraft, prepared by the desktop
-launcher. Until the app can download them itself, copy them over from a computer once:
+On the first launch, Horizon Launcher iOS checks the shared app Documents folder for the
+Minecraft 26.3 resource set. If it is missing, the launcher automatically downloads the pinned
+`26.3.3.zip` archive from this repository's `runtime-26.3` release.
 
-1. **Prepare them on the computer.** Install the [Horizon launcher](https://playhorizon.dev),
-   sign in, and press **Play** once. The launcher downloads Minecraft 26.3 for your account and
-   prepares it. You can close the game once it reaches the title screen.
-2. **Find the prepared folder.** It is the `26.3` folder inside the launcher's version folder:
+- The loading screen displays download progress while the archive is being retrieved and installed.
+- The archive is checked against its pinned size and SHA-256 before extraction.
+- If the connection drops or iOS closes the app, the next launch resumes the partial download when
+  the server supports HTTP Range requests.
+- Extraction rejects unsafe paths, links, duplicate paths and archives that exceed configured
+  size limits. The prepared `resources` folder is published only after validation.
+- The installed resources are stored locally in the app's shared Documents folder. They are not
+  downloaded again when both required resource markers are present.
 
-   | System | Folder |
-   |---|---|
-   | Windows | `%APPDATA%\horizon-launcher\versions\<version>\.local\horizon-client\26.3` |
-   | macOS / Linux | `.local/horizon-client/26.3` inside the launcher's `versions/<version>` folder |
-
-   `<version>` is the Horizon version you played, for example `nightly-2026-10-28-…`.
-3. **Clean it.** Delete any `*.log` files inside it. They are the computer's game logs and don't
-   belong on the phone.
-4. **Copy it to the phone** and rename it to `resources`, so that you end up with
-   **On My iPhone › Horizon › resources**. Any of these works:
-   - **Windows:** the Apple Devices app (or iTunes) → your iPhone → Files → Horizon → drag the
-     folder in.
-   - **Mac:** Finder → your iPhone → Files → Horizon → drag the folder in.
-   - **iCloud Drive:** copy the folder to iCloud Drive, then move it into the Horizon folder with
-     the Files app.
-5. **Open Horizon again.** It loads to the title screen.
-
-The resources must match the game's version. If a new Horizon build needs newer ones, the app
-says so: repeat these steps with the matching launcher version.
+The first download is about 895 MB, and extraction needs additional free storage. Use a stable
+connection and keep enough free space available. If installation fails, the launcher shows an
+error; launch it again to retry or resume. Worlds, settings and mods remain in their selected
+profile folders.
 
 ## Controls
 
