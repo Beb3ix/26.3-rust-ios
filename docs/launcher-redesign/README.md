@@ -94,7 +94,7 @@ The profile-first startup screen and the first profile path audit are now implem
 - Profile deletion refuses symlinked profile storage and profile manifests.
 - The first-run resource installer now reports byte-level download progress and switches to a verification/extraction status after the archive is received.
 - The launcher now has a profile-scoped Mods tab. It discovers local .hmod files, validates their manifests, flags broken packages and duplicate IDs, shows requested capabilities before enabling, and saves per-profile toggles to horizon-mods.txt. Package files can be placed in the profile's horizon-mods folder through the iOS Files app; the launcher does not download or execute them during discovery.
-- Touch controls now support persisted per-button positions in horizon-touch.txt. The same safe-area-clamped TouchLayout drives both HUD drawing and input hit-testing. The Controls > Touch Controls page exposes edit mode and reset; while playing, drag a button to move it. Edit mode itself is runtime-only and is not restored after an app restart.
+- Touch controls now support persisted per-button positions in horizon-touch.txt. The same safe-area-clamped TouchLayout drives both HUD drawing and input hit-testing. The Controls > Touch Controls page exposes edit mode and reset; while playing, drag a button to move it without snapping the button center to the finger. Moves are rejected when they would overlap another control or a hotbar slot. An on-screen Done control exits edit mode; edit mode itself is runtime-only and is not restored after an app restart.
 
 These changes have not yet been verified by an iOS build. The final validation remains deferred until the launcher work is complete, as agreed.
 
@@ -102,13 +102,13 @@ These changes have not yet been verified by an iOS build. The final validation r
 
 - A mod catalogue/download flow, in-app .hmod import and package updates. Local discovery and per-profile enable/disable are implemented; packages are currently added through the iOS Files app. In-app import is intentionally deferred.
 - Multiple Minecraft versions or selectable Rust runtimes. Only the bundled Minecraft Java 26.3 runtime is supported.
-- Physical-device verification of the touch-layout editor, graphics diagnostics dashboard, and a tested return-to-launcher lifecycle.
+- Physical-device verification of the touch-layout editor, graphics diagnostics dashboard, and a tested return-to-launcher lifecycle. The editor has automated layout, drag-offset, collision and persistence tests, but real-device usability is still unverified.
 - On-device verification of install, launch, account sign-in, pack reload and profile switching.
 
 ## Immediate next engineering tasks
 
-1. Complete the current regression run for the touch-layout editor, including persisted positions, drag state and safe-area bounds; fix any compile or test failures.
-2. Verify the editor on a physical iPhone: drag each control, restart the app, reset the layout, and confirm touch hit-testing still matches the visuals.
+1. Complete the current regression run after the latest collision and drag-offset changes; fix any compile or test failures.
+2. Verify the editor on a physical iPhone: drag each control, test overlap rejection, restart the app, reset the layout, and confirm the Done control and touch hit-testing work as expected.
 3. Continue the graphics/performance audit, then build and test an unsigned IPA only after launcher work is complete. In-app .hmod import remains deferred for now.
 
 The selected-profile path audit is now implemented. Keep `Documents/resources` and Microsoft authentication/session storage shared. Legacy migration must copy only into empty destinations and must never overwrite or delete the original data.
