@@ -134,7 +134,7 @@ where
             return Err(format!("Установка папки resources: {error}"));
         }
         if had_old { let _ = fs::remove_dir_all(&backup); }
-        Ok(total)
+        Ok(ARCHIVE_SIZE)
     })();
 
     if result.is_ok() {
