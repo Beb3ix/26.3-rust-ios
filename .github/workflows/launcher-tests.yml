@@ -1,0 +1,63 @@
+name: Launcher regression tests
+
+on:
+  push:
+    branches:
+      - launcher-redesign
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - ".github/workflows/launcher-tests.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - ".github/workflows/launcher-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: launcher-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Launcher and runtime regression tests
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      CARGO_TERM_COLOR: always
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: launcher-regression
+
+      - name: Run touch input tests
+        run: cargo test --locked -p horizon-client-input --lib touch
+
+      - name: Run account tests
+        run: cargo test --locked -p horizon-account
+
+      - name: Run launcher model tests
+        run: cargo test --locked -p horizon-client --no-default-features launcher::tests
+
+      - name: Run profile tests
+        run: cargo test --locked -p horizon-client --no-default-features profiles::tests
+
+      - name: Run runtime archive installer tests
+        run: cargo test --locked -p horizon-client --no-default-features runtime_archive::tests
+
+      - name: Run manifest downloader tests
+        run: cargo test --locked -p horizon-client --no-default-features game_download::tests
