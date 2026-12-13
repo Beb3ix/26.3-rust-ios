@@ -54,7 +54,7 @@ The module is exported from `horizon_client::profiles`. The iOS workflow runs it
 
 The first profile-manager screen is now integrated into the existing startup UI and renderer. It lists profiles, marks the selected profile, creates another profile, and opens the existing game title screen. Touches are routed through the existing iOS touch-to-pointer path. Press `P` on the title screen to return to the profile manager.
 
-After the shared resource-loading phase completes, the startup handoff switches the game working directory to the selected profile, loads that profile's `options.txt`, and points the title screen at that profile's `saves/`. Relative resource-pack, shader-pack and Horizon mod paths therefore resolve inside the selected profile. The shared prepared resources remain at `Documents/resources` and are not moved into the profile. This is the current isolation boundary; continue auditing any code that uses absolute paths or app-global storage before claiming every game subsystem is profile-scoped.
+After the shared resource-loading phase completes, the startup handoff switches the game working directory to the selected profile, loads that profile's `options.txt`, and points the title screen at that profile's `saves/`. Relative resource-pack, shader-pack and Horizon mod paths therefore resolve inside the selected profile. The shared prepared resources remain at `Documents/resources` and are not moved into the profile. On first profile creation, legacy global settings and game-data folders are copied into that profile only when the corresponding destination is absent or empty; the original global data is never moved or deleted. This is the current isolation boundary; continue auditing any code that uses absolute paths or app-global storage before claiming every game subsystem is profile-scoped.
 
 The `mods` array is currently a selection manifest only. It does not download, install, enable or execute mods. Before wiring a catalogue, the app must use Horizon's own signed `.hmod` registry and compatibility/capability checks. Arbitrary Fabric/NeoForge JAR execution is not supported by this client.
 
@@ -62,6 +62,6 @@ The `mods` array is currently a selection manifest only. It does not download, i
 
 1. Add profile rename and duplicate actions to the screen.
 2. Audit absolute-path and app-global storage consumers that may bypass the profile working directory.
-3. Add migration for existing global saves and settings without moving or overwriting them unexpectedly.
-4. Add safe mod catalogue integration, dependency resolution, checksums/signatures and rollback.
+3. Add safe mod catalogue integration, dependency resolution, checksums/signatures and rollback.
+4. Audit absolute-path and app-global storage consumers that may bypass the selected profile.
 5. Add on-device verification of profile switching, saves, settings, packs and mods.
