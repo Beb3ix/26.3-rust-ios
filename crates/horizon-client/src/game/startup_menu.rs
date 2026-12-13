@@ -125,6 +125,13 @@ impl StartupMenu {
         Ok(Settings::load(&path))
     }
 
+    pub(super) fn selected_game_dir(&self) -> Result<PathBuf> {
+        if let (Some(store), Some(id)) = (&self.profile_store, &self.selected_profile) {
+            return store.game_dir(id).map_err(std::io::Error::other).map_err(Into::into);
+        }
+        Ok(std::env::current_dir()?)
+    }
+
     fn selected_game_path(&self, name: &str) -> Option<PathBuf> {
         let (store, id) = (self.profile_store.as_ref()?, self.selected_profile.as_deref()?);
         store.game_path(id, name).ok()
@@ -291,24 +298,26 @@ pub(super) fn spawn_loader(
     options: &Options,
     settings: &Settings,
     vanilla_root: &std::path::Path,
+    game_dir: &std::path::Path,
     started: Instant,
     progress: &Progress,
 ) -> Result<(Receiver<LoaderMsg>, JoinHandle<()>)> {
     let (sender, receiver) = std::sync::mpsc::channel();
     let settings = settings.clone();
     let vanilla_root = vanilla_root.to_path_buf();
+    let game_dir = game_dir.to_path_buf();
     let dev_mods = options.dev_mods.clone();
     let progress = progress.clone();
     let handle = std::thread::Builder::new()
         .name("resource-loader".into())
         .spawn(move || {
             let mut pack_error = None;
-            let root = packs::startup_root(&vanilla_root, &settings.resource_packs, &[])
+            let root = packs::startup_root_at(&vanilla_root, &settings.resource_packs, &[], &game_dir)
                 .unwrap_or_else(|error| {
                     pack_error = Some(error.to_string());
                     vanilla_root.clone()
                 });
-            let root = mods::content_root(&root, &settings.mods.enabled, &dev_mods);
+            let root = mods::content_root_at(&root, &settings.mods.enabled, &dev_mods, &game_dir);
             let result = load_resources(
                 root,
                 &vanilla_root,
@@ -407,7 +416,8 @@ impl Loading {
     fn open_menu_options(&mut self, page: Page) {
         self.menu.options.open_at(false, page);
         self.menu.options.languages = horizon_client::lang::available(&[&self.menu.root]);
-        self.menu.options.pack_infos = packs::pack_infos(&self.vanilla_root);
+        let game_dir = self.menu.selected_game_dir().unwrap_or_default();
+        self.menu.options.pack_infos = packs::pack_infos_at(&self.vanilla_root, &game_dir);
         self.menu.options.pack_selection = self.settings.resource_packs.clone();
         self.menu.options.pack_screen = None;
         self.menu.options_open = true;
@@ -1148,6 +1158,7 @@ impl Loading {
             options,
             &self.settings,
             &self.vanilla_root,
+            &self.menu.selected_game_dir()?,
             self.started,
             &self.progress,
         )?;
