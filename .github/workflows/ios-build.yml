@@ -3,6 +3,7 @@ name: iOS IPA build
 on:
   push:
     branches:
+      - main
       - ios-ipa-build
   pull_request:
     paths:
