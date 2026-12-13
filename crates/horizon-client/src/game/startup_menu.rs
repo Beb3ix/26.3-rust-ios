@@ -121,13 +121,19 @@ impl StartupMenu {
             loop {
                 match receiver.try_recv() {
                     Ok(ResourceInstallMessage::Progress { downloaded, total }) => {
-                        let mib = 1024.0 * 1024.0;
-                        let percent = if total == 0 { 0.0 } else { downloaded as f64 * 100.0 / total as f64 };
-                        self.resource_install_status = Some(format!(
-                            "Загрузка ресурсов: {percent:.1}% · {:.0}/{:.0} МБ",
-                            downloaded as f64 / mib,
-                            total as f64 / mib,
-                        ));
+                        if total > 0 && downloaded >= total {
+                            self.resource_install_status = Some(
+                                "Архив загружен · проверка SHA-256 и распаковка…".into(),
+                            );
+                        } else {
+                            let mib = 1024.0 * 1024.0;
+                            let percent = if total == 0 { 0.0 } else { downloaded as f64 * 100.0 / total as f64 };
+                            self.resource_install_status = Some(format!(
+                                "Загрузка ресурсов: {percent:.1}% · {:.0}/{:.0} МБ",
+                                downloaded as f64 / mib,
+                                total as f64 / mib,
+                            ));
+                        }
                     }
                     Ok(ResourceInstallMessage::Finished(result)) => {
                         finished = Some(result);
