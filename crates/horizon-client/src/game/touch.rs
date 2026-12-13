@@ -84,6 +84,12 @@ impl Game<'_> {
         self.pad.touch_device = Some(touch.device_id);
         if self.settings.touch.editing_layout && !self.touch_paused() {
             self.pad.touch.layout = layout;
+            if touch.phase == TouchPhase::Started && layout.close().contains(at) {
+                self.settings.touch.editing_layout = false;
+                self.settings.save(&Self::options_path());
+                self.pad.touch.editor_end(touch.id);
+                return;
+            }
             match touch.phase {
                 TouchPhase::Started => {
                     if let Some(button) = self.pad.touch.editor_start(touch.id, at) {
@@ -482,12 +488,15 @@ impl Game<'_> {
         if self.settings.touch.editing_layout {
             batch.text(
                 atlas,
-                "РЕДАКТОР РАСПОЛОЖЕНИЯ: перетаскивайте кнопки",
+                "РЕДАКТОР: перетаскивайте кнопки",
                 12.0,
                 18.0,
                 horizon_client::hud::rgba(255, 220, 130, 255),
                 true,
             );
+            let done = layout.close();
+            tile(batch, atlas, done, false);
+            cross(batch, atlas, done);
         }
         // The joystick: a rounded square base and a square knob, as Bedrock draws it.
         let (origin, tilt) = controls
