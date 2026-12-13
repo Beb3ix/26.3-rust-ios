@@ -289,7 +289,7 @@ impl Game<'_> {
     /// virtual pad. The view's turn goes to the mouse's accumulated movement, as a grabbed
     /// pointer's would, and a tapped hotbar slot is selected as its number key selects it.
     pub(super) fn touch_frame(&mut self) -> PadState {
-        if self.settings.touch.editing_layout {
+        if self.settings.touch.editing_layout && !self.touch_paused() {
             return PadState::default();
         }
         if self.touch_paused() {
