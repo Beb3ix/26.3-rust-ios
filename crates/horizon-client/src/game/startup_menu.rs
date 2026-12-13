@@ -49,6 +49,10 @@ fn launcher_build_actions_y(height: f32) -> f32 {
     height - 58.0 - 52.0 - 12.0
 }
 
+fn launcher_mod_detail_button_y(height: f32) -> f32 {
+    height - 58.0 - 42.0 - 12.0
+}
+
 fn local_mod_detail_lines(
     item: &horizon_client::mod_list::LocalMod,
     atlas: &HudAtlas,
@@ -1221,7 +1225,7 @@ impl Loading {
             return;
         }
         if let Some(id) = self.menu.pending_mod_toggle.clone() {
-            let button_y = height - 68.0;
+            let button_y = launcher_mod_detail_button_y(height);
             if (button_y..=button_y + 42.0).contains(&self.menu.cursor.1) {
                 let button_gap = 12.0;
                 let button_width = (content_width - button_gap) / 2.0;
@@ -1641,7 +1645,8 @@ impl Loading {
             let lines = local_mod_detail_lines(item, atlas, detail_width);
             let list_top = 142.0;
             let line_height = 12.0;
-            let bottom = height - 94.0;
+            let button_y = launcher_mod_detail_button_y(height);
+            let bottom = button_y - 24.0;
             let visible = ((bottom - list_top).max(0.0) / line_height).floor() as usize;
             let max_scroll = lines.len().saturating_sub(visible.max(1));
             let scroll = self.menu.mod_details_scroll.min(max_scroll);
@@ -1654,7 +1659,7 @@ impl Loading {
                     left + content_width - 120.0, bottom + 8.0,
                     horizon_client::hud::rgba(125, 138, 158, 255), false);
             }
-            let button_y = height - 68.0;
+            let button_y = launcher_mod_detail_button_y(height);
             let button_gap = 12.0;
             let button_width = (content_width - button_gap) / 2.0;
             batch.fill(atlas, left, button_y, button_width, 42.0,
@@ -1833,11 +1838,13 @@ impl Loading {
             };
             batch.text(atlas, hint, dialog_x + 14.0, dialog_y + 88.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
         }
-        if self.menu.profiles.len() > visible.max(1) {
-            let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
-            batch.text(atlas, &hint, left + content_width - 112.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
+        if height >= 500.0 {
+            if self.menu.profiles.len() > visible.max(1) {
+                let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
+                batch.text(atlas, &hint, left + content_width - 112.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
+            }
+            batch.text(atlas, "Миры и настройки выбранной сборки хранятся отдельно.", 28.0, height - 78.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
         }
-        batch.text(atlas, "Миры и настройки выбранной сборки хранятся отдельно.", 28.0, height - 78.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
     }
 
     pub(super) fn restart_menu_resources(&mut self) -> Result<()> {
@@ -1924,6 +1931,9 @@ mod tests {
 
         let profile_actions_y = launcher_build_actions_y(height);
         assert!(profile_actions_y + 52.0 <= navigation_top - 12.0);
+
+        let mod_detail_button_y = launcher_mod_detail_button_y(height);
+        assert!(mod_detail_button_y + 42.0 <= navigation_top - 12.0);
     }
 
     #[test]
