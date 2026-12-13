@@ -816,7 +816,7 @@ impl Loading {
                         self.menu.profile_error = Some("Сначала выберите сборку.".into());
                         return;
                     };
-                    match std::fs::write(path, format!("name:{name}\\n")) {
+                    match std::fs::write(path, format!("name:{name}\n")) {
                         Ok(()) => self.menu.profile_error = None,
                         Err(error) => {
                             self.menu.profile_name_edit = Some(name);
@@ -836,6 +836,7 @@ impl Loading {
                         ProfileNameMode::Duplicate => self.menu.selected_profile.as_deref()
                             .ok_or_else(|| "Сначала выберите сборку.".to_owned())
                             .and_then(|id| store.duplicate(id, &name)),
+                        ProfileNameMode::OfflineName => Err("Неверный режим редактирования ника.".into()),
                     }
                 } else {
                     Err("Хранилище сборок недоступно.".to_owned())
