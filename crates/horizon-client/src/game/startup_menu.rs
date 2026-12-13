@@ -212,7 +212,7 @@ impl StartupMenu {
                     self.resource_restart_required = true;
                     "Загрузка и установка завершены. Перезапустите приложение.".into()
                 }
-                Err(error) => format!("Ошибка: {}", error.chars().take(42).collect::<String>()),
+                Err(error) => format!("Ошибка: {}", error.chars().take(100).collect::<String>()),
             });
         }
     }
