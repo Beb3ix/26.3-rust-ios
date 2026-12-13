@@ -53,13 +53,13 @@ jobs:
         run: cargo test --locked -p horizon-account
 
       - name: Run launcher model tests
-        run: cargo test --locked -p horizon-client --no-default-features launcher::tests
+        run: cargo test --locked -p horizon-client --no-default-features --lib launcher::tests
 
       - name: Run profile tests
-        run: cargo test --locked -p horizon-client --no-default-features profiles::tests
+        run: cargo test --locked -p horizon-client --no-default-features --lib profiles::tests
 
       - name: Run runtime archive installer tests
-        run: cargo test --locked -p horizon-client --no-default-features runtime_archive::tests
+        run: cargo test --locked -p horizon-client --no-default-features --lib runtime_archive::tests
 
       - name: Run manifest downloader tests
-        run: cargo test --locked -p horizon-client --no-default-features game_download::tests
+        run: cargo test --locked -p horizon-client --no-default-features --lib game_download::tests
