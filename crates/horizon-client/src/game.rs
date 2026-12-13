@@ -15799,6 +15799,7 @@ fn ensure_ios_runtime_resources(root: &std::path::Path) -> Result<()> {
     let data_dir = root
         .parent()
         .ok_or("iOS resources path has no application data directory")?;
+    let setup_note = data_dir.join("PUT RESOURCES HERE.txt");
     log::info!("Horizon: prepared resources are missing; installing the pinned runtime archive");
     horizon_client::runtime_archive::install_pinned_github_release_resources(data_dir)
         .map_err(|error| -> Box<dyn std::error::Error> {
@@ -15808,6 +15809,7 @@ fn ensure_ios_runtime_resources(root: &std::path::Path) -> Result<()> {
     if !complete(root) {
         return Err("Установщик завершился, но обязательные файлы ресурсов отсутствуют.".into());
     }
+    let _ = std::fs::remove_file(setup_note);
     log::info!("Horizon: prepared resources installed successfully");
     Ok(())
 }
@@ -15855,7 +15857,14 @@ pub fn run() -> Result<()> {
     horizon_client::spans::enable(options.spikes.is_some());
     let vanilla_root = options.resources.clone();
     let early_settings = Settings::load(&std::env::current_dir()?.join("options.txt"));
-    if !synchronous_startup(&options) {
+    if synchronous_startup(&options) {
+        // Automated iOS runs do not create the interactive loading window, so
+        // retain the direct preflight path for those non-interactive launches.
+        #[cfg(target_os = "ios")]
+        if options.execution_role.is_client() {
+            ensure_ios_runtime_resources(&options.resources)?;
+        }
+    } else {
         return run_loading(options, early_settings, vanilla_root, None, started);
     }
     // "Playing Horizon" on Discord: never for a server; an automated run only talks to a test's fake Discord.
