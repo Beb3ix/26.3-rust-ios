@@ -1077,8 +1077,12 @@ impl Loading {
                 if self.menu.cursor.1 >= button_y && self.menu.cursor.1 <= button_y + 58.0
                     && self.menu.selected_profile.is_some()
                 {
-                    self.menu.profiles_open = false;
-                    self.menu.profile_error = None;
+                    if self.menu.resource_install.is_some() {
+                        self.menu.resource_install_status = Some("Дождитесь завершения установки ресурсов.".into());
+                    } else {
+                        self.menu.profiles_open = false;
+                        self.menu.profile_error = None;
+                    }
                 } else if self.menu.cursor.1 >= button_y + 72.0 && self.menu.cursor.1 <= button_y + 120.0 {
                     self.menu.launcher_page = LauncherPage::Builds;
                 } else if self.menu.cursor.1 >= button_y + 132.0 && self.menu.cursor.1 <= button_y + 180.0 {
