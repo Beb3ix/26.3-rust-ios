@@ -94,6 +94,7 @@ pub mod java_text;
 pub mod lan;
 pub mod landing;
 pub mod launcher;
+pub mod profiles;
 pub mod level_loading;
 pub mod light;
 pub mod locator_bar;
