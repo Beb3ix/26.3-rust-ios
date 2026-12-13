@@ -32,6 +32,37 @@ enum ResourceInstallMessage {
     Finished(std::result::Result<u64, String>),
 }
 
+fn local_mod_detail_lines(
+    item: &horizon_client::mod_list::LocalMod,
+    atlas: &HudAtlas,
+    width: f32,
+) -> Vec<horizon_client::text::Text> {
+    use horizon_client::text::Text;
+    let mut lines = Vec::new();
+    for line in [
+        format!("Файл: {}", item.file_name),
+        format!("Сторона: {}", item.side),
+        "Описание:".to_owned(),
+    ] {
+        lines.extend(atlas.font.split(&Text::literal(line), width));
+    }
+    let description = if item.description.trim().is_empty() {
+        "Описание не указано."
+    } else {
+        item.description.trim()
+    };
+    lines.extend(atlas.font.split(&Text::literal(description), width));
+    lines.extend(atlas.font.split(&Text::literal("Запрашиваемые разрешения:"), width));
+    if item.capabilities.is_empty() {
+        lines.extend(atlas.font.split(&Text::literal("Нет дополнительных разрешений."), width));
+    } else {
+        for capability in &item.capabilities {
+            lines.extend(atlas.font.split(&Text::literal(format!("- {capability}")), width));
+        }
+    }
+    lines
+}
+
 #[derive(Default)]
 pub(super) struct StartupMenu {
     title: Option<Title>,
