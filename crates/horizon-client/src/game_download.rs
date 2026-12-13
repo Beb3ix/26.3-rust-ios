@@ -109,6 +109,101 @@ pub fn fetch_manifest(manifest_url: &str) -> Result<DownloadManifest, String> {
     Ok(manifest)
 }
 
+
+#[derive(Deserialize)]
+struct GitHubRelease {
+    assets: Vec<GitHubReleaseAsset>,
+}
+
+#[derive(Deserialize)]
+struct GitHubReleaseAsset {
+    name: String,
+    browser_download_url: String,
+}
+
+/// Resolve a manifest asset from the latest published (non-draft, non-prerelease)
+/// GitHub Release, then validate and return its manifest.
+pub fn fetch_latest_github_release_manifest(
+    owner: &str,
+    repository: &str,
+    manifest_asset_name: &str,
+) -> Result<DownloadManifest, String> {
+    fetch_github_release_manifest_at(owner, repository, "latest", manifest_asset_name)
+}
+
+/// Resolve a manifest asset from a specific GitHub Release tag.
+pub fn fetch_github_release_manifest(
+    owner: &str,
+    repository: &str,
+    tag: &str,
+    manifest_asset_name: &str,
+) -> Result<DownloadManifest, String> {
+    if !is_safe_github_segment(tag) {
+        return Err("Invalid GitHub release tag.".into());
+    }
+    fetch_github_release_manifest_at(owner, repository, &format!("tags/{tag}"), manifest_asset_name)
+}
+
+fn fetch_github_release_manifest_at(
+    owner: &str,
+    repository: &str,
+    release_path: &str,
+    manifest_asset_name: &str,
+) -> Result<DownloadManifest, String> {
+    if !is_safe_github_segment(owner) || !is_safe_github_segment(repository) {
+        return Err("Invalid GitHub repository owner or name.".into());
+    }
+    if manifest_asset_name.is_empty()
+        || manifest_asset_name.len() > 128
+        || manifest_asset_name.contains('/')
+        || manifest_asset_name.bytes().any(|b| b.is_ascii_control())
+    {
+        return Err("Invalid GitHub manifest asset name.".into());
+    }
+
+    let api_url = format!(
+        "https://api.github.com/repos/{owner}/{repository}/releases/{release_path}"
+    );
+    let response = ureq::get(&api_url)
+        .set("Accept", "application/vnd.github+json")
+        .set("User-Agent", "Horizon-iOS-Game-Downloader")
+        .call()
+        .map_err(|error| format!("Could not query GitHub Releases: {error}"))?;
+    let mut bytes = Vec::new();
+    response
+        .into_reader()
+        .take(1024 * 1024 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("Could not read GitHub release metadata: {error}"))?;
+    if bytes.len() > 1024 * 1024 {
+        return Err("GitHub release metadata exceeds the 1 MiB limit.".into());
+    }
+    let release: GitHubRelease = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("Invalid GitHub release metadata: {error}"))?;
+    let mut matches = release.assets.iter().filter(|asset| asset.name == manifest_asset_name);
+    let asset = matches.next().ok_or_else(|| {
+        format!("GitHub Release does not contain asset {manifest_asset_name}.")
+    })?;
+    if matches.next().is_some() {
+        return Err(format!("GitHub Release contains duplicate assets named {manifest_asset_name}."));
+    }
+    let expected_prefix = format!(
+        "https://github.com/{owner}/{repository}/releases/download/"
+    );
+    if !asset.browser_download_url.starts_with(&expected_prefix)
+        || asset.browser_download_url.bytes().any(|b| b.is_ascii_whitespace())
+    {
+        return Err("GitHub manifest asset URL is not a release download URL for this repository.".into());
+    }
+    fetch_manifest(&asset.browser_download_url)
+}
+
+fn is_safe_github_segment(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 100
+        && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+}
+
 /// Download every manifest entry into one profile directory. A file is
 /// atomically published only after both its byte count and SHA-256 match.
 pub fn download_profile_files(
@@ -143,6 +238,7 @@ pub fn download_profile_files(
 fn download_one(entry: &DownloadFile, temp: &Path, destination: &Path) -> Result<u64, String> {
     let response = ureq::get(&entry.url)
         .set("Accept", "application/octet-stream")
+        .set("User-Agent", "Horizon-iOS-Game-Downloader")
         .call()
         .map_err(|error| format!("Download failed for {}: {error}", entry.path))?;
     if let Some(length) = response.header("Content-Length")
@@ -243,6 +339,22 @@ mod tests {
                 sha256: "a".repeat(64),
             }],
         }
+    }
+
+
+    #[test]
+    fn resolves_only_the_named_asset_from_a_github_release() {
+        let json = r#"{"assets":[{"name":"manifest.json","browser_download_url":"https://github.com/example/game-files/releases/download/v1/manifest.json"},{"name":"other.zip","browser_download_url":"https://github.com/example/game-files/releases/download/v1/other.zip"}]}"#;
+        let release: GitHubRelease = serde_json::from_str(json).unwrap();
+        let asset = release.assets.iter().find(|asset| asset.name == "manifest.json").unwrap();
+        assert_eq!(asset.browser_download_url, "https://github.com/example/game-files/releases/download/v1/manifest.json");
+    }
+
+    #[test]
+    fn rejects_unsafe_github_repository_segments() {
+        assert!(is_safe_github_segment("owner-name"));
+        assert!(!is_safe_github_segment("../owner"));
+        assert!(!is_safe_github_segment("owner/name"));
     }
 
     #[test]
