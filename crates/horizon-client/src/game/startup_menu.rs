@@ -9,6 +9,15 @@ use horizon_client::{
 use winit::{event::KeyEvent, keyboard::ModifiersState};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum LauncherPage {
+    #[default]
+    Home,
+    Builds,
+    Account,
+    Settings,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum ProfileNameMode {
     #[default]
     Rename,
@@ -38,6 +47,7 @@ pub(super) struct StartupMenu {
     profiles: Vec<InstanceProfile>,
     selected_profile: Option<String>,
     profiles_open: bool,
+    launcher_page: LauncherPage,
     /// First profile shown in the scrollable list.
     profile_scroll: usize,
     /// Active inline rename editor for the selected profile.
@@ -93,6 +103,7 @@ impl StartupMenu {
         menu.profiles = profiles;
         menu.selected_profile = selected;
         menu.profiles_open = true;
+        menu.launcher_page = LauncherPage::Builds;
         if let Some(error) = pack_error {
             menu.options.open_at(false, Page::Packs);
             menu.options.resource_error = Some(error.to_owned());
@@ -698,8 +709,13 @@ impl Loading {
 
     pub(super) fn draw_menu(&mut self, batch: &mut HudBatch) {
         let Some(gui) = &self.gui else { return };
-        if self.menu.profiles_open {
-            self.draw_profile_manager(batch, &gui.atlas);
+        if self.menu.profiles_open && self.menu.pending.is_none() {
+            match self.menu.launcher_page {
+                LauncherPage::Home => self.draw_launcher_home(batch, &gui.atlas),
+                LauncherPage::Builds => self.draw_profile_manager(batch, &gui.atlas),
+                page => self.draw_launcher_info(batch, &gui.atlas, page),
+            }
+            self.draw_launcher_navigation(batch, &gui.atlas);
         } else if self.menu.pending.is_some() {
             horizon_client::level_loading::draw_progress(
                 batch,
@@ -824,6 +840,39 @@ impl Loading {
                 return;
             }
         }
+        let nav_y = height - 58.0;
+        if self.menu.cursor.1 >= nav_y {
+            let tab = (self.menu.cursor.0 / (width / 4.0)).floor() as usize;
+            self.menu.launcher_page = match tab {
+                0 => LauncherPage::Home,
+                1 => LauncherPage::Builds,
+                2 => LauncherPage::Account,
+                _ => LauncherPage::Settings,
+            };
+            return;
+        }
+        if self.menu.launcher_page != LauncherPage::Builds {
+            let content_width = (width - 40.0).clamp(280.0, 560.0);
+            let left = (width - content_width) / 2.0;
+            let button_y = (height * 0.52).max(230.0);
+            if self.menu.launcher_page == LauncherPage::Home {
+                if self.menu.cursor.1 >= button_y && self.menu.cursor.1 <= button_y + 58.0
+                    && self.menu.selected_profile.is_some()
+                {
+                    self.menu.profiles_open = false;
+                    self.menu.profile_error = None;
+                } else if self.menu.cursor.1 >= button_y + 72.0 && self.menu.cursor.1 <= button_y + 120.0 {
+                    self.menu.launcher_page = LauncherPage::Builds;
+                }
+            } else if self.menu.launcher_page == LauncherPage::Settings
+                && self.menu.cursor.0 >= left && self.menu.cursor.0 <= left + content_width
+                && self.menu.cursor.1 >= 174.0 && self.menu.cursor.1 <= 222.0
+            {
+                self.menu.options.open_at(false, Page::Video);
+                self.menu.options_open = true;
+            }
+            return;
+        }
         let actions_y = height - 104.0;
         if self.menu.cursor.1 >= actions_y
             && self.menu.cursor.1 <= actions_y + 52.0
@@ -861,6 +910,96 @@ impl Loading {
                 if let Some(window) = &self.window { window.set_ime_allowed(false); }
                 self.menu.profile_error = None;
             }
+        }
+    }
+
+    fn draw_launcher_navigation(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
+        let width = batch.width;
+        let height = batch.height;
+        let labels = ["Главная", "Сборки", "Аккаунт", "Настройки"];
+        let selected = match self.menu.launcher_page {
+            LauncherPage::Home => 0,
+            LauncherPage::Builds => 1,
+            LauncherPage::Account => 2,
+            LauncherPage::Settings => 3,
+        };
+        let bar_y = height - 58.0;
+        batch.fill(atlas, 0.0, bar_y, width, 58.0, horizon_client::hud::rgba(18, 24, 35, 255));
+        for (index, label) in labels.iter().enumerate() {
+            let x = index as f32 * width / 4.0;
+            let item_width = width / 4.0;
+            if index == selected {
+                batch.fill(atlas, x + 5.0, bar_y + 5.0, item_width - 10.0, 48.0, horizon_client::hud::rgba(39, 68, 105, 255));
+            }
+            let text_width = HudBatch::text_width(atlas, label);
+            batch.text(atlas, label, x + (item_width - text_width) / 2.0, bar_y + 30.0,
+                if index == selected { horizon_client::hud::rgba(130, 195, 255, 255) } else { horizon_client::hud::rgba(185, 194, 208, 255) }, true);
+        }
+    }
+
+    fn draw_launcher_home(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
+        let width = batch.width;
+        let height = batch.height;
+        let content_width = (width - 40.0).clamp(280.0, 560.0);
+        let left = (width - content_width) / 2.0;
+        batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));
+        batch.text(atlas, "HORIZON", left, 48.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+        batch.text(atlas, "МОЙ ИГРОВОЙ ЛАУНЧЕР", left, 72.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
+        if let Some(profile) = self.menu.selected_profile.as_ref()
+            .and_then(|id| self.menu.profiles.iter().find(|p| &p.id == id))
+        {
+            batch.fill(atlas, left, 112.0, content_width, 92.0, horizon_client::hud::rgba(27, 34, 47, 255));
+            batch.text(atlas, "ВЫБРАННАЯ СБОРКА", left + 14.0, 134.0, horizon_client::hud::rgba(130, 195, 255, 255), true);
+            batch.text(atlas, &profile.name, left + 14.0, 160.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+            let details = format!("Minecraft Java {} · {} модов", profile.minecraft_version, profile.mods.len());
+            batch.text(atlas, &details, left + 14.0, 184.0, horizon_client::hud::rgba(165, 177, 195, 255), false);
+        } else {
+            batch.text(atlas, "Сначала создайте сборку.", left, 140.0, horizon_client::hud::rgba(190, 198, 211, 255), false);
+        }
+        let button_y = (height * 0.52).max(230.0);
+        batch.fill(atlas, left, button_y, content_width, 58.0, horizon_client::hud::rgba(47, 132, 91, 255));
+        batch.text(atlas, "ИГРАТЬ", left + (content_width - HudBatch::text_width(atlas, "ИГРАТЬ")) / 2.0,
+            button_y + 34.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        batch.fill(atlas, left, button_y + 72.0, content_width, 48.0, horizon_client::hud::rgba(39, 68, 105, 255));
+        batch.text(atlas, "УПРАВЛЕНИЕ СБОРКАМИ", left + (content_width - HudBatch::text_width(atlas, "УПРАВЛЕНИЕ СБОРКАМИ")) / 2.0,
+            button_y + 101.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        batch.text(atlas, "Поддерживаемая версия: Minecraft Java 26.3", left, height - 78.0,
+            horizon_client::hud::rgba(125, 138, 158, 255), false);
+    }
+
+    fn draw_launcher_info(&self, batch: &mut HudBatch, atlas: &HudAtlas, page: LauncherPage) {
+        let width = batch.width;
+        let height = batch.height;
+        let content_width = (width - 40.0).clamp(280.0, 560.0);
+        let left = (width - content_width) / 2.0;
+        batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));
+        match page {
+            LauncherPage::Account => {
+                batch.text(atlas, "MICROSOFT ACCOUNT", left, 52.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+                if let Some(account) = horizon_client::auth::current() {
+                    batch.text(atlas, "ВЫ ВОШЛИ КАК", left, 112.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
+                    batch.text(atlas, &account.name, left, 140.0, horizon_client::hud::rgba(130, 195, 255, 255), true);
+                    batch.text(atlas, "Аккаунт используется для серверов с online-mode.", left, 174.0,
+                        horizon_client::hud::rgba(185, 194, 208, 255), false);
+                } else {
+                    batch.text(atlas, "Microsoft-аккаунт не подключён.", left, 112.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+                    batch.text(atlas, "Вход доступен в настройках Horizon после загрузки игры.", left, 140.0,
+                        horizon_client::hud::rgba(185, 194, 208, 255), false);
+                    batch.text(atlas, "Настройки → Horizon Settings → Microsoft Account", left, 164.0,
+                        horizon_client::hud::rgba(130, 195, 255, 255), false);
+                }
+            }
+            LauncherPage::Settings => {
+                batch.text(atlas, "НАСТРОЙКИ", left, 52.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+                batch.text(atlas, "Параметры графики, управления и языка находятся", left, 112.0,
+                    horizon_client::hud::rgba(185, 194, 208, 255), false);
+                batch.text(atlas, "в стандартном меню настроек Minecraft.", left, 134.0,
+                    horizon_client::hud::rgba(185, 194, 208, 255), false);
+                batch.fill(atlas, left, 174.0, content_width, 48.0, horizon_client::hud::rgba(39, 68, 105, 255));
+                batch.text(atlas, "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT", left + 14.0, 203.0,
+                    horizon_client::hud::rgba(255, 255, 255, 255), true);
+            }
+            _ => {}
         }
     }
 
@@ -932,12 +1071,12 @@ impl Loading {
             batch.text(atlas, name, dialog_x + 20.0, dialog_y + 53.0, horizon_client::hud::rgba(255, 255, 255, 255), false);
             batch.text(atlas, "Enter — сохранить · Esc — отменить", dialog_x + 14.0, dialog_y + 88.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
         }
+        self.draw_launcher_navigation(batch, atlas);
         if self.menu.profiles.len() > visible.max(1) {
             let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
             batch.text(atlas, &hint, left + content_width - 112.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
         }
-        batch.text(atlas, "P — вернуться к сборкам", 28.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
-        batch.text(atlas, "Миры и настройки выбранной сборки хранятся отдельно.", 28.0, height - 48.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
+        batch.text(atlas, "Миры и настройки выбранной сборки хранятся отдельно.", 28.0, height - 78.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
     }
 
     pub(super) fn restart_menu_resources(&mut self) -> Result<()> {
