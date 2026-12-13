@@ -1809,7 +1809,9 @@ impl Loading {
         if self.menu.profiles.is_empty() {
             batch.text(atlas, "Сборок пока нет", left + 12.0, list_top + 18.0, horizon_client::hud::rgba(190, 198, 211, 255), false);
         }
-        if let Some(error) = &self.menu.profile_error {
+        if self.menu.profile_name_edit.is_none()
+            && let Some(error) = &self.menu.profile_error
+        {
             batch.text(atlas, error, left, height - 132.0, horizon_client::hud::rgba(255, 125, 125, 255), false);
         }
         let actions_y = launcher_build_actions_y(height);
@@ -1868,7 +1870,14 @@ impl Loading {
             } else {
                 "Enter — сохранить · Esc — отменить"
             };
-            batch.text(atlas, hint, dialog_x + 14.0, dialog_y + 88.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
+            if let Some(error) = &self.menu.profile_error {
+                let error = error.chars().take(48).collect::<String>();
+                batch.text(atlas, &error, dialog_x + 14.0, dialog_y + 104.0,
+                    horizon_client::hud::rgba(255, 125, 125, 255), false);
+            } else {
+                batch.text(atlas, hint, dialog_x + 14.0, dialog_y + 88.0,
+                    horizon_client::hud::rgba(155, 166, 184, 255), false);
+            }
         }
         if height >= 500.0 {
             if self.menu.profiles.len() > visible.max(1) {
