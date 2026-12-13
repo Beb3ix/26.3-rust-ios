@@ -92,6 +92,7 @@ pub fn fetch_manifest(manifest_url: &str) -> Result<DownloadManifest, String> {
     }
     let response = ureq::get(manifest_url)
         .set("Accept", "application/json")
+        .set("User-Agent", "Horizon-iOS-Game-Downloader")
         .call()
         .map_err(|error| format!("Could not fetch download manifest: {error}"))?;
     let mut bytes = Vec::new();
@@ -200,6 +201,8 @@ fn fetch_github_release_manifest_at(
 
 fn is_safe_github_segment(value: &str) -> bool {
     !value.is_empty()
+        && value != "."
+        && value != ".."
         && value.len() <= 100
         && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
 }
@@ -354,6 +357,7 @@ mod tests {
     fn rejects_unsafe_github_repository_segments() {
         assert!(is_safe_github_segment("owner-name"));
         assert!(!is_safe_github_segment("../owner"));
+        assert!(!is_safe_github_segment(".."));
         assert!(!is_safe_github_segment("owner/name"));
     }
 
