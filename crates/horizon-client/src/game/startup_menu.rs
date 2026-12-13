@@ -1196,7 +1196,7 @@ impl Loading {
                 let button_gap = 12.0;
                 let button_width = (content_width - button_gap) / 2.0;
                 if (left..=left + button_width).contains(&self.menu.cursor.0) {
-                    if self.menu.local_mods.iter().any(|item| item.id.as_deref() == Some(&id) && item.problem.is_none()) {
+                    if self.menu.local_mods.iter().any(|item| item.id.as_deref() == Some(id.as_str()) && item.problem.is_none()) {
                         if !self.settings.mods.enabled.remove(&id) {
                             self.settings.mods.enabled.insert(id);
                         }
