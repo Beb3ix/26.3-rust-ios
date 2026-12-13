@@ -386,13 +386,26 @@ pub(super) fn spawn_loader(
                 .map_err(|error| error.to_string());
             #[cfg(not(target_os = "ios"))]
             let install_result: std::result::Result<(), String> = Ok(());
+            // On iOS this worker installs the large first-run archive before loading
+            // resources. The event loop and loading window are already running, so
+            // the main thread remains responsive throughout download and extraction.
             let result = install_result.and_then(|()| {
-                let root = packs::startup_root_at(&vanilla_root, &settings.resource_packs, &[], &game_dir)
+                let root = packs::startup_root_at(
+                    &vanilla_root,
+                    &settings.resource_packs,
+                    &[],
+                    &game_dir,
+                )
                 .unwrap_or_else(|error| {
                     pack_error = Some(error.to_string());
                     vanilla_root.clone()
                 });
-            let root = mods::content_root_at(&root, &settings.mods.enabled, &dev_mods, &game_dir);
+                let root = mods::content_root_at(
+                    &root,
+                    &settings.mods.enabled,
+                    &dev_mods,
+                    &game_dir,
+                );
                 load_resources(
                     root,
                     &vanilla_root,
