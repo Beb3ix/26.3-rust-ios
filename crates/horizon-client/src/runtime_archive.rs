@@ -113,49 +113,7 @@ where
     let backup = root.join(format!(".horizon-resources-{id}.backup"));
 
     let result = (|| {
-        let response = ureq::get(url)
-            .set("Accept", "application/octet-stream")
-            .set("User-Agent", "Horizon-Launcher-iOS")
-            .call()
-            .map_err(|e| format!("Загрузка архива: {e}"))?;
-        if let Some(length) = response.header("Content-Length")
-            && length.parse::<u64>().ok().is_some_and(|n| n != ARCHIVE_SIZE)
-        {
-            return Err("Размер архива по HTTP не совпадает с ожидаемым.".into());
-        }
-
-        let mut input = response.into_reader();
-        let mut output = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&zip_path)
-            .map_err(|e| format!("Создание временного архива: {e}"))?;
-        let mut hash = Sha256::new();
-        let mut total = 0u64;
-        let mut last_reported = 0u64;
-        let mut buffer = [0u8; 128 * 1024];
-        loop {
-            let count = input.read(&mut buffer).map_err(|e| format!("Загрузка прервана: {e}"))?;
-            if count == 0 { break; }
-            total = total.saturating_add(count as u64);
-            if total > ARCHIVE_SIZE { return Err("Загруженный архив больше ожидаемого.".into()); }
-            hash.update(&buffer[..count]);
-            output.write_all(&buffer[..count]).map_err(|e| format!("Запись архива: {e}"))?;
-            if total.saturating_sub(last_reported) >= 1024 * 1024 {
-                on_progress(total, ARCHIVE_SIZE);
-                last_reported = total;
-            }
-        }
-        on_progress(total, ARCHIVE_SIZE);
-        output.sync_all().map_err(|e| format!("Сохранение архива: {e}"))?;
-        drop(output);
-        if total != ARCHIVE_SIZE {
-            return Err(format!("Архив загружен не полностью: {total} из {ARCHIVE_SIZE} байт."));
-        }
-        let actual = format!("{:x}", hash.finalize());
-        if !actual.eq_ignore_ascii_case(ARCHIVE_SHA256) {
-            return Err("SHA-256 архива не совпадает. Установка отменена.".into());
-        }
+        download_archive(url, &zip_path, &mut on_progress)?;
 
         fs::create_dir(&stage).map_err(|e| format!("Подготовка распаковки: {e}"))?;
         extract_safely(&zip_path, &stage)?;
@@ -178,7 +136,9 @@ where
         Ok(total)
     })();
 
-    let _ = fs::remove_file(&zip_path);
+    if result.is_ok() {
+        let _ = fs::remove_file(&zip_path);
+    }
     let _ = fs::remove_dir_all(&stage);
     let _ = fs::remove_dir_all(&publish);
     if result.is_err() && backup.exists() && !target.exists() {
@@ -187,6 +147,144 @@ where
         let _ = fs::remove_dir_all(&backup);
     }
     result
+}
+
+/// Download into a persistent partial file. On the next launch, hash the bytes
+/// already on disk and ask the HTTPS server for only the missing range. A server
+/// that ignores Range is handled by restarting from byte zero; a malformed
+/// Content-Range is rejected rather than appending unrelated bytes.
+fn download_archive<F>(url: &str, zip_path: &Path, on_progress: &mut F) -> Result<(), String>
+where
+    F: FnMut(u64, u64),
+{
+    let mut existing = match fs::symlink_metadata(zip_path) {
+        Ok(metadata) if metadata.file_type().is_symlink() => {
+            return Err("Временный архив является символической ссылкой.".into());
+        }
+        Ok(metadata) if !metadata.is_file() => {
+            return Err("Путь временного архива занят не файлом.".into());
+        }
+        Ok(metadata) => metadata.len(),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => 0,
+        Err(error) => return Err(format!("Проверка частичного архива: {error}")),
+    };
+
+    if existing > ARCHIVE_SIZE {
+        fs::remove_file(zip_path).map_err(|e| format!("Удаление повреждённого частичного архива: {e}"))?;
+        existing = 0;
+    }
+
+    let mut hash = Sha256::new();
+    if existing > 0 {
+        let mut partial = File::open(zip_path)
+            .map_err(|e| format!("Открытие частичного архива: {e}"))?;
+        let mut buffer = [0u8; 128 * 1024];
+        let mut read_total = 0u64;
+        loop {
+            let count = partial.read(&mut buffer)
+                .map_err(|e| format!("Проверка частичного архива: {e}"))?;
+            if count == 0 { break; }
+            read_total = read_total.saturating_add(count as u64);
+            hash.update(&buffer[..count]);
+        }
+        if read_total != existing {
+            return Err("Размер частичного архива изменился во время проверки.".into());
+        }
+        if existing == ARCHIVE_SIZE {
+            let actual = format!("{:x}", hash.clone().finalize());
+            if actual.eq_ignore_ascii_case(ARCHIVE_SHA256) {
+                on_progress(ARCHIVE_SIZE, ARCHIVE_SIZE);
+                return Ok(());
+            }
+            fs::remove_file(zip_path)
+                .map_err(|e| format!("Удаление архива с неверной контрольной суммой: {e}"))?;
+            existing = 0;
+            hash = Sha256::new();
+        }
+    }
+
+    on_progress(existing, ARCHIVE_SIZE);
+    let mut request = ureq::get(url)
+        .set("Accept", "application/octet-stream")
+        .set("User-Agent", "Horizon-Launcher-iOS");
+    let range_header = format!("bytes={existing}-");
+    if existing > 0 {
+        request = request.set("Range", &range_header);
+    }
+    let response = request.call().map_err(|e| format!("Загрузка архива: {e}"))?;
+    let status = response.status();
+    let append = if existing > 0 && status == 206 {
+        let content_range = response.header("Content-Range")
+            .ok_or("Сервер не сообщил Content-Range для продолжения загрузки.")?;
+        let prefix = format!("bytes {existing}-");
+        let suffix = format!("/{ARCHIVE_SIZE}");
+        let end = content_range.strip_prefix(&prefix)
+            .and_then(|value| value.strip_suffix(&suffix))
+            .and_then(|value| value.parse::<u64>().ok());
+        if end != Some(ARCHIVE_SIZE - 1) {
+            return Err("Сервер вернул некорректный диапазон при продолжении загрузки.".into());
+        }
+        true
+    } else if status == 200 {
+        // Some HTTPS hosts ignore Range. Never append a full response to a partial ZIP.
+        existing = 0;
+        hash = Sha256::new();
+        false
+    } else {
+        return Err(format!("Сервер вернул HTTP {status} вместо полного файла или диапазона."));
+    };
+
+    let expected_response = ARCHIVE_SIZE - existing;
+    if let Some(length) = response.header("Content-Length")
+        && length.parse::<u64>().ok().is_some_and(|length| length != expected_response)
+    {
+        return Err("Размер ответа HTTP не совпадает с ожидаемым остатком архива.".into());
+    }
+
+    let mut input = response.into_reader();
+    let mut output = OpenOptions::new()
+        .write(true)
+        .create(true)
+        .append(append)
+        .truncate(!append)
+        .open(zip_path)
+        .map_err(|e| format!("Создание частичного архива: {e}"))?;
+    let mut total = existing;
+    let mut last_reported = total;
+    let mut buffer = [0u8; 128 * 1024];
+    loop {
+        let count = input.read(&mut buffer)
+            .map_err(|e| format!("Загрузка прервана; частичный архив сохранён: {e}"))?;
+        if count == 0 { break; }
+        total = total.saturating_add(count as u64);
+        if total > ARCHIVE_SIZE {
+            return Err("Загруженный архив больше ожидаемого.".into());
+        }
+        hash.update(&buffer[..count]);
+        output.write_all(&buffer[..count])
+            .map_err(|e| format!("Запись частичного архива: {e}"))?;
+        if total.saturating_sub(last_reported) >= 1024 * 1024 {
+            output.sync_data().map_err(|e| format!("Сохранение прогресса загрузки: {e}"))?;
+            on_progress(total, ARCHIVE_SIZE);
+            last_reported = total;
+        }
+    }
+    output.sync_all().map_err(|e| format!("Сохранение архива: {e}"))?;
+    drop(output);
+
+    on_progress(total, ARCHIVE_SIZE);
+    if total != ARCHIVE_SIZE {
+        return Err(format!(
+            "Архив загружен не полностью: {total} из {ARCHIVE_SIZE} байт. Повторная попытка продолжит загрузку."
+        ));
+    }
+    let actual = format!("{:x}", hash.finalize());
+    if !actual.eq_ignore_ascii_case(ARCHIVE_SHA256) {
+        fs::remove_file(zip_path)
+            .map_err(|e| format!("Удаление архива с неверной контрольной суммой: {e}"))?;
+        return Err("SHA-256 архива не совпадает. Повреждённая загрузка удалена.".into());
+    }
+    Ok(())
 }
 
 fn find_resource_root(stage: &Path) -> Result<PathBuf, String> {
