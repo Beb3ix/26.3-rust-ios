@@ -1,18 +1,15 @@
 name: iOS IPA build
 
 on:
-  push:
-    branches:
-      - main
-      - ios-ipa-build
-      - launcher-redesign
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "crates/**"
-      - "packaging/ios/**"
-      - "docs/media/brand/icon-1024.png"
-      - ".github/workflows/ios-build.yml"
+  # iOS builds are intentionally manual: launcher work is committed in batches,
+  # and the full Apple-target build should run only for a release candidate.
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Version to publish as a GitHub Release (leave empty for a build only)"
+        required: false
+        default: ""
+        type: string
   pull_request:
     paths:
       - "Cargo.toml"
@@ -21,14 +18,6 @@ on:
       - "packaging/ios/**"
       - "docs/media/brand/icon-1024.png"
       - ".github/workflows/ios-build.yml"
-  workflow_dispatch:
-    inputs:
-      release_version:
-        description: "Version to publish as a GitHub Release (leave empty for a build only)"
-        required: false
-        default: ""
-        type: string
-
 permissions:
   contents: write
 
