@@ -672,10 +672,20 @@ impl Loading {
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 if self.menu.profiles_open && self.menu.profile_name_edit.is_some() {
                     self.profile_name_key(&event);
-                } else if event.physical_key == PhysicalKey::Code(KeyCode::KeyP)
-                    && !self.menu.options_open
+                } else if !self.menu.options_open
                     && self.menu.win.is_none()
-                {                    self.menu.profiles_open = !self.menu.profiles_open;
+                    && self.menu.pending.is_none()
+                    && event.physical_key == PhysicalKey::Code(KeyCode::KeyP)
+                {
+                    self.menu.profiles_open = true;
+                    self.menu.launcher_page = LauncherPage::Builds;
+                } else if !self.menu.options_open
+                    && self.menu.win.is_none()
+                    && self.menu.pending.is_none()
+                    && event.physical_key == PhysicalKey::Code(KeyCode::KeyH)
+                {
+                    self.menu.profiles_open = true;
+                    self.menu.launcher_page = LauncherPage::Home;
                 } else if event.physical_key == PhysicalKey::Code(KeyCode::F11) {
                     self.settings.fullscreen = !self.settings.fullscreen;
                     self.apply_menu_settings();
