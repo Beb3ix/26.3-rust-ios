@@ -1402,7 +1402,7 @@ impl Loading {
         let left = (width - content_width) / 2.0;
         batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));
         match page {
-            LauncherPage::Mods => self.draw_launcher_mods(batch, &gui.atlas),
+            LauncherPage::Mods => self.draw_launcher_mods(batch, atlas),
             LauncherPage::Account => {
                 batch.text(atlas, "MICROSOFT ACCOUNT", left, 52.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
                 let offline_name = self.menu.selected_game_path(horizon_client::offline_name::FILE)
