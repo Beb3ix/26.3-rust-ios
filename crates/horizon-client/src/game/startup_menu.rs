@@ -484,7 +484,7 @@ pub(super) fn spawn_loader(
         .spawn(move || {
             let mut pack_error = None;
             #[cfg(target_os = "ios")]
-            let install_result = super::ensure_ios_runtime_resources(&vanilla_root)
+            let install_result = super::ensure_ios_runtime_resources_with_progress(&vanilla_root, Some(&progress))
                 .map_err(|error| error.to_string());
             #[cfg(not(target_os = "ios"))]
             let install_result: std::result::Result<(), String> = Ok(());
