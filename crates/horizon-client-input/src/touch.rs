@@ -76,18 +76,32 @@ impl TouchButton {
     /// Stable index used by the persisted per-button layout.
     pub const fn index(self) -> usize {
         match self {
-            Self::Jump => 0, Self::Sneak => 1, Self::Sprint => 2, Self::Inventory => 3,
-            Self::Chat => 4, Self::Perspective => 5, Self::Pause => 6, Self::Use => 7,
-            Self::Interact => 8, Self::Players => 9,
+            Self::Jump => 0,
+            Self::Sneak => 1,
+            Self::Sprint => 2,
+            Self::Inventory => 3,
+            Self::Chat => 4,
+            Self::Perspective => 5,
+            Self::Pause => 6,
+            Self::Use => 7,
+            Self::Interact => 8,
+            Self::Players => 9,
         }
     }
 
     /// Stable key used in horizon-touch.txt.
     pub const fn key(self) -> &'static str {
         match self {
-            Self::Jump => "jump", Self::Sneak => "sneak", Self::Sprint => "sprint",
-            Self::Inventory => "inventory", Self::Chat => "chat", Self::Perspective => "perspective",
-            Self::Pause => "pause", Self::Use => "use", Self::Interact => "interact", Self::Players => "players",
+            Self::Jump => "jump",
+            Self::Sneak => "sneak",
+            Self::Sprint => "sprint",
+            Self::Inventory => "inventory",
+            Self::Chat => "chat",
+            Self::Perspective => "perspective",
+            Self::Pause => "pause",
+            Self::Use => "use",
+            Self::Interact => "interact",
+            Self::Players => "players",
         }
     }
     /// What it presses on the controller (docs/controllers.md's Bedrock layout).
@@ -200,14 +214,21 @@ impl TouchLayout {
             // Tab / player list, beside the other small HUD buttons.
             TouchButton::Players => top(3.0),
         };
-        let Some([x, y]) = self.positions[button.index()] else { return default; };
+        let Some([x, y]) = self.positions[button.index()] else {
+            return default;
+        };
         let x = x.clamp(0.0, 1.0) * w;
         let y = y.clamp(0.0, 1.0) * h;
         let min_x = self.left + default.w / 2.0;
         let max_x = (w - self.right - default.w / 2.0).max(min_x);
         let min_y = self.top + default.h / 2.0;
         let max_y = (h - 8.0 - default.h / 2.0).max(min_y);
-        Rect::new(x.clamp(min_x, max_x) - default.w / 2.0, y.clamp(min_y, max_y) - default.h / 2.0, default.w, default.h)
+        Rect::new(
+            x.clamp(min_x, max_x) - default.w / 2.0,
+            y.clamp(min_y, max_y) - default.h / 2.0,
+            default.w,
+            default.h,
+        )
     }
     /// Whether a proposed button center stays inside the safe area and avoids every other
     /// touch button and the hotbar. Used by the editor to reject accidental overlaps.
@@ -234,7 +255,9 @@ impl TouchLayout {
             a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
         };
         if overlaps(candidate, self.editor_done())
-            || TouchButton::ALL.into_iter().any(|other| other != button && overlaps(candidate, self.button(other)))
+            || TouchButton::ALL
+                .into_iter()
+                .any(|other| other != button && overlaps(candidate, self.button(other)))
         {
             return false;
         }
@@ -645,7 +668,9 @@ impl TouchSettings {
         if x.is_finite() && y.is_finite() { self.button_positions[button.index()] = Some([x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)]); }
     }
 
-    pub fn reset_layout(&mut self) { self.button_positions = [None; 10]; }
+    pub fn reset_layout(&mut self) {
+        self.button_positions = [None; 10];
+    }
 
     pub fn load(dir: &std::path::Path) -> Self {
         std::fs::read_to_string(dir.join(FILE))
@@ -697,11 +722,19 @@ impl TouchSettings {
                 }
                 key if key.starts_with("button.") => {
                     let name = &key["button.".len()..];
-                    if let Some(button) = TouchButton::ALL.into_iter().find(|button| button.key() == name) {
+                    if let Some(button) = TouchButton::ALL
+                        .into_iter()
+                        .find(|button| button.key() == name)
+                    {
                         if let Some((x, y)) = value.split_once(',')
-                            && let (Ok(x), Ok(y)) = (x.trim().parse::<f32>(), y.trim().parse::<f32>())
-                            && x.is_finite() && y.is_finite()
-                        { s.button_positions[button.index()] = Some([x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)]); }
+                            && let (Ok(x), Ok(y)) =
+                                (x.trim().parse::<f32>(), y.trim().parse::<f32>())
+                            && x.is_finite()
+                            && y.is_finite()
+                        {
+                            s.button_positions[button.index()] =
+                                Some([x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)]);
+                        }
                     }
                 }
                 _ => {}
@@ -710,9 +743,14 @@ impl TouchSettings {
         s
     }
     pub fn serialize(&self) -> String {
-        let mut text = format!("version:1\nlookSensitivity:{}\nopacity:{}\nbuttonScale:{}\nhaptics:{}\n", self.look_sensitivity, self.opacity, self.button_scale, self.haptics);
+        let mut text = format!(
+            "version:1\nlookSensitivity:{}\nopacity:{}\nbuttonScale:{}\nhaptics:{}\n",
+            self.look_sensitivity, self.opacity, self.button_scale, self.haptics
+        );
         for button in TouchButton::ALL {
-            if let Some([x, y]) = self.button_positions[button.index()] { text.push_str(&format!("button.{}:{x},{y}\n", button.key())); }
+            if let Some([x, y]) = self.button_positions[button.index()] {
+                text.push_str(&format!("button.{}:{x},{y}\n", button.key()));
+            }
         }
         text
     }
@@ -1015,12 +1053,24 @@ buttonScale:0.1
         custom.set_button_position(TouchButton::Use, 0.82, 0.44);
         custom.set_button_position(TouchButton::Jump, 1.5, -0.5);
         let parsed = TouchSettings::parse(&custom.serialize());
-        assert_eq!(parsed.button_positions[TouchButton::Use.index()], Some([0.82, 0.44]));
-        assert_eq!(parsed.button_positions[TouchButton::Jump.index()], Some([1.0, 0.0]));
+        assert_eq!(
+            parsed.button_positions[TouchButton::Use.index()],
+            Some([0.82, 0.44])
+        );
+        assert_eq!(
+            parsed.button_positions[TouchButton::Jump.index()],
+            Some([1.0, 0.0])
+        );
         assert_eq!(parsed.editing_layout, false);
         assert!(custom.serialize().starts_with("version:1\n"));
-        assert_eq!(TouchSettings::parse("version:999\nbuttonScale:1.5\n"), TouchSettings::default());
-        assert_eq!(TouchSettings::parse("version:broken\nbuttonScale:1.5\n"), TouchSettings::default());
+        assert_eq!(
+            TouchSettings::parse("version:999\nbuttonScale:1.5\n"),
+            TouchSettings::default()
+        );
+        assert_eq!(
+            TouchSettings::parse("version:broken\nbuttonScale:1.5\n"),
+            TouchSettings::default()
+        );
         custom.reset_layout();
         assert_eq!(custom.button_positions, [None; 10]);
     }
@@ -1146,8 +1196,14 @@ buttonScale:0.1
     fn layout_editor_rejects_overlaps_and_accepts_clear_positions() {
         let layout = TouchLayout::new(633.0, 293.0);
         assert!(!layout.can_place_button(TouchButton::Jump, 0.5, 0.5));
-        assert!(!layout.can_place_button(TouchButton::Jump, 0.5, 0.93), "must not cover the hotbar");
-        assert!(!layout.can_place_button(TouchButton::Pause, 0.05, 0.05), "must not cover Done");
+        assert!(
+            !layout.can_place_button(TouchButton::Jump, 0.5, 0.93),
+            "must not cover the hotbar"
+        );
+        assert!(
+            !layout.can_place_button(TouchButton::Pause, 0.05, 0.05),
+            "must not cover Done"
+        );
         assert!(!layout.can_place_button(TouchButton::Jump, f32::NAN, 0.5));
         assert!(layout.can_place_button(TouchButton::Jump, 0.15, 0.25));
     }
@@ -1159,7 +1215,10 @@ buttonScale:0.1
         // Grab near the upper-left corner: the button center must retain this offset.
         let start = [jump.x + 4.0, jump.y + 6.0];
         assert_eq!(c.editor_start(7, start), Some(TouchButton::Jump));
-        assert_eq!(c.editor_start(8, centre(c.layout.button(TouchButton::Use))), None);
+        assert_eq!(
+            c.editor_start(8, centre(c.layout.button(TouchButton::Use))),
+            None
+        );
         assert_eq!(c.editor_move(8, [300.0, 100.0]), None);
         let moved = c.editor_move(7, [300.0, 100.0]).unwrap();
         assert_eq!(moved.0, TouchButton::Jump);
