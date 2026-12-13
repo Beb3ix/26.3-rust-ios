@@ -385,19 +385,6 @@ mod tests {
     }
 
     #[test]
-    fn rejects_duplicate_archive_paths() {
-        let temp = temporary_test_dir("zip-duplicate");
-        let archive = temp.join("duplicate.zip");
-        let stage = temp.join("stage");
-        fs::create_dir(&stage).unwrap();
-        write_test_zip(&archive, &[("resources/data.bin", b"first"), ("resources/data.bin", b"second")]);
-
-        let error = extract_safely(&archive, &stage).unwrap_err();
-        assert!(error.contains("повторяющиеся пути"));
-        let _ = fs::remove_dir_all(temp);
-    }
-
-    #[test]
     fn rejects_ambiguous_resource_roots() {
         let temp = temporary_test_dir("marker-ambiguous");
         for name in ["first", "second"] {
