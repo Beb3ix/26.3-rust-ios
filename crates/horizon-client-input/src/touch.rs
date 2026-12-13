@@ -659,11 +659,11 @@ impl TouchSettings {
     pub fn parse(text: &str) -> Self {
         let version = text.lines().find_map(|line| {
             let (key, value) = line.split_once(':')?;
-            (key.trim() == "version").then(|| value.trim().parse::<u32>().ok()).flatten()
+            (key.trim() == "version").then_some(value.trim())
         });
-        // Unversioned files are the original format. Unknown future versions must not
-        // be partially interpreted with today's defaults.
-        if version.is_some_and(|version| version != 1) {
+        // Unversioned files are the original format. Unknown or malformed versions
+        // must not be partially interpreted with today's defaults.
+        if version.is_some_and(|value| value.parse::<u32>().ok() != Some(1)) {
             return Self::default();
         }
         let mut s = Self::default();
@@ -1015,6 +1015,7 @@ buttonScale:0.1
         assert_eq!(parsed.editing_layout, false);
         assert!(custom.serialize().starts_with("version:1\n"));
         assert_eq!(TouchSettings::parse("version:999\nbuttonScale:1.5\n"), TouchSettings::default());
+        assert_eq!(TouchSettings::parse("version:broken\nbuttonScale:1.5\n"), TouchSettings::default());
         custom.reset_layout();
         assert_eq!(custom.button_positions, [None; 10]);
     }
