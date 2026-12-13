@@ -35,7 +35,7 @@ enum ResourceInstallMessage {
 /// Keep launcher actions clear of the persistent bottom navigation bar.
 fn launcher_home_button_layout(height: f32) -> (f32, f32, f32) {
     if height < 500.0 {
-        let builds_y = height - 58.0 - 12.0 - 48.0;
+        let builds_y = (height - 58.0 - 12.0 - 48.0).max(264.0);
         let play_height = 48.0;
         let play_y = builds_y - 12.0 - play_height;
         (play_y, play_height, builds_y)
@@ -1922,18 +1922,19 @@ mod tests {
 
     #[test]
     fn compact_launcher_actions_do_not_overlap_bottom_navigation() {
-        let height = 390.0;
-        let navigation_top = height - 58.0;
-        let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
-        assert!(play_y >= 204.0);
-        assert!(play_y + play_height <= builds_y);
-        assert!(builds_y + 48.0 <= navigation_top - 12.0);
+        for height in [375.0, 390.0, 430.0] {
+            let navigation_top = height - 58.0;
+            let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
+            assert!(play_y >= 204.0);
+            assert!(play_y + play_height <= builds_y);
+            assert!(builds_y + 48.0 <= navigation_top);
 
-        let profile_actions_y = launcher_build_actions_y(height);
-        assert!(profile_actions_y + 52.0 <= navigation_top - 12.0);
+            let profile_actions_y = launcher_build_actions_y(height);
+            assert!(profile_actions_y + 52.0 <= navigation_top - 12.0);
 
-        let mod_detail_button_y = launcher_mod_detail_button_y(height);
-        assert!(mod_detail_button_y + 42.0 <= navigation_top - 12.0);
+            let mod_detail_button_y = launcher_mod_detail_button_y(height);
+            assert!(mod_detail_button_y + 42.0 <= navigation_top - 12.0);
+        }
     }
 
     #[test]
