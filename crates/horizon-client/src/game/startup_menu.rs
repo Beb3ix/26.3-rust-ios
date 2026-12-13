@@ -28,7 +28,7 @@ enum ProfileNameMode {
 
 enum ResourceInstallMessage {
     Progress { downloaded: u64, total: u64 },
-    Finished(Result<u64, String>),
+    Finished(std::result::Result<u64, String>),
 }
 
 #[derive(Default)]
