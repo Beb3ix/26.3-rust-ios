@@ -8,7 +8,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>26.3 Rust iOS</string>
+	<string>Horizon Launcher iOS</string>
 	<key>CFBundleExecutable</key>
 	<string>horizon-client</string>
 	<key>CFBundleIdentifier</key>
@@ -89,7 +89,7 @@
 	<true/>
 	<!-- LAN worlds and Play with Friends: iOS asks before the local network is used. -->
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>26.3 Rust iOS joins and hosts worlds on your local network (LAN and Play with Friends).</string>
+	<string>Horizon iOS joins and hosts worlds on your local network (LAN and Play with Friends).</string>
 	<!-- Controllers: their buttons drive the game, not the system. -->
 	<key>GCSupportsControllerUserInteraction</key>
 	<true/>
