@@ -1071,10 +1071,13 @@ impl Loading {
                         return;
                     };
                     let result = store.delete(&id);
-                    match store.list() {
-                        Ok(profiles) => self.menu.profiles = profiles,
-                        Err(error) => self.menu.profile_error = Some(format!("Не удалось обновить список сборок: {error}")),
-                    }
+                    let refresh_error = match store.list() {
+                        Ok(profiles) => {
+                            self.menu.profiles = profiles;
+                            None
+                        }
+                        Err(error) => Some(format!("Не удалось обновить список сборок: {error}")),
+                    };
                     self.menu.selected_profile = store.selected_id().ok().flatten();
                     self.menu.profile_scroll = self.menu.profile_scroll.min(self.menu.profiles.len().saturating_sub(1));
                     if let Some(selected) = self.menu.selected_profile.as_deref() {
@@ -1086,10 +1089,10 @@ impl Loading {
                     }
                     self.menu.reload_packs = true;
                     self.apply_menu_settings();
-                    match result {
-                        Ok(_) => self.menu.profile_error = None,
-                        Err(error) => self.menu.profile_error = Some(error),
-                    }
+                    self.menu.profile_error = match result {
+                        Ok(_) => refresh_error,
+                        Err(error) => Some(error),
+                    };
                 } else {
                     self.menu.pending_delete_profile = None;
                 }
