@@ -6,6 +6,7 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
+    time::{SystemTime, UNIX_EPOCH},
 };
 use zip::ZipArchive;
 
@@ -80,7 +81,13 @@ pub fn install_pinned_github_release_resources(
 fn install_archive(url: &str, data_dir: &Path) -> Result<u64, String> {
     fs::create_dir_all(data_dir).map_err(|e| format!("Папка данных приложения: {e}"))?;
     let root = fs::canonicalize(data_dir).map_err(|e| e.to_string())?;
-    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    // Include the process and wall-clock identity so an interrupted install from
+    // a previous app launch cannot leave a stale .part file that blocks retries.
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_nanos();
+    let id = format!("{}-{timestamp}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
     let zip_path = root.join(format!(".horizon-resources-{id}.zip.part"));
     let stage = root.join(format!(".horizon-resources-{id}.staging"));
     let publish = root.join(format!(".horizon-resources-{id}.publish"));
