@@ -8,6 +8,14 @@ use horizon_client::{
 };
 use winit::{event::KeyEvent, keyboard::ModifiersState};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum ProfileNameMode {
+    #[default]
+    Rename,
+    Create,
+    Duplicate,
+}
+
 #[derive(Default)]
 pub(super) struct StartupMenu {
     title: Option<Title>,
@@ -34,6 +42,7 @@ pub(super) struct StartupMenu {
     profile_scroll: usize,
     /// Active inline rename editor for the selected profile.
     profile_name_edit: Option<String>,
+    profile_name_mode: ProfileNameMode,
     profile_error: Option<String>,
 }
 
@@ -731,18 +740,38 @@ impl Loading {
             }
             PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
                 let Some(name) = self.menu.profile_name_edit.take() else { return };
-                if let (Some(store), Some(id)) = (&self.menu.profile_store, &self.menu.selected_profile) {
-                    match store.rename(id, &name) {
-                        Ok(profile) => {
-                            if let Some(existing) = self.menu.profiles.iter_mut().find(|p| p.id == profile.id) {
-                                *existing = profile;
+                let result = if let Some(store) = &self.menu.profile_store {
+                    match self.menu.profile_name_mode {
+                        ProfileNameMode::Rename => self.menu.selected_profile.as_deref()
+                            .ok_or_else(|| "Сначала выберите сборку.".to_owned())
+                            .and_then(|id| store.rename(id, &name)),
+                        ProfileNameMode::Create => store.create(&name, "26.3"),
+                        ProfileNameMode::Duplicate => self.menu.selected_profile.as_deref()
+                            .ok_or_else(|| "Сначала выберите сборку.".to_owned())
+                            .and_then(|id| store.duplicate(id, &name)),
+                    }
+                } else {
+                    Err("Хранилище сборок недоступно.".to_owned())
+                };
+                match result {
+                    Ok(profile) => {
+                        if let Some(existing) = self.menu.profiles.iter_mut().find(|p| p.id == profile.id) {
+                            *existing = profile.clone();
+                        } else {
+                            self.menu.profiles.push(profile.clone());
+                        }
+                        if let Some(store) = &self.menu.profile_store {
+                            if let Err(error) = store.select(&profile.id) {
+                                self.menu.profile_error = Some(error);
+                            } else {
+                                self.menu.selected_profile = Some(profile.id.clone());
+                                self.menu.profile_error = None;
                             }
-                            self.menu.profile_error = None;
                         }
-                        Err(error) => {
-                            self.menu.profile_name_edit = Some(name);
-                            self.menu.profile_error = Some(error);
-                        }
+                    }
+                    Err(error) => {
+                        self.menu.profile_name_edit = Some(name);
+                        self.menu.profile_error = Some(error);
                     }
                 }
                 if self.menu.profile_name_edit.is_none() {
@@ -804,40 +833,21 @@ impl Loading {
             let segment = ((self.menu.cursor.0 - left).max(0.0) / content_width).min(0.999);
             let selected_id = self.menu.selected_profile.clone();
             if segment < 0.25 {
-                if let Some(store) = &self.menu.profile_store {
-                    let name = format!("Сборка {}", self.menu.profiles.len() + 1);
-                    match store.create(&name, "26.3") {
-                        Ok(profile) => {
-                            if let Err(error) = store.select(&profile.id) {
-                                self.menu.profile_error = Some(error);
-                            } else {
-                                self.menu.selected_profile = Some(profile.id.clone());
-                                self.menu.profiles.push(profile);
-                                self.menu.profile_error = None;
-                            }
-                        }
-                        Err(error) => self.menu.profile_error = Some(error),
-                    }
-                }
+                self.menu.profile_name_mode = ProfileNameMode::Create;
+                self.menu.profile_name_edit = Some(format!("Сборка {}", self.menu.profiles.len() + 1));
+                self.menu.profile_error = None;
+                if let Some(window) = &self.window { window.set_ime_allowed(true); }
             } else if segment < 0.50 {
-                if let (Some(store), Some(id)) = (&self.menu.profile_store, &self.menu.selected_profile) {
-                    let name = format!("Копия {}", self.menu.profiles.len() + 1);
-                    match store.duplicate(id, &name) {
-                        Ok(profile) => {
-                            if let Err(error) = store.select(&profile.id) {
-                                self.menu.profile_error = Some(error);
-                            } else {
-                                self.menu.selected_profile = Some(profile.id.clone());
-                                self.menu.profiles.push(profile);
-                                self.menu.profile_error = None;
-                            }
-                        }
-                        Err(error) => self.menu.profile_error = Some(error),
-                    }
+                if self.menu.selected_profile.is_some() {
+                    self.menu.profile_name_mode = ProfileNameMode::Duplicate;
+                    self.menu.profile_name_edit = Some(format!("Копия {}", self.menu.profiles.len() + 1));
+                    self.menu.profile_error = None;
+                    if let Some(window) = &self.window { window.set_ime_allowed(true); }
                 }
             } else if segment < 0.75 {
                 if let Some(id) = selected_id {
                     if let Some(profile) = self.menu.profiles.iter().find(|p| p.id == id) {
+                        self.menu.profile_name_mode = ProfileNameMode::Rename;
                         self.menu.profile_name_edit = Some(profile.name.clone());
                         self.menu.profile_error = None;
                         if let Some(window) = &self.window { window.set_ime_allowed(true); }
@@ -912,7 +922,12 @@ impl Loading {
             let dialog_x = (width - dialog_width) / 2.0;
             let dialog_y = (height - 150.0) / 2.0;
             batch.fill(atlas, dialog_x, dialog_y, dialog_width, 112.0, horizon_client::hud::rgba(20, 27, 39, 250));
-            batch.text(atlas, "ПЕРЕИМЕНОВАТЬ СБОРКУ", dialog_x + 14.0, dialog_y + 20.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+            let heading = match self.menu.profile_name_mode {
+                ProfileNameMode::Rename => "ПЕРЕИМЕНОВАТЬ СБОРКУ",
+                ProfileNameMode::Create => "НОВАЯ СБОРКА",
+                ProfileNameMode::Duplicate => "КОПИЯ СБОРКИ",
+            };
+            batch.text(atlas, heading, dialog_x + 14.0, dialog_y + 20.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
             batch.fill(atlas, dialog_x + 12.0, dialog_y + 34.0, dialog_width - 24.0, 30.0, horizon_client::hud::rgba(39, 49, 66, 255));
             batch.text(atlas, name, dialog_x + 20.0, dialog_y + 53.0, horizon_client::hud::rgba(255, 255, 255, 255), false);
             batch.text(atlas, "Enter — сохранить · Esc — отменить", dialog_x + 14.0, dialog_y + 88.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
