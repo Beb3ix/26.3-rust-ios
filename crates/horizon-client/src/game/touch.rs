@@ -95,7 +95,9 @@ impl Game<'_> {
                     self.pad.touch.editor_start(touch.id, at);
                 }
                 TouchPhase::Moved => {
-                    if let Some((button, [x, y])) = self.pad.touch.editor_move(touch.id, at) {
+                    if let Some((button, [x, y])) = self.pad.touch.editor_move(touch.id, at)
+                        && layout.can_place_button(button, x, y)
+                    {
                         self.settings.touch.set_button_position(button, x, y);
                     }
                 }
