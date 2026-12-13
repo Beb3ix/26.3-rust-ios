@@ -21,14 +21,16 @@ use std::{
 
 /// Where overlay roots are built (beside options.txt).
 pub fn cache_dir() -> PathBuf {
-    std::env::current_dir()
-        .unwrap_or_default()
-        .join(".horizon-cache/resourcepacks")
+    cache_dir_at(&std::env::current_dir().unwrap_or_default())
+}
+pub fn cache_dir_at(game_dir: &Path) -> PathBuf {
+    game_dir.join(".horizon-cache/resourcepacks")
 }
 pub fn packs_dir() -> PathBuf {
-    std::env::current_dir()
-        .unwrap_or_default()
-        .join("resourcepacks")
+    packs_dir_at(&std::env::current_dir().unwrap_or_default())
+}
+pub fn packs_dir_at(game_dir: &Path) -> PathBuf {
+    game_dir.join("resourcepacks")
 }
 /// `Util.getPlatform().openPath`: the system file manager on the folder (the Files app on iOS,
 /// where the game's folders are in On My iPhone › Horizon).
@@ -76,10 +78,19 @@ pub fn startup_root(
     selected: &[String],
     server: &[Pack],
 ) -> std::io::Result<PathBuf> {
-    let all = packs::discover(vanilla, &packs_dir());
+    startup_root_at(vanilla, selected, server, &std::env::current_dir().unwrap_or_default())
+}
+/// Startup resource preparation for a profile without changing process CWD.
+pub fn startup_root_at(
+    vanilla: &Path,
+    selected: &[String],
+    server: &[Pack],
+    game_dir: &Path,
+) -> std::io::Result<PathBuf> {
+    let all = packs::discover(vanilla, &packs_dir_at(game_dir));
     let mut enabled = packs::enabled(&all, selected);
     enabled.extend_from_slice(server);
-    packs::resource_root(vanilla, &enabled, &cache_dir())
+    packs::resource_root(vanilla, &enabled, &cache_dir_at(game_dir))
 }
 fn info(p: &Pack) -> PackInfo {
     let built_in = !p.id.starts_with("file/");
@@ -121,7 +132,10 @@ fn vanilla_info(vanilla: &Path) -> PackInfo {
 }
 /// Shared by the startup menu, which has no world resources yet.
 pub(super) fn pack_infos(vanilla: &Path) -> Vec<PackInfo> {
-    let mut infos: Vec<PackInfo> = packs::discover(vanilla, &packs_dir())
+    pack_infos_at(vanilla, &std::env::current_dir().unwrap_or_default())
+}
+pub(super) fn pack_infos_at(vanilla: &Path, game_dir: &Path) -> Vec<PackInfo> {
+    let mut infos: Vec<PackInfo> = packs::discover(vanilla, &packs_dir_at(game_dir))
         .iter()
         .map(info)
         .collect();
