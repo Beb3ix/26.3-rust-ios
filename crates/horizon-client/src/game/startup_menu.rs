@@ -1208,13 +1208,18 @@ impl Loading {
         let nav_y = height - 58.0;
         if self.menu.cursor.1 >= nav_y {
             let tab = (self.menu.cursor.0 / (width / 5.0)).floor() as usize;
-            self.menu.launcher_page = match tab {
+            let page = match tab {
                 0 => LauncherPage::Home,
                 1 => LauncherPage::Builds,
                 2 => LauncherPage::Mods,
                 3 => LauncherPage::Account,
                 _ => LauncherPage::Settings,
             };
+            if page == LauncherPage::Mods {
+                // Re-scan when the player returns after adding packages in Files.
+                self.menu.local_mods_profile = None;
+            }
+            self.menu.launcher_page = page;
             return;
         }
         if self.menu.launcher_page == LauncherPage::Account {
