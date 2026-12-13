@@ -79,22 +79,14 @@ For project updates and contact: [t.me/tadcode](https://t.me/tadcode).
 
 ## Install
 
-The first repository-owned iOS build completed successfully on 2026-12-13. GitHub Actions
-produced an **unsigned IPA** as a workflow artifact; it is not an App Store build and is not
-signed with an Apple Developer certificate.
+**Latest release: [26.3 Rust iOS 1.0.1](https://github.com/Obemestandoff2-ai/26.3-rust-ios/releases/latest)**
 
-1. Open the [iOS IPA build workflow](https://github.com/Obemestandoff2-ai/26.3-rust-ios/actions/workflows/ios-build.yml).
-2. Open a successful run and download the `26.3-Rust-iOS-unsigned-IPA` artifact.
-3. Extract the downloaded ZIP, then sign the IPA with your own supported sideloading app and
-   certificate before installing it.
+- [Download the unsigned IPA](https://github.com/Obemestandoff2-ai/26.3-rust-ios/releases/latest/download/26.3-Rust-iOS.ipa)
+- [Release notes and previous versions](https://github.com/Obemestandoff2-ai/26.3-rust-ios/releases)
 
-Artifacts are temporary and expire after 14 days. No GitHub Release is published yet. The first
-successful CI build confirms compilation and packaging, not installation or runtime behavior on
-a physical device.
+The IPA is **unsigned for App Store distribution**. Sign it with your own supported sideloading method and certificate before installing. The CI build and packaging are automated; installation and runtime behavior still need verification on a physical iPhone.
 
-**Updating:** install the new IPA *over* the existing app, without deleting it first, using the
-same certificate. iOS then keeps the app's folder: your resources, worlds and settings.
-Deleting the app deletes them too, so back up your `saves` folder first if you ever need to.
+**Updating:** install the new IPA over the existing app using the same signing identity. Back up your worlds before reinstalling; deleting the app removes its local data.
 
 ## Setting up the resources
 
