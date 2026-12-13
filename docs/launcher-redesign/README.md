@@ -1,6 +1,6 @@
 # 26.3 Rust iOS — Launcher Redesign
 
-Status: planning and architecture audit  
+Status: implementation in progress; device verification pending  
 Working branch: `launcher-redesign`  
 Stable baseline: `main` / release `v1.0.1`
 
