@@ -1,63 +1,54 @@
-# Horizon on iOS (fork)
+# iOS implementation notes
 
-This fork builds Horizon for iPhone and iPad (iOS 15 or later, arm64 with Metal) as an unsigned
-`Horizon.ipa` for sideloading. Like every Horizon build, it holds none of Mojang's files: the
-player copies their own prepared resources into the app.
+This repository contains an iOS-specific build target and UIKit/GameController integration
+originating from the open-source Horizon codebase. The iOS path is not yet independently
+built or runtime-tested from this repository.
 
-## Build and install
+## Build status
 
-- `.github/workflows/ios.yml` builds on every push to the `ios` branch (GitHub's macOS runner,
-  the Xcode 26 SDK) and publishes `Horizon.ipa` and an AltStore-format source,
-  `feather-source.json`, to the `ios-latest` prerelease.
-- Install with a signing app (Feather, Signulous, AltStore...). Install updates over the app
-  without deleting it: iOS keeps its Documents (the resources and the saves) across updates
-  with the same bundle ID (`com.sparkkilyy.horizon`) and certificate.
-- Microsoft sign-in needs the repository variable `HORIZON_MSA_CLIENT_ID`: an Azure app's
-  client ID approved by Mojang ([microsoft-account.md](microsoft-account.md)). Without it the
-  game plays offline: single player, LAN by address, offline-mode servers.
+There is currently no iOS build workflow in `.github/workflows/`. The only workflow present
+imports the source snapshot; it does not compile Rust, invoke Xcode, package an IPA or publish
+a release. Do not treat upstream IPA links or upstream release artifacts as builds of this
+repository.
 
-## First start
+The packaging metadata in `packaging/ios/Info.plist` still uses the display name `Horizon`
+and bundle identifier `com.sparkkilyy.horizon`. The Files app document folder is therefore
+still named `Horizon`. These identifiers have not yet been migrated to a new application
+identity; changing the bundle identifier would affect installation and app-data migration.
 
-1. Open Horizon once: it makes its folder (Files › On My iPhone › Horizon).
-2. Copy the prepared resources (`.local/horizon-client/26.3` of a desktop Horizon install) into
-   that folder and name it `resources` (Apple Devices or Finder file sharing, or iCloud Drive and
-   the Files app). Delete the `*.log` files in it first.
-3. Open Horizon again. Saves, options, logs and crash reports are in the same folder.
+Before an IPA can be considered ready, add and run a macOS/Xcode build workflow, verify the
+Rust iOS target and Metal linkage, package the app, and install it on a physical iPhone or iPad.
 
-## Controls
+## iOS integration
 
-Bedrock Edition's touch controls with split controls:
+- `crates/horizon-ios`: UIKit and GameController calls (links, the Files app, pasteboard,
+  haptics, alerts and controllers).
+- `crates/horizon-account`: Microsoft account sign-in used by the game.
+- `crates/horizon-client-input/src/touch.rs`: touch-control layout, finger tracking and
+  menu gestures.
+- `crates/horizon-client/src/game/touch.rs`: HUD drawing, touch-to-game input, keyboard
+  integration, background handling and memory-warning integration.
 
-| Control | What it does |
-|---|---|
-| Left of the screen | Floating joystick; pushed fully forward, sprint |
-| Anywhere else | Drag to look; tap to use or place (or hit the mob under the crosshair); hold to break |
-| Jump, Sneak, » | Jump, sneak (toggles; held to descend while flying or swimming), sprint |
-| Use | Shown while the crosshair is on an entity: trade, feed, ride |
-| Hotbar | Tap to select, hold to drop; "..." opens the inventory |
-| Top right | Perspective, chat, pause (hold pause for the debug screen) |
-| Menus | Tap to click (on lift), drag up or down to scroll, drag sideways or hold to drag; X closes; in inventories hold for the right button and the Shift toggle quick-moves |
+## Current touch controls
 
-The system keyboard shows while a text field has focus; its button at the top right or Return
-hides it. Bluetooth and MFi controllers work through Apple's GameController framework with
-Horizon's Bedrock controller layout ([controllers.md](controllers.md)).
+- The `Use` button is always visible.
+- `Interact` appears when the crosshair targets an entity.
+- `Tab` maps to the player-list action.
+- The existing joystick, movement, hotbar and menu controls remain in place.
 
-Options › Controls › Touch Controls: look sensitivity, button size and opacity, haptics.
-iOS defaults: render distance 6, simulation distance 5, 60 FPS, Auto-Jump on.
+These behaviors have source-level tests, but those tests have not yet been executed in this
+repository's CI.
 
-## How it fits
+## Runtime verification still required
 
-- `crates/horizon-ios`: the UIKit and GameController calls (links, the Files app, the pasteboard,
-  haptics, alerts, controllers): the one crate with unsafe code for iOS.
-- `crates/horizon-account`: the launcher's Microsoft sign-in, for the game itself.
-- `crates/horizon-client-input/src/touch.rs`: the controls' layout, fingers and menu gestures
-  (unit-tested); `crates/horizon-client/src/game/touch.rs`: drawing them and wiring them to the
-  game, the keyboard, saving when the app goes to the background, memory warnings;
-  `game/account.rs`: the account screen.
+- Install and launch on a physical iOS device.
+- Verify safe-area placement, multi-touch behavior and button hitboxes across supported
+  screen sizes.
+- Verify controller input, on-screen keyboard, background/foreground transitions and
+  memory-warning handling.
+- Measure frame time, peak resident memory, thermal behavior, battery drain and app size
+  under a repeatable world and render-distance configuration.
 
-## Limits
-
-- LAN worlds aren't discovered automatically: iOS gives multicast only to apps with Apple's
-  restricted entitlement. Join by address (Direct Connect) or with Play with Friends.
-- Code mods need a JIT compiler, which iOS doesn't allow: content mods only.
-- iOS ends apps that use too much memory: a memory warning lowers the render distance by two.
+iOS can terminate applications under memory pressure. Any claimed memory or performance
+limits must be measured on-device; source inspection and a successful CI build are not
+substitutes for those measurements.
