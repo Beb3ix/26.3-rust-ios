@@ -94,6 +94,7 @@ The profile-first startup screen and the first profile path audit are now implem
 - Profile deletion refuses symlinked profile storage and profile manifests.
 - The first-run resource installer now reports byte-level download progress and switches to a verification/extraction status after the archive is received.
 - The launcher now has a profile-scoped Mods tab. It discovers local .hmod files, validates their manifests, flags broken packages and duplicate IDs, shows requested capabilities before enabling, and saves per-profile toggles to horizon-mods.txt. Package files can be placed in the profile's horizon-mods folder through the iOS Files app; the launcher does not download or execute them during discovery.
+- Touch controls now support persisted per-button positions in horizon-touch.txt. The same safe-area-clamped TouchLayout drives both HUD drawing and input hit-testing. The Controls > Touch Controls page exposes edit mode and reset; while playing, drag a button to move it. Edit mode itself is runtime-only and is not restored after an app restart.
 
 These changes have not yet been verified by an iOS build. The final validation remains deferred until the launcher work is complete, as agreed.
 
@@ -101,13 +102,13 @@ These changes have not yet been verified by an iOS build. The final validation r
 
 - A mod catalogue/download flow, in-app .hmod import and package updates. Local discovery and per-profile enable/disable are implemented; packages are currently added through the iOS Files app. In-app import is intentionally deferred.
 - Multiple Minecraft versions or selectable Rust runtimes. Only the bundled Minecraft Java 26.3 runtime is supported.
-- The touch-layout editor's drag/edit interaction UI, graphics diagnostics dashboard, and a tested return-to-launcher lifecycle. The persisted per-button position model is now wired to the same layout used for drawing and hit-testing.
+- Physical-device verification of the touch-layout editor, graphics diagnostics dashboard, and a tested return-to-launcher lifecycle.
 - On-device verification of install, launch, account sign-in, pack reload and profile switching.
 
 ## Immediate next engineering tasks
 
-1. Complete the touch-layout editor interaction flow: drag buttons, preview the layout, reset to defaults, and keep edits within the safe area. The persisted position model is now shared by HUD rendering and hit-testing.
-2. Finish the launcher regression suite, including profile deletion, live resource download progress, custom touch positions and local mod discovery; resolve any failures before building.
-3. After the launcher work is complete, build and test an unsigned IPA on a physical iPhone. In-app .hmod import remains deferred for now.
+1. Complete the current regression run for the touch-layout editor, including persisted positions, drag state and safe-area bounds; fix any compile or test failures.
+2. Verify the editor on a physical iPhone: drag each control, restart the app, reset the layout, and confirm touch hit-testing still matches the visuals.
+3. Continue the graphics/performance audit, then build and test an unsigned IPA only after launcher work is complete. In-app .hmod import remains deferred for now.
 
 The selected-profile path audit is now implemented. Keep `Documents/resources` and Microsoft authentication/session storage shared. Legacy migration must copy only into empty destinations and must never overwrite or delete the original data.
