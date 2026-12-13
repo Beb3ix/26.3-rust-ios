@@ -14533,6 +14533,7 @@ const STAGE_LINES: [&str; 10] = [
 #[derive(Clone)]
 struct Progress {
     value: Arc<AtomicU32>,
+    download_milli_percent: Arc<AtomicU32>,
     lines: &'static [&'static str],
 }
 impl Progress {
@@ -14542,17 +14543,60 @@ impl Progress {
     fn with(lines: &'static [&'static str]) -> Self {
         Self {
             value: Arc::new(AtomicU32::new(0)),
+            download_milli_percent: Arc::new(AtomicU32::new(u32::MAX)),
             lines,
         }
     }
     fn set(&self, stage: u32) {
+        self.download_milli_percent.store(u32::MAX, Ordering::Relaxed);
         self.value.store(stage, Ordering::Relaxed);
     }
+    /// Publish first-run archive download progress to the existing loading UI.
+    /// 1000 represents 100.0%; u32::MAX means normal resource-loading stages.
+    fn set_download(&self, downloaded: u64, total: u64) {
+        let progress = if total == 0 {
+            0
+        } else {
+            downloaded.saturating_mul(1000).checked_div(total).unwrap_or(0).min(1000) as u32
+        };
+        self.download_milli_percent.store(progress, Ordering::Relaxed);
+    }
     fn fraction(&self) -> f32 {
+        let download = self.download_milli_percent.load(Ordering::Relaxed);
+        if download != u32::MAX {
+            return download as f32 / 1000.0;
+        }
         self.value.load(Ordering::Relaxed) as f32 / (self.lines.len() - 1) as f32
     }
     fn line(&self) -> &'static str {
+        if self.download_milli_percent.load(Ordering::Relaxed) != u32::MAX {
+            return "Загрузка игровых ресурсов";
+        }
         self.lines[(self.value.load(Ordering::Relaxed) as usize).min(self.lines.len() - 1)]
+    }
+}
+
+#[cfg(test)]
+mod startup_progress_tests {
+    use super::*;
+
+    #[test]
+    fn first_run_download_progress_is_visible_and_returns_to_loading_stages() {
+        let progress = Progress::new();
+        progress.set_download(450, 1000);
+        assert_eq!(progress.line(), "Загрузка игровых ресурсов");
+        assert!((progress.fraction() - 0.45).abs() < 0.001);
+
+        progress.set(1);
+        assert_eq!(progress.line(), STAGE_LINES[1]);
+        assert!((progress.fraction() - 1.0 / 9.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn download_progress_is_clamped_to_one_hundred_percent() {
+        let progress = Progress::new();
+        progress.set_download(1200, 1000);
+        assert_eq!(progress.fraction(), 1.0);
     }
 }
 
@@ -15802,6 +15846,14 @@ fn run_loading(
 
 #[cfg(target_os = "ios")]
 fn ensure_ios_runtime_resources(root: &std::path::Path) -> Result<()> {
+    ensure_ios_runtime_resources_with_progress(root, None)
+}
+
+#[cfg(target_os = "ios")]
+fn ensure_ios_runtime_resources_with_progress(
+    root: &std::path::Path,
+    progress: Option<&Progress>,
+) -> Result<()> {
     // The title UI itself depends on the prepared atlas, so the first-run
     // installer must run before run_loading() starts its resource worker.
     let complete = |path: &std::path::Path| {
@@ -15818,10 +15870,21 @@ fn ensure_ios_runtime_resources(root: &std::path::Path) -> Result<()> {
     }
 
     log::info!("Horizon: prepared resources are missing; installing the pinned runtime archive");
-    horizon_client::runtime_archive::install_pinned_github_release_resources(data_dir)
-        .map_err(|error| -> Box<dyn std::error::Error> {
-            format!("Не удалось автоматически установить игровые ресурсы: {error}").into()
-        })?;
+    let result = horizon_client::runtime_archive::install_pinned_github_release_resources_with_progress(
+        data_dir,
+        |downloaded, total| {
+            if let Some(progress) = progress {
+                progress.set_download(downloaded, total);
+            }
+        },
+    )
+    .map_err(|error| -> Box<dyn std::error::Error> {
+        format!("Не удалось автоматически установить игровые ресурсы: {error}").into()
+    });
+    if let Some(progress) = progress {
+        progress.set(0);
+    }
+    result?;
 
     if !complete(root) {
         return Err("Установщик завершился, но обязательные файлы ресурсов отсутствуют.".into());
