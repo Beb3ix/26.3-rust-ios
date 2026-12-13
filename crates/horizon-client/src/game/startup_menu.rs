@@ -53,6 +53,16 @@ fn launcher_mod_detail_button_y(height: f32) -> f32 {
     height - 58.0 - 42.0 - 12.0
 }
 
+fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
+    let section_y = if height < 390.0 { 192.0 } else { 216.0 };
+    let button_y = if height < 500.0 {
+        height - 58.0 - 42.0 - 12.0
+    } else {
+        286.0
+    };
+    (section_y, section_y + 26.0, section_y + 50.0, button_y)
+}
+
 fn local_mod_detail_lines(
     item: &horizon_client::mod_list::LocalMod,
     atlas: &HudAtlas,
@@ -1348,6 +1358,7 @@ impl Loading {
         if self.menu.launcher_page == LauncherPage::Account {
             let content_width = (width - 40.0).clamp(280.0, 560.0);
             let left = (width - content_width) / 2.0;
+            let (_, _, _, account_button_y) = launcher_account_layout(height);
             if self.menu.cursor.0 < left || self.menu.cursor.0 > left + content_width { return; }
             if (142.0..=186.0).contains(&self.menu.cursor.1) {
                 let current = self.menu.selected_game_path(horizon_client::offline_name::FILE)
@@ -1359,7 +1370,7 @@ impl Loading {
                 self.menu.profile_name_edit = Some(current);
                 self.menu.profile_error = None;
                 if let Some(window) = &self.window { window.set_ime_allowed(true); }
-            } else if (286.0..=328.0).contains(&self.menu.cursor.1) {
+            } else if (account_button_y..=account_button_y + 42.0).contains(&self.menu.cursor.1) {
                 if horizon_client::auth::current().is_some() {
                     horizon_client::auth::clear_current();
                     #[cfg(target_os = "ios")]
@@ -1526,6 +1537,7 @@ impl Loading {
         match page {
             LauncherPage::Mods => self.draw_launcher_mods(batch, atlas),
             LauncherPage::Account => {
+                let (ms_heading_y, ms_description_y, ms_code_y, account_button_y) = launcher_account_layout(height);
                 batch.text(atlas, "MICROSOFT ACCOUNT", left, 52.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
                 let offline_name = self.menu.selected_game_path(horizon_client::offline_name::FILE)
                     .and_then(|path| std::fs::read_to_string(path).ok())
@@ -1537,45 +1549,48 @@ impl Loading {
                 batch.fill(atlas, left, 142.0, content_width, 44.0, horizon_client::hud::rgba(39, 68, 105, 255));
                 batch.text(atlas, "ИЗМЕНИТЬ ОФЛАЙН-НИК", left + 14.0, 169.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
                 if let Some(account) = horizon_client::auth::current() {
-                    batch.text(atlas, "MICROSOFT", left, 216.0, horizon_client::hud::rgba(130, 195, 255, 255), true);
-                    batch.text(atlas, &format!("Подключён: {}", account.name), left, 242.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-                    batch.text(atlas, "Для серверов с online-mode=true.", left, 266.0, horizon_client::hud::rgba(185, 194, 208, 255), false);
-                    batch.fill(atlas, left, 286.0, content_width, 42.0, horizon_client::hud::rgba(100, 54, 60, 255));
-                    batch.text(atlas, "ВЫЙТИ ИЗ MICROSOFT", left + 14.0, 312.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+                    batch.text(atlas, "MICROSOFT", left, ms_heading_y, horizon_client::hud::rgba(130, 195, 255, 255), true);
+                    batch.text(atlas, &format!("Подключён: {}", account.name), left, ms_description_y, horizon_client::hud::rgba(245, 247, 252, 255), true);
+                    let hint = self.menu.account_error.as_deref().unwrap_or("Для серверов с online-mode=true.");
+                    batch.text(atlas, hint, left, ms_code_y, if self.menu.account_error.is_some() {
+                        horizon_client::hud::rgba(255, 125, 125, 255)
+                    } else {
+                        horizon_client::hud::rgba(185, 194, 208, 255)
+                    }, false);
+                    batch.fill(atlas, left, account_button_y, content_width, 42.0, horizon_client::hud::rgba(100, 54, 60, 255));
+                    batch.text(atlas, "ВЫЙТИ ИЗ MICROSOFT", left + 14.0, account_button_y + 26.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
                 } else {
-                    batch.text(atlas, "MICROSOFT", left, 216.0, horizon_client::hud::rgba(130, 195, 255, 255), true);
+                    batch.text(atlas, "MICROSOFT", left, ms_heading_y, horizon_client::hud::rgba(130, 195, 255, 255), true);
                     #[cfg(target_os = "ios")]
                     {
                         match self.menu.account_sign_in.as_ref().map(horizon_account::SignIn::state) {
                             Some(horizon_account::SignInState::Starting) => {
-                                batch.text(atlas, "Запрашиваем код входа Microsoft…", left, 242.0, horizon_client::hud::rgba(185, 194, 208, 255), false);
-                                batch.fill(atlas, left, 286.0, content_width, 42.0, horizon_client::hud::rgba(100, 54, 60, 255));
-                                batch.text(atlas, "ОТМЕНИТЬ ВХОД", left + 14.0, 312.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+                                batch.text(atlas, "Запрашиваем код входа Microsoft…", left, ms_description_y, horizon_client::hud::rgba(185, 194, 208, 255), false);
+                                batch.fill(atlas, left, account_button_y, content_width, 42.0, horizon_client::hud::rgba(100, 54, 60, 255));
+                                batch.text(atlas, "ОТМЕНИТЬ ВХОД", left + 14.0, account_button_y + 26.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
                             }
                             Some(horizon_account::SignInState::Code(code)) => {
-                                batch.text(atlas, "Откройте microsoft.com/link и введите:", left, 242.0, horizon_client::hud::rgba(185, 194, 208, 255), false);
-                                batch.text(atlas, &code.user_code, left, 266.0, horizon_client::hud::rgba(130, 195, 255, 255), true);
-                                batch.fill(atlas, left, 286.0, content_width, 42.0, horizon_client::hud::rgba(39, 105, 78, 255));
-                                batch.text(atlas, "ОТКРЫТЬ MICROSOFT.COM/LINK", left + 14.0, 312.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+                                batch.text(atlas, "Откройте microsoft.com/link и введите:", left, ms_description_y, horizon_client::hud::rgba(185, 194, 208, 255), false);
+                                batch.text(atlas, &code.user_code, left, ms_code_y, horizon_client::hud::rgba(130, 195, 255, 255), true);
+                                batch.fill(atlas, left, account_button_y, content_width, 42.0, horizon_client::hud::rgba(39, 105, 78, 255));
+                                batch.text(atlas, "ОТКРЫТЬ MICROSOFT.COM/LINK", left + 14.0, account_button_y + 26.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
                             }
                             _ => {
-                                batch.text(atlas, "Войти для серверов с online-mode=true.", left, 242.0, horizon_client::hud::rgba(185, 194, 208, 255), false);
-                                batch.fill(atlas, left, 286.0, content_width, 42.0, horizon_client::hud::rgba(39, 105, 78, 255));
-                                batch.text(atlas, "ВОЙТИ ЧЕРЕЗ MICROSOFT", left + 14.0, 312.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+                                let hint = self.menu.account_error.as_deref().unwrap_or("Войти для серверов с online-mode=true.");
+                                batch.text(atlas, hint, left, ms_description_y, if self.menu.account_error.is_some() {
+                                    horizon_client::hud::rgba(255, 125, 125, 255)
+                                } else {
+                                    horizon_client::hud::rgba(185, 194, 208, 255)
+                                }, false);
+                                batch.fill(atlas, left, account_button_y, content_width, 42.0, horizon_client::hud::rgba(39, 105, 78, 255));
+                                batch.text(atlas, "ВОЙТИ ЧЕРЕЗ MICROSOFT", left + 14.0, account_button_y + 26.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
                             }
                         }
                     }
                     #[cfg(not(target_os = "ios"))]
                     {
-                        batch.text(atlas, "Microsoft-вход доступен в iOS-сборке.", left, 242.0, horizon_client::hud::rgba(185, 194, 208, 255), false);
+                        batch.text(atlas, "Microsoft-вход доступен в iOS-сборке.", left, ms_description_y, horizon_client::hud::rgba(185, 194, 208, 255), false);
                     }
-                }
-                #[cfg(target_os = "ios")]
-                if let Some(error) = &self.menu.account_error {
-                    batch.text(atlas, error, left, 342.0, horizon_client::hud::rgba(255, 125, 125, 255), false);
-                }
-                if let Some(error) = &self.menu.profile_error {
-                    batch.text(atlas, error, left, 304.0, horizon_client::hud::rgba(255, 125, 125, 255), false);
                 }
                 if let Some(name) = &self.menu.profile_name_edit {
                     let dialog_width = (content_width - 24.0).max(240.0);
@@ -1585,7 +1600,14 @@ impl Loading {
                     batch.text(atlas, "ИЗМЕНИТЬ ОФЛАЙН-НИК", dialog_x + 14.0, dialog_y + 20.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
                     batch.fill(atlas, dialog_x + 12.0, dialog_y + 34.0, dialog_width - 24.0, 30.0, horizon_client::hud::rgba(39, 49, 66, 255));
                     batch.text(atlas, name, dialog_x + 20.0, dialog_y + 53.0, horizon_client::hud::rgba(255, 255, 255, 255), false);
-                    batch.text(atlas, "1–16 символов · Enter — сохранить · Esc — отменить", dialog_x + 14.0, dialog_y + 88.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
+                    if let Some(error) = &self.menu.profile_error {
+                        let error = error.chars().take(48).collect::<String>();
+                        batch.text(atlas, &error, dialog_x + 14.0, dialog_y + 104.0,
+                            horizon_client::hud::rgba(255, 125, 125, 255), false);
+                    } else {
+                        batch.text(atlas, "1–16 символов · Enter — сохранить · Esc — отменить", dialog_x + 14.0, dialog_y + 88.0,
+                            horizon_client::hud::rgba(155, 166, 184, 255), false);
+                    }
                 }
             }
             LauncherPage::Settings => {
@@ -1934,6 +1956,16 @@ mod tests {
 
             let mod_detail_button_y = launcher_mod_detail_button_y(height);
             assert!(mod_detail_button_y + 42.0 <= navigation_top - 12.0);
+        }
+    }
+
+    #[test]
+    fn account_actions_stay_above_navigation_on_compact_phones() {
+        for height in [375.0, 390.0, 430.0] {
+            let (heading_y, description_y, code_y, button_y) = launcher_account_layout(height);
+            assert!(heading_y < description_y && description_y < code_y);
+            assert!(button_y >= code_y + 12.0);
+            assert!(button_y + 42.0 <= height - 58.0 - 12.0);
         }
     }
 
