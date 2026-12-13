@@ -82,7 +82,7 @@ impl Game<'_> {
         let now = Instant::now();
         self.last_input = now;
         self.pad.touch_device = Some(touch.device_id);
-        if self.settings.touch.editing_layout {
+        if self.settings.touch.editing_layout && !self.touch_paused() {
             self.pad.touch.layout = layout;
             match touch.phase {
                 TouchPhase::Started => {
