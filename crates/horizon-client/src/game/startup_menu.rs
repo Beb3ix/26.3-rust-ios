@@ -828,7 +828,7 @@ impl Loading {
         batch.fill(atlas, continue_x, actions_y, action_width + 6.0, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
         batch.text(atlas, "К меню", continue_x + 12.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
         batch.text(atlas, "P — вернуться к сборкам", 28.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
-        batch.text(atlas, "Изоляция игровых папок подключается отдельно; пока игра открывается в текущем каталоге.", 28.0, height - 48.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
+        batch.text(atlas, "Миры и настройки выбранной сборки хранятся отдельно.", 28.0, height - 48.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
     }
 
     pub(super) fn restart_menu_resources(&mut self) -> Result<()> {
