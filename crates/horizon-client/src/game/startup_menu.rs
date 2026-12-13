@@ -62,7 +62,12 @@ impl StartupMenu {
         let store = ProfileStore::new(profile_root);
         let mut profiles = store.list().map_err(std::io::Error::other)?;
         if profiles.is_empty() {
-            profiles.push(store.create("Моя сборка", "26.3").map_err(std::io::Error::other)?);
+            let profile = store.create("Моя сборка", "26.3").map_err(std::io::Error::other)?;
+            // First launch after the profile migration: preserve the old global
+            // game data by copying it into the initial profile. The old files
+            // remain untouched in Documents, alongside shared resources.
+            store.migrate_legacy_data(&profile.id).map_err(std::io::Error::other)?;
+            profiles.push(profile);
         }
         let selected = store
             .selected_id().map_err(std::io::Error::other)?
