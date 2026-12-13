@@ -1551,8 +1551,12 @@ impl Loading {
                 if let Some(account) = horizon_client::auth::current() {
                     batch.text(atlas, "MICROSOFT", left, ms_heading_y, horizon_client::hud::rgba(130, 195, 255, 255), true);
                     batch.text(atlas, &format!("Подключён: {}", account.name), left, ms_description_y, horizon_client::hud::rgba(245, 247, 252, 255), true);
-                    let hint = self.menu.account_error.as_deref().unwrap_or("Для серверов с online-mode=true.");
-                    batch.text(atlas, hint, left, ms_code_y, if self.menu.account_error.is_some() {
+                    #[cfg(target_os = "ios")]
+                    let account_error = self.menu.account_error.as_deref();
+                    #[cfg(not(target_os = "ios"))]
+                    let account_error: Option<&str> = None;
+                    let hint = account_error.unwrap_or("Для серверов с online-mode=true.");
+                    batch.text(atlas, hint, left, ms_code_y, if account_error.is_some() {
                         horizon_client::hud::rgba(255, 125, 125, 255)
                     } else {
                         horizon_client::hud::rgba(185, 194, 208, 255)
