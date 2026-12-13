@@ -837,7 +837,17 @@ impl Loading {
                         self.menu.cursor,
                         amount,
                     );
-                } else if self.menu.profiles_open {
+                } else if self.menu.profiles_open && self.menu.launcher_page == LauncherPage::Mods {
+                    let row_height = 72.0;
+                    let row_gap = 8.0;
+                    let visible = ((batch.height - 220.0).max(0.0) / (row_height + row_gap)).floor() as usize;
+                    let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
+                    if amount > 0.0 {
+                        self.menu.local_mod_scroll = self.menu.local_mod_scroll.saturating_sub(amount.ceil() as usize);
+                    } else if amount < 0.0 {
+                        self.menu.local_mod_scroll = self.menu.local_mod_scroll.saturating_add((-amount).ceil() as usize).min(max_scroll);
+                    }
+                } else if self.menu.profiles_open && self.menu.launcher_page == LauncherPage::Builds {
                     let card_height = 54.0;
                     let card_gap = 10.0;
                     let visible = ((batch.height - 245.0).max(0.0) / (card_height + card_gap)).floor() as usize;
@@ -1126,6 +1136,38 @@ impl Loading {
                 self.menu.pending_delete_profile = None;
             }
             return;
+        }
+        if self.menu.launcher_page == LauncherPage::Mods {
+            let list_top = 100.0;
+            let row_height = 72.0;
+            let row_gap = 8.0;
+            let visible = ((height - 220.0).max(0.0) / (row_height + row_gap)).floor() as usize;
+            let row = ((self.menu.cursor.1 - list_top) / (row_height + row_gap)).floor() as usize;
+            let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
+            let index = self.menu.local_mod_scroll.min(max_scroll) + row;
+            if self.menu.cursor.1 >= list_top
+                && self.menu.cursor.0 >= left
+                && self.menu.cursor.0 <= left + content_width
+                && row < visible.max(1)
+                && index < self.menu.local_mods.len()
+                && self.menu.cursor.1 < list_top + visible.max(1) as f32 * (row_height + row_gap)
+            {
+                let item = &self.menu.local_mods[index];
+                if let Some(id) = item.id.as_ref().filter(|_| item.problem.is_none()) {
+                    let id = id.clone();
+                    if !self.settings.mods.enabled.remove(&id) {
+                        self.settings.mods.enabled.insert(id);
+                    }
+                    if let Ok(game_dir) = self.menu.selected_game_dir() {
+                        self.settings.mods.save(&game_dir);
+                    }
+                    self.menu.refresh_local_mods(&self.settings);
+                    self.menu.profile_error = None;
+                } else if let Some(problem) = &item.problem {
+                    self.menu.profile_error = Some(problem.clone());
+                }
+                return;
+            }
         }
         let list_top = 112.0;
         let card_height = 54.0;
