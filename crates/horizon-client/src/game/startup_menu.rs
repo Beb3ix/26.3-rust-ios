@@ -32,6 +32,8 @@ pub(super) struct StartupMenu {
     profiles_open: bool,
     /// First profile shown in the scrollable list.
     profile_scroll: usize,
+    /// Active inline rename editor for the selected profile.
+    profile_name_edit: Option<String>,
     profile_error: Option<String>,
 }
 
@@ -639,7 +641,9 @@ impl Loading {
                 }
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
-                if event.physical_key == PhysicalKey::Code(KeyCode::KeyP)
+                if self.menu.profiles_open && self.menu.profile_name_edit.is_some() {
+                    self.profile_name_key(&event);
+                } else if event.physical_key == PhysicalKey::Code(KeyCode::KeyP)
                     && !self.menu.options_open
                     && self.menu.win.is_none()
                 {                    self.menu.profiles_open = !self.menu.profiles_open;
@@ -710,6 +714,45 @@ impl Loading {
         }
     }
 
+    fn profile_name_key(&mut self, event: &KeyEvent) {
+        match event.physical_key {
+            PhysicalKey::Code(KeyCode::Escape) => {
+                self.menu.profile_name_edit = None;
+                if let Some(window) = &self.window { window.set_ime_allowed(false); }
+            }
+            PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
+                let Some(name) = self.menu.profile_name_edit.take() else { return };
+                if let (Some(store), Some(id)) = (&self.menu.profile_store, &self.menu.selected_profile) {
+                    match store.rename(id, &name) {
+                        Ok(profile) => {
+                            if let Some(existing) = self.menu.profiles.iter_mut().find(|p| p.id == profile.id) {
+                                *existing = profile;
+                            }
+                            self.menu.profile_error = None;
+                        }
+                        Err(error) => {
+                            self.menu.profile_name_edit = Some(name);
+                            self.menu.profile_error = Some(error);
+                        }
+                    }
+                }
+                if self.menu.profile_name_edit.is_none() {
+                    if let Some(window) = &self.window { window.set_ime_allowed(false); }
+                }
+            }
+            PhysicalKey::Code(KeyCode::Backspace) => {
+                if let Some(name) = &mut self.menu.profile_name_edit { name.pop(); }
+            }
+            _ => {
+                if let (Some(name), Some(text)) = (&mut self.menu.profile_name_edit, &event.text) {
+                    for character in text.chars().filter(|c| !c.is_control()) {
+                        if name.chars().count() < 48 { name.push(character); }
+                    }
+                }
+            }
+        }
+    }
+
     fn profile_manager_click(&mut self) {
         let batch = HudBatch::new(self.menu_size());
         let width = batch.width;
@@ -749,8 +792,9 @@ impl Loading {
             && self.menu.cursor.0 >= left
             && self.menu.cursor.0 <= left + content_width
         {
-            let segment = (self.menu.cursor.0 - left).max(0.0) / content_width;
-            if segment < 0.32 {
+            let segment = ((self.menu.cursor.0 - left).max(0.0) / content_width).min(0.999);
+            let selected_id = self.menu.selected_profile.clone();
+            if segment < 0.25 {
                 if let Some(store) = &self.menu.profile_store {
                     let name = format!("Сборка {}", self.menu.profiles.len() + 1);
                     match store.create(&name, "26.3") {
@@ -766,7 +810,7 @@ impl Loading {
                         Err(error) => self.menu.profile_error = Some(error),
                     }
                 }
-            } else if segment < 0.66 {
+            } else if segment < 0.50 {
                 if let (Some(store), Some(id)) = (&self.menu.profile_store, &self.menu.selected_profile) {
                     let name = format!("Копия {}", self.menu.profiles.len() + 1);
                     match store.duplicate(id, &name) {
@@ -782,10 +826,20 @@ impl Loading {
                         Err(error) => self.menu.profile_error = Some(error),
                     }
                 }
+            } else if segment < 0.75 {
+                if let Some(id) = selected_id {
+                    if let Some(profile) = self.menu.profiles.iter().find(|p| p.id == id) {
+                        self.menu.profile_name_edit = Some(profile.name.clone());
+                        self.menu.profile_error = None;
+                        if let Some(window) = &self.window { window.set_ime_allowed(true); }
+                    }
+                }
             } else if self.menu.selected_profile.is_some() {
                 // Activate only after the resource worker has finished. Changing
                 // the process CWD while it is loading could redirect its paths.
                 self.menu.profiles_open = false;
+                self.menu.profile_name_edit = None;
+                if let Some(window) = &self.window { window.set_ime_allowed(false); }
                 self.menu.profile_error = None;
             }
         }
@@ -831,15 +885,29 @@ impl Loading {
             batch.text(atlas, error, left, height - 132.0, horizon_client::hud::rgba(255, 125, 125, 255), false);
         }
         let actions_y = height - 104.0;
-        let action_width = content_width / 3.0 - 6.0;
+        let action_width = content_width / 4.0 - 5.0;
+        let action_gap = 6.0;
         batch.fill(atlas, left, actions_y, action_width, 52.0, horizon_client::hud::rgba(35, 91, 145, 255));
-        batch.text(atlas, "+ Создать", left + 8.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
-        let clone_x = left + content_width / 3.0 + 3.0;
+        batch.text(atlas, "+ Создать", left + 7.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        let clone_x = left + action_width + action_gap;
         batch.fill(atlas, clone_x, actions_y, action_width, 52.0, horizon_client::hud::rgba(65, 77, 96, 255));
-        batch.text(atlas, "Копия", clone_x + 12.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
-        let continue_x = left + content_width * 2.0 / 3.0 + 6.0;
-        batch.fill(atlas, continue_x, actions_y, action_width + 6.0, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
-        batch.text(atlas, "Продолжить", continue_x + 8.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        batch.text(atlas, "Копия", clone_x + 10.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        let rename_x = left + (action_width + action_gap) * 2.0;
+        batch.fill(atlas, rename_x, actions_y, action_width, 52.0, horizon_client::hud::rgba(79, 91, 117, 255));
+        batch.text(atlas, "Имя", rename_x + 10.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        let continue_x = left + (action_width + action_gap) * 3.0;
+        batch.fill(atlas, continue_x, actions_y, action_width + 5.0, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
+        batch.text(atlas, "Играть", continue_x + 10.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        if let Some(name) = &self.menu.profile_name_edit {
+            let dialog_width = (content_width - 24.0).max(240.0);
+            let dialog_x = (width - dialog_width) / 2.0;
+            let dialog_y = (height - 150.0) / 2.0;
+            batch.fill(atlas, dialog_x, dialog_y, dialog_width, 112.0, horizon_client::hud::rgba(20, 27, 39, 250));
+            batch.text(atlas, "ПЕРЕИМЕНОВАТЬ СБОРКУ", dialog_x + 14.0, dialog_y + 20.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+            batch.fill(atlas, dialog_x + 12.0, dialog_y + 34.0, dialog_width - 24.0, 30.0, horizon_client::hud::rgba(39, 49, 66, 255));
+            batch.text(atlas, name, dialog_x + 20.0, dialog_y + 53.0, horizon_client::hud::rgba(255, 255, 255, 255), false);
+            batch.text(atlas, "Enter — сохранить · Esc — отменить", dialog_x + 14.0, dialog_y + 88.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
+        }
         if self.menu.profiles.len() > visible.max(1) {
             let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
             batch.text(atlas, &hint, left + content_width - 112.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
