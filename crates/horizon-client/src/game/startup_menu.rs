@@ -13,6 +13,7 @@ enum LauncherPage {
     #[default]
     Home,
     Builds,
+    Mods,
     Account,
     Settings,
 }
@@ -61,6 +62,9 @@ pub(super) struct StartupMenu {
     profile_name_mode: ProfileNameMode,
     profile_error: Option<String>,
     pending_delete_profile: Option<String>,
+    local_mods: Vec<horizon_client::mod_list::LocalMod>,
+    local_mods_profile: Option<String>,
+    local_mod_scroll: usize,
     #[cfg(target_os = "ios")]
     account_sign_in: Option<horizon_account::SignIn>,
     #[cfg(target_os = "ios")]
@@ -71,6 +75,21 @@ pub(super) struct StartupMenu {
 }
 
 impl StartupMenu {
+    fn refresh_local_mods(&mut self, settings: &Settings) {
+        let Some(id) = self.selected_profile.clone() else {
+            self.local_mods.clear();
+            self.local_mods_profile = None;
+            self.local_mod_scroll = 0;
+            return;
+        };
+        self.local_mods = self.profile_store.as_ref()
+            .and_then(|store| store.mods_dir(&id).ok())
+            .map(|dir| horizon_client::mod_list::discover_local(&dir, &settings.mods))
+            .unwrap_or_default();
+        self.local_mods_profile = Some(id);
+        self.local_mod_scroll = 0;
+    }
+
     fn start_resource_install(&mut self) {
         if self.resource_install.is_some() {
             self.resource_install_status = Some("Установка уже выполняется.".into());
@@ -895,6 +914,9 @@ impl Loading {
 
     pub(super) fn draw_menu(&mut self, batch: &mut HudBatch) {
         self.menu.poll_resource_install();
+        if self.menu.local_mods_profile != self.menu.selected_profile {
+            self.menu.refresh_local_mods(&self.settings);
+        }
         #[cfg(target_os = "ios")]
         self.poll_launcher_account();
         let Some(gui) = &self.gui else { return };
@@ -1141,11 +1163,12 @@ impl Loading {
         }
         let nav_y = height - 58.0;
         if self.menu.cursor.1 >= nav_y {
-            let tab = (self.menu.cursor.0 / (width / 4.0)).floor() as usize;
+            let tab = (self.menu.cursor.0 / (width / 5.0)).floor() as usize;
             self.menu.launcher_page = match tab {
                 0 => LauncherPage::Home,
                 1 => LauncherPage::Builds,
-                2 => LauncherPage::Account,
+                2 => LauncherPage::Mods,
+                3 => LauncherPage::Account,
                 _ => LauncherPage::Settings,
             };
             return;
@@ -1269,18 +1292,19 @@ impl Loading {
     fn draw_launcher_navigation(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
-        let labels = ["Главная", "Сборки", "Аккаунт", "Настройки"];
+        let labels = ["Главная", "Сборки", "Моды", "Аккаунт", "Настройки"];
         let selected = match self.menu.launcher_page {
             LauncherPage::Home => 0,
             LauncherPage::Builds => 1,
-            LauncherPage::Account => 2,
-            LauncherPage::Settings => 3,
+            LauncherPage::Mods => 2,
+            LauncherPage::Account => 3,
+            LauncherPage::Settings => 4,
         };
         let bar_y = height - 58.0;
         batch.fill(atlas, 0.0, bar_y, width, 58.0, horizon_client::hud::rgba(18, 24, 35, 255));
         for (index, label) in labels.iter().enumerate() {
-            let x = index as f32 * width / 4.0;
-            let item_width = width / 4.0;
+            let x = index as f32 * width / 5.0;
+            let item_width = width / 5.0;
             if index == selected {
                 batch.fill(atlas, x + 5.0, bar_y + 5.0, item_width - 10.0, 48.0, horizon_client::hud::rgba(39, 68, 105, 255));
             }
@@ -1334,6 +1358,7 @@ impl Loading {
         let left = (width - content_width) / 2.0;
         batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));
         match page {
+            LauncherPage::Mods => self.draw_launcher_mods(batch, &gui.atlas),
             LauncherPage::Account => {
                 batch.text(atlas, "MICROSOFT ACCOUNT", left, 52.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
                 let offline_name = self.menu.selected_game_path(horizon_client::offline_name::FILE)
