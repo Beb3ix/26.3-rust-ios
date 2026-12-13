@@ -53,10 +53,10 @@ fn install_zip(url:&str,m:&RuntimeArchiveManifest,profile:&Path)->Result<u64,Str
   fs::create_dir(&stage).map_err(|e|e.to_string())?;extract(&zip_path,&stage)?;
   if fs::symlink_metadata(&target).is_ok_and(|x|x.file_type().is_symlink()){return Err("Refusing symlinked runtime target.".into())}
   let existed=target.exists();if existed{fs::rename(&target,&backup).map_err(|e|e.to_string())?}
-  if let Err(e)=fs::rename(&stage,&target){if existed{let _=fs::rename(&backup,&target)}return Err(format!("Publish runtime: {e}"))}
-  if existed{let _=fs::remove_dir_all(&backup)}Ok(total)
+  if let Err(e)=fs::rename(&stage,&target){if existed{let _=fs::rename(&backup,&target);}return Err(format!("Publish runtime: {e}"))}
+  if existed{let _=fs::remove_dir_all(&backup);}Ok(total)
  })();
- let _=fs::remove_file(zip_path);let _=fs::remove_dir_all(stage);if result.is_err(){let _=fs::remove_dir_all(backup)}result
+ let _=fs::remove_file(zip_path);let _=fs::remove_dir_all(stage);if result.is_err(){let _=fs::remove_dir_all(backup);}result
 }
 fn extract(zip_path:&Path,dest:&Path)->Result<(),String>{
  let file=File::open(zip_path).map_err(|e|e.to_string())?;let mut zip=ZipArchive::new(file).map_err(|e|format!("Invalid ZIP: {e}"))?;
