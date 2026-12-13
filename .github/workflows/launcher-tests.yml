@@ -63,3 +63,7 @@ jobs:
 
       - name: Run manifest downloader tests
         run: cargo test --locked -p horizon-client --no-default-features --lib game_download::tests
+
+      - name: Check iOS launcher binary on the host target
+        run: cargo check --locked -p horizon-client --no-default-features --bin horizon-client
+
