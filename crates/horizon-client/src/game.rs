@@ -15727,6 +15727,8 @@ fn run_loading(
     let menu = startup_menu::StartupMenu::new(&options, pack_error.as_deref())?;
     let settings = menu.selected_settings()?;
     let game_dir = menu.selected_game_dir()?;
+    // Derived registry and resource caches belong to the selected profile too.
+    Behaviours::set_cache_dir(game_dir.join(".horizon-cache"));
     let (receiver, loader) = startup_menu::spawn_loader(
         &options, &settings, &vanilla_root, &game_dir, started, &progress,
     )?;
@@ -15824,12 +15826,11 @@ pub fn run() -> Result<()> {
             || options.world_frames.is_some();
         horizon_client::discord_presence::start(early_settings.extras.discord_presence, automated);
     }
-    // Snapshots of derived tables live in the game folder, never beside the
-    // shared resources.
-    Behaviours::set_cache_dir(std::env::current_dir()?.join(".horizon-cache"));
     if !synchronous_startup(&options) {
         return run_loading(options, early_settings, vanilla_root, None, started);
     }
+    // Non-launcher harnesses retain the ordinary working-directory cache.
+    Behaviours::set_cache_dir(std::env::current_dir()?.join(".horizon-cache"));
     let mut pack_error = None;
     options.resources = packs::startup_root(&vanilla_root, &early_settings.resource_packs, &[])
         .unwrap_or_else(|e| {
