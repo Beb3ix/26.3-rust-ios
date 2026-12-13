@@ -42,6 +42,8 @@ Profile metadata is versioned with `schema_version`. IDs are generated independe
 - profile duplication with a new ID and independent empty data directories;
 - version validation against the actual iOS runtime catalogue;
 - profile-scoped mod selection records;
+- persistent selected-profile ID in `selected-instance`;
+- profile selection survives app restarts.
 - validation of profile schema, IDs, names, runtime and mod identifiers;
 - unit tests for persistence, unsupported versions, cloning and isolation.
 
@@ -49,7 +51,9 @@ The module is exported from `horizon_client::profiles`. The iOS workflow runs it
 
 ## Important boundaries
 
-This is the profile storage foundation, not yet a complete visible launcher or launch integration. The current game entry point still starts the game directly. The next implementation step is a pre-game launcher screen that lists and creates profiles, followed by a runtime adapter that launches the selected profile safely.
+The first profile-manager screen is now integrated into the existing startup UI and renderer. It lists profiles, marks the selected profile, creates another profile, and opens the existing game title screen. Touches are routed through the existing iOS touch-to-pointer path. Press `P` on the title screen to return to the profile manager.
+
+The selected profile is persisted, but the game still launches using the existing global working directory. The screen explicitly identifies this limitation; profile-specific worlds/settings/mod paths are not yet active. Do not treat this UI milestone as completed instance isolation.
 
 Do not switch the process working directory to a profile until resource discovery, authentication/session storage, existing Documents data and save migration are handled explicitly. The current iOS resource preparation expects shared resources at `Documents/resources`; profile isolation must not accidentally hide them.
 
@@ -57,8 +61,8 @@ The `mods` array is currently a selection manifest only. It does not download, i
 
 ## Next steps
 
-1. Render the profile list and create/duplicate flow in the Rust/wgpu mobile shell.
-2. Persist the selected profile separately from the profile itself.
-3. Define profile-specific game paths while preserving shared prepared resources and existing account state.
+1. Add profile rename and duplicate actions to the screen.
+2. Route the selected profile's saves, options, mods and resource packs to its own directory while keeping prepared game resources and account state accessible.
+3. Add migration for existing global saves and settings without moving or overwriting them unexpectedly.
 4. Add safe mod catalogue integration, dependency resolution, checksums/signatures and rollback.
 5. Connect Play to the selected profile only after path and resource handling have tests.
