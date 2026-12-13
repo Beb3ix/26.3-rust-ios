@@ -1,23 +1,29 @@
 # iOS implementation notes
 
 This repository contains an iOS-specific build target and UIKit/GameController integration
-originating from the open-source Horizon codebase. The iOS path is not yet independently
-built or runtime-tested from this repository.
+originating from the open-source Horizon codebase. The iOS target has now been compiled and
+packaged successfully in the repository's GitHub Actions workflow. Physical-device runtime
+testing has not yet been completed.
 
 ## Build status
 
-There is currently no iOS build workflow in `.github/workflows/`. The only workflow present
-imports the source snapshot; it does not compile Rust, invoke Xcode, package an IPA or publish
-a release. Do not treat upstream IPA links or upstream release artifacts as builds of this
-repository.
+The repository-owned workflow `.github/workflows/ios-build.yml` runs on macOS 15 with Xcode 26.
+It installs the Rust iOS target, runs touch-input and account tests, compiles the release client,
+packages an unsigned IPA and uploads it as a 14-day Actions artifact.
 
-The packaging metadata in `packaging/ios/Info.plist` still uses the display name `Horizon`
-and bundle identifier `com.sparkkilyy.horizon`. The Files app document folder is therefore
-still named `Horizon`. These identifiers have not yet been migrated to a new application
-identity; changing the bundle identifier would affect installation and app-data migration.
+The first successful run is
+[run #49098631460](https://github.com/Obemestandoff2-ai/26.3-rust-ios/actions/runs/49098631460).
+The artifact is named `26.3-Rust-iOS-unsigned-IPA`. This is not a signed distribution build:
+the workflow does not use an Apple Developer certificate and does not publish a GitHub Release.
+Do not treat upstream IPA links or upstream release artifacts as builds of this repository.
 
-Before an IPA can be considered ready, add and run a macOS/Xcode build workflow, verify the
-Rust iOS target and Metal linkage, package the app, and install it on a physical iPhone or iPad.
+The app display name is `26.3 Rust iOS`; the bundle identifier remains
+`com.sparkkilyy.horizon` to avoid changing the app identity and risking existing app data.
+The Files document folder may still appear under the existing Horizon identity.
+
+The successful CI build verifies compilation and IPA packaging. Before calling the app
+device-ready, install it on a physical iPhone or iPad and verify launch, graphics, input,
+authentication, storage and lifecycle behavior.
 
 ## iOS integration
 
@@ -36,9 +42,8 @@ Rust iOS target and Metal linkage, package the app, and install it on a physical
 - `Tab` maps to the player-list action.
 - The existing joystick, movement, hotbar and menu controls remain in place.
 
-These behaviors have source-level tests. The repository's Rust CI now runs the
-`horizon-client-input` library test suite; the latest completed run passed. The iOS target
-compile check is tracked separately and does not constitute an IPA build.
+These behaviors have source-level tests. The successful IPA workflow ran the touch-input
+and account test suites before compiling and packaging the iOS client.
 
 ## Runtime verification still required
 
