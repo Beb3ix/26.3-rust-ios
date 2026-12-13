@@ -27,3 +27,22 @@ The app currently has verified per-file HTTPS downloads and GitHub Release manif
 ## Release upload
 
 After the archive installer is implemented, upload both assets to a GitHub Release in this repository. Use a separate tag such as `runtime-26.3`; do not reuse the app's IPA release tag.
+
+
+## Exact release asset format
+
+Publish both assets on tag `runtime-26.3`:
+
+`runtime-manifest.json`:
+```json
+{
+  "schema_version": 1,
+  "minecraft_version": "26.3",
+  "source_name": "Beb3ix Minecraft 26.3",
+  "archive_asset": "minecraft-26.3-runtime.zip",
+  "size_bytes": 123456789,
+  "sha256": "REPLACE_WITH_64_CHARACTER_SHA256"
+}
+```
+
+Replace the example size and hash with the actual ZIP byte size and SHA-256. The ZIP must contain the complete runtime tree at its root. Do not include saves, account data, tokens, or launcher configuration. Keep each release asset at or below 2 GiB; larger runtimes need multiple archive parts and a future multi-part manifest extension.
