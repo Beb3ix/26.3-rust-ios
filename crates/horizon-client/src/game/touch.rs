@@ -82,6 +82,31 @@ impl Game<'_> {
         let now = Instant::now();
         self.last_input = now;
         self.pad.touch_device = Some(touch.device_id);
+        if self.settings.touch.editing_layout {
+            self.pad.touch.layout = layout;
+            match touch.phase {
+                TouchPhase::Started => {
+                    if let Some(button) = self.pad.touch.editor_start(touch.id, at) {
+                        self.settings.touch.set_button_position(
+                            button,
+                            at[0] / layout.width.max(1.0),
+                            at[1] / layout.height.max(1.0),
+                        );
+                    }
+                }
+                TouchPhase::Moved => {
+                    if let Some((button, [x, y])) = self.pad.touch.editor_move(touch.id, at) {
+                        self.settings.touch.set_button_position(button, x, y);
+                    }
+                }
+                TouchPhase::Ended | TouchPhase::Cancelled => {
+                    if self.pad.touch.editor_end(touch.id).is_some() {
+                        self.settings.save(&Self::options_path());
+                    }
+                }
+            }
+            return;
+        }
         let playing = !self.touch_paused();
         let controls = &mut self.pad.touch;
         if controls.owns(touch.id) || (touch.phase == TouchPhase::Started && playing) {
@@ -262,6 +287,9 @@ impl Game<'_> {
     /// virtual pad. The view's turn goes to the mouse's accumulated movement, as a grabbed
     /// pointer's would, and a tapped hotbar slot is selected as its number key selects it.
     pub(super) fn touch_frame(&mut self) -> PadState {
+        if self.settings.touch.editing_layout {
+            return PadState::default();
+        }
         if self.touch_paused() {
             self.pad.touch.release_all();
             if std::mem::take(&mut self.pad.touch_sneak) {
@@ -405,7 +433,9 @@ impl Game<'_> {
         let sneaking = self.keys.contains(&KeyCode::ShiftLeft);
         let fly = controls.descend;
         for button in TouchButton::ALL {
-            if !controls.shown(button) {
+            if !controls.shown(button)
+                && !(self.settings.touch.editing_layout && button == TouchButton::Interact)
+            {
                 continue;
             }
             let r = layout.button(button);
@@ -448,6 +478,16 @@ impl Game<'_> {
                     );
                 }
             }
+        }
+        if self.settings.touch.editing_layout {
+            batch.text(
+                atlas,
+                "РЕДАКТОР РАСПОЛОЖЕНИЯ: перетаскивайте кнопки",
+                12.0,
+                18.0,
+                horizon_client::hud::rgba(255, 220, 130, 255),
+                true,
+            );
         }
         // The joystick: a rounded square base and a square knob, as Bedrock draws it.
         let (origin, tilt) = controls
