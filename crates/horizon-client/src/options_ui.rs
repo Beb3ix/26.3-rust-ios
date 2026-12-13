@@ -909,6 +909,8 @@ enum Act {
     ResetPadKey(&'static str),
     ResetPadKeys,
     ToggleMod(usize),
+    ToggleTouchLayoutEdit,
+    ResetTouchLayout,
     /// Pick `s.shader_packs[i]`, or turn it off when it is the pick.
     PickShaderPack(usize),
     OpenShaderPackFolder,
@@ -1546,12 +1548,26 @@ impl OptionsUi {
                 }
                 self.filter_option_rows(rows)
             }
-            Page::Touch => pairs(&[
-                Opt::TouchLookSensitivity,
-                Opt::TouchButtonScale,
-                Opt::TouchOpacity,
-                Opt::TouchHaptics,
-            ]),
+            Page::Touch => {
+                let mut rows = vec![
+                    Row::Buttons(
+                        button(0.0, 0.0, 310.0, Text::literal("Edit Touch Layout"), Act::ToggleTouchLayoutEdit),
+                        None,
+                    ),
+                    Row::Buttons(
+                        button(0.0, 0.0, 310.0, Text::literal("Reset Touch Layout"), Act::ResetTouchLayout),
+                        None,
+                    ),
+                    Row::Note("Enable editing, close Options, then drag buttons to move them.".into()),
+                ];
+                rows.extend(pairs(&[
+                    Opt::TouchLookSensitivity,
+                    Opt::TouchButtonScale,
+                    Opt::TouchOpacity,
+                    Opt::TouchHaptics,
+                ]));
+                rows
+            },
             Page::Controller => {
                 let mut rows = vec![Row::Buttons(
                     button(
@@ -2682,6 +2698,14 @@ impl OptionsUi {
                         }
                         Act::ToggleMod(i) => {
                             s.mods.toggle(i);
+                            events.push(Event::Changed);
+                        }
+                        Act::ToggleTouchLayoutEdit => {
+                            s.touch.editing_layout = !s.touch.editing_layout;
+                            events.push(Event::Changed);
+                        }
+                        Act::ResetTouchLayout => {
+                            s.touch.reset_layout();
                             events.push(Event::Changed);
                         }
                         Act::ModSettings(i) => {
