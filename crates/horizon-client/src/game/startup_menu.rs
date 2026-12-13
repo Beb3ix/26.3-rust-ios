@@ -61,7 +61,8 @@ impl StartupMenu {
         let pending = if let Some(address) = &options.server {
             Some(PendingWorldEntry::Server {
                 address: address.clone(),
-                name: options.player_name(),
+                // Filled from the selected profile after its ID is resolved below.
+                name: options.player_name.clone().unwrap_or_else(|| "Player".into()),
                 cookies: None,
             })
         } else {
@@ -98,6 +99,10 @@ impl StartupMenu {
             .or_else(|| profiles.first().map(|profile| profile.id.clone()));
         if let Some(id) = &selected {
             store.select(id).map_err(std::io::Error::other)?;
+            if let Some(PendingWorldEntry::Server { name, .. }) = &mut menu.pending {
+                let profile_dir = store.game_dir(id).map_err(std::io::Error::other)?;
+                *name = options.player_name_in(&profile_dir);
+            }
         }
         menu.profile_store = Some(store);
         menu.profiles = profiles;
@@ -520,10 +525,9 @@ impl Loading {
             Action::Accessibility => self.open_menu_options(Page::Accessibility),
             Action::Language => self.open_menu_options(Page::Language),
             action => {
-                let name = self
-                    .options
-                    .as_ref()
-                    .map_or_else(|| "Player".into(), |o| o.player_name());
+                let game_dir = self.menu.selected_game_dir().unwrap_or_default();
+                let name = self.options.as_ref()
+                    .map_or_else(|| "Player".into(), |o| o.player_name_in(&game_dir));
                 self.menu.queue_entry(action, name);
             }
         }
