@@ -207,11 +207,27 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
         let mut entry = archive.by_index(index).map_err(|e| format!("Чтение ZIP: {e}"))?;
         let relative = entry.enclosed_name().ok_or("В ZIP найден небезопасный путь.")?.to_path_buf();
         if relative.as_os_str().is_empty() { return Err("Пустой путь в ZIP.".into()); }
-        if !seen.insert(relative.to_string_lossy().to_lowercase()) {
+        let normalized = relative
+            .components()
+            .map(|component| component.as_os_str().to_string_lossy().to_lowercase())
+            .collect::<Vec<_>>();
+        let key = normalized.join("/");
+        if !seen.insert(key.clone()) {
             return Err("В ZIP есть повторяющиеся пути файлов.".into());
         }
-        if entry.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o120000) {
-            return Err("Символические ссылки в ZIP запрещены.".into());
+        // ZIP archives may contain a symlink or special Unix node even when
+        // the path itself is enclosed. Extract only regular files/directories.
+        if let Some(mode) = entry.unix_mode() {
+            let kind = mode & 0o170000;
+            if kind != 0 && kind != 0o040000 && kind != 0o100000 {
+                return Err("В ZIP обнаружен специальный файл или ссылка.".into());
+            }
+            if entry.is_dir() && kind != 0 && kind != 0o040000 {
+                return Err("Тип записи ZIP не совпадает с директорией.".into());
+            }
+            if !entry.is_dir() && kind == 0o040000 {
+                return Err("Тип записи ZIP не совпадает с файлом.".into());
+            }
         }
         expanded = expanded.saturating_add(entry.size());
         if expanded > MAX_EXPANDED { return Err("Распакованный архив превышает лимит 12 ГБ.".into()); }
