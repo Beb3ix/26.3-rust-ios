@@ -1140,6 +1140,7 @@ buttonScale:0.1
     fn layout_editor_rejects_overlaps_and_accepts_clear_positions() {
         let layout = TouchLayout::new(633.0, 293.0);
         assert!(!layout.can_place_button(TouchButton::Jump, 0.5, 0.5));
+        assert!(!layout.can_place_button(TouchButton::Jump, 0.5, 0.93), "must not cover the hotbar");
         assert!(!layout.can_place_button(TouchButton::Jump, f32::NAN, 0.5));
         assert!(layout.can_place_button(TouchButton::Jump, 0.15, 0.25));
     }
