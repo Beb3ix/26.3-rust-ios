@@ -52,6 +52,7 @@ pub mod debug_overlay;
 pub mod dialog;
 pub mod dialog_screen;
 pub mod discord_presence;
+pub mod game_download;
 pub mod dynamic_light;
 pub mod effects;
 pub mod end_crystal;
