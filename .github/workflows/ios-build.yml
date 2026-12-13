@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - ios-ipa-build
+      - launcher-redesign
     paths:
       - "Cargo.toml"
       - "Cargo.lock"
@@ -23,7 +24,7 @@ on:
       release_version:
         description: "Version to publish as a GitHub Release (leave empty for a build only)"
         required: false
-        default: "1.0.1"
+        default: ""
         type: string
 
 permissions:
@@ -127,7 +128,7 @@ jobs:
           - App identity, icon, project branding and developer credits.
 
           ### Installation
-          Download \`26.3-Rust-iOS.ipa\` below. This IPA is **unsigned for App Store distribution**; sign it with your own supported sideloading method and certificate before installing.
+          Download `26.3-Rust-iOS.ipa` below. This IPA is **unsigned for App Store distribution**; sign it with your own supported sideloading method and certificate before installing.
 
           ### Important
           The CI build and IPA packaging succeeded. Installation and runtime behavior have not yet been verified on a physical iPhone. You must provide your own legally obtained Minecraft: Java Edition resources and Microsoft account for authenticated online-mode servers.
