@@ -103,7 +103,7 @@ impl StartupMenu {
         menu.profiles = profiles;
         menu.selected_profile = selected;
         menu.profiles_open = true;
-        menu.launcher_page = LauncherPage::Builds;
+        menu.launcher_page = LauncherPage::Home;
         if let Some(error) = pack_error {
             menu.options.open_at(false, Page::Packs);
             menu.options.resource_error = Some(error.to_owned());
