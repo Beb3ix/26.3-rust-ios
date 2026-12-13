@@ -716,10 +716,27 @@ impl Loading {
         }
         let actions_y = height - 104.0;
         if self.menu.cursor.1 >= actions_y && self.menu.cursor.1 <= actions_y + 52.0 {
-            if self.menu.cursor.0 < width / 2.0 {
+            let segment = (self.menu.cursor.0 - left).max(0.0) / content_width;
+            if segment < 0.32 {
                 if let Some(store) = &self.menu.profile_store {
                     let name = format!("Сборка {}", self.menu.profiles.len() + 1);
                     match store.create(&name, "26.3") {
+                        Ok(profile) => {
+                            if let Err(error) = store.select(&profile.id) {
+                                self.menu.profile_error = Some(error);
+                            } else {
+                                self.menu.selected_profile = Some(profile.id.clone());
+                                self.menu.profiles.push(profile);
+                                self.menu.profile_error = None;
+                            }
+                        }
+                        Err(error) => self.menu.profile_error = Some(error),
+                    }
+                }
+            } else if segment < 0.66 {
+                if let (Some(store), Some(id)) = (&self.menu.profile_store, &self.menu.selected_profile) {
+                    let name = format!("Копия {}", self.menu.profiles.len() + 1);
+                    match store.duplicate(id, &name) {
                         Ok(profile) => {
                             if let Err(error) = store.select(&profile.id) {
                                 self.menu.profile_error = Some(error);
@@ -779,11 +796,15 @@ impl Loading {
             batch.text(atlas, error, left, height - 132.0, horizon_client::hud::rgba(255, 125, 125, 255), false);
         }
         let actions_y = height - 104.0;
-        batch.fill(atlas, left, actions_y, content_width * 0.47, 52.0, horizon_client::hud::rgba(35, 91, 145, 255));
-        batch.text(atlas, "+ Создать", left + 16.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
-        let continue_x = left + content_width * 0.51;
-        batch.fill(atlas, continue_x, actions_y, content_width * 0.49, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
-        batch.text(atlas, "Открыть игру", continue_x + 12.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        let action_width = content_width / 3.0 - 6.0;
+        batch.fill(atlas, left, actions_y, action_width, 52.0, horizon_client::hud::rgba(35, 91, 145, 255));
+        batch.text(atlas, "+ Создать", left + 8.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        let clone_x = left + content_width / 3.0 + 3.0;
+        batch.fill(atlas, clone_x, actions_y, action_width, 52.0, horizon_client::hud::rgba(65, 77, 96, 255));
+        batch.text(atlas, "Копия", clone_x + 12.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        let continue_x = left + content_width * 2.0 / 3.0 + 6.0;
+        batch.fill(atlas, continue_x, actions_y, action_width + 6.0, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
+        batch.text(atlas, "Играть", continue_x + 12.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
         batch.text(atlas, "P — вернуться к сборкам", 28.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
         batch.text(atlas, "Изоляция игровых папок подключается отдельно; пока игра открывается в текущем каталоге.", 28.0, height - 48.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
     }
