@@ -55,11 +55,12 @@ impl Game<'_> {
             let right = outer_size.width as f32 - inner_size.width as f32 - left;
             Some([left, top, right].map(|v| v / batch.scale))
         });
-        TouchLayout::with(
+        TouchLayout::with_positions(
             batch.width,
             batch.height,
             insets.unwrap_or([36.0, 0.0, 36.0]),
             self.settings.touch.button_scale,
+            self.settings.touch.button_positions,
         )
     }
 
