@@ -640,6 +640,15 @@ impl Loading {
                     title.scroll_worlds(amount, self.menu.cursor, (batch.width, batch.height));
                 }
             }
+            WindowEvent::Ime(winit::event::Ime::Commit(text))
+                if self.menu.profiles_open && self.menu.profile_name_edit.is_some() =>
+            {
+                if let Some(name) = &mut self.menu.profile_name_edit {
+                    for character in text.chars().filter(|c| !c.is_control()) {
+                        if name.chars().count() < 48 { name.push(character); }
+                    }
+                }
+            }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
                 if self.menu.profiles_open && self.menu.profile_name_edit.is_some() {
                     self.profile_name_key(&event);
