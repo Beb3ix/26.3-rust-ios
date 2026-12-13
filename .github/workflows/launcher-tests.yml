@@ -21,6 +21,12 @@ on:
 permissions:
   contents: read
 
+# Keep one run active and only the newest commit pending; do not cancel
+# an in-progress compile/test job whenever another launcher commit is pushed.
+concurrency:
+  group: launcher-regression-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   tests:
     name: Launcher and runtime regression tests
