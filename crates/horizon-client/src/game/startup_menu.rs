@@ -1606,9 +1606,13 @@ impl Loading {
             let title = format!("{}  ·  {}", item.title, item.version.as_deref().unwrap_or("версия не указана"));
             batch.text(atlas, &title.chars().take(52).collect::<String>(), left, 108.0,
                 horizon_client::hud::rgba(245, 247, 252, 255), true);
+            if let Some(error) = &self.menu.profile_error {
+                batch.text(atlas, &error.chars().take(72).collect::<String>(), left, 124.0,
+                    horizon_client::hud::rgba(255, 145, 145, 255), false);
+            }
             let detail_width = content_width - 24.0;
             let lines = local_mod_detail_lines(item, atlas, detail_width);
-            let list_top = 132.0;
+            let list_top = 142.0;
             let line_height = 12.0;
             let bottom = height - 94.0;
             let visible = ((bottom - list_top).max(0.0) / line_height).floor() as usize;
