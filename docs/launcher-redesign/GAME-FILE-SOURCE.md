@@ -22,7 +22,17 @@ The archive must contain the runtime directory contents at its root (for example
 
 ## Current implementation status
 
-The app currently has verified per-file HTTPS downloads and GitHub Release manifest lookup in `crates/horizon-client/src/game_download.rs`. It does **not** yet download or safely extract a ZIP runtime archive, and the profile UI does not yet invoke the downloader automatically. The archive installer and UI integration are required before the release can be consumed by the app.
+The iOS launcher now installs the pinned archive automatically when the shared `Documents/resources` folder is missing or incomplete. The installer resolves the `runtime-26.3` GitHub Release, checks the exact asset name and byte size, downloads `26.3.3.zip`, verifies its SHA-256, safely extracts it into a staging directory, finds the unique `horizon-resources.json` root, and atomically replaces `Documents/resources` only after validation.
+
+The download uses a persistent `.part` file. If the connection or app is interrupted, the next attempt hashes the existing bytes and requests the remaining HTTP range; a server that ignores Range causes a clean restart rather than corrupt append. The first-run loading screen receives byte-level progress. Manual retry uses the same installer and writes beside the shared resources directory, never inside a selected profile.
+
+Pinned release asset:
+- Tag: `runtime-26.3`
+- Archive: `26.3.3.zip`
+- Size: `895192012` bytes
+- SHA-256: `472e8a9c0be17ffc1deb37181890feb76b342078f442a146a48558634ac394b2`
+
+The archive is a GitHub Release asset, not a Git-tracked file and not bundled into the IPA. Runtime installation and archive validation tests live in `crates/horizon-client/src/runtime_archive.rs`; the iOS workflow runs them before packaging.
 
 ## Release upload
 
