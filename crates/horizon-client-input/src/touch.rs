@@ -657,6 +657,15 @@ impl TouchSettings {
         }
     }
     pub fn parse(text: &str) -> Self {
+        let version = text.lines().find_map(|line| {
+            let (key, value) = line.split_once(':')?;
+            (key.trim() == "version").then(|| value.trim().parse::<u32>().ok()).flatten()
+        });
+        // Unversioned files are the original format. Unknown future versions must not
+        // be partially interpreted with today's defaults.
+        if version.is_some_and(|version| version != 1) {
+            return Self::default();
+        }
         let mut s = Self::default();
         for line in text.lines() {
             let Some((key, value)) = line.split_once(':') else {
@@ -696,7 +705,7 @@ impl TouchSettings {
         s
     }
     pub fn serialize(&self) -> String {
-        let mut text = format!("lookSensitivity:{}\nopacity:{}\nbuttonScale:{}\nhaptics:{}\n", self.look_sensitivity, self.opacity, self.button_scale, self.haptics);
+        let mut text = format!("version:1\nlookSensitivity:{}\nopacity:{}\nbuttonScale:{}\nhaptics:{}\n", self.look_sensitivity, self.opacity, self.button_scale, self.haptics);
         for button in TouchButton::ALL {
             if let Some([x, y]) = self.button_positions[button.index()] { text.push_str(&format!("button.{}:{x},{y}\n", button.key())); }
         }
@@ -1004,6 +1013,8 @@ buttonScale:0.1
         assert_eq!(parsed.button_positions[TouchButton::Use.index()], Some([0.82, 0.44]));
         assert_eq!(parsed.button_positions[TouchButton::Jump.index()], Some([1.0, 0.0]));
         assert_eq!(parsed.editing_layout, false);
+        assert!(custom.serialize().starts_with("version:1\n"));
+        assert_eq!(TouchSettings::parse("version:999\nbuttonScale:1.5\n"), TouchSettings::default());
         custom.reset_layout();
         assert_eq!(custom.button_positions, [None; 10]);
     }
