@@ -1,76 +1,255 @@
-//! Verified GitHub Release ZIP runtime installer.
-use serde::Deserialize;
-use sha2::{Digest,Sha256};
-use std::{collections::HashSet,fs::{self,File,OpenOptions},io::{Read,Write},path::{Path,PathBuf},sync::atomic::{AtomicU64,Ordering}};
+//! Verified installer for the pinned Horizon iOS Minecraft 26.3 resource archive.
+use sha2::{Digest, Sha256};
+use std::{
+    collections::HashSet,
+    fs::{self, File, OpenOptions},
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering},
+};
 use zip::ZipArchive;
-const MAX_MANIFEST:u64=1024*1024;
-const MAX_ARCHIVE:u64=2*1024*1024*1024;
-const MAX_EXPANDED:u64=12*1024*1024*1024;
-const MAX_ENTRIES:usize=50_000;
-static NEXT:AtomicU64=AtomicU64::new(0);
-#[derive(Debug,Deserialize)]
-pub struct RuntimeArchiveManifest { pub schema_version:u32,pub minecraft_version:String,pub source_name:String,pub archive_asset:String,pub size_bytes:u64,pub sha256:String }
-#[derive(Deserialize)] struct Release { assets:Vec<Asset> }
-#[derive(Deserialize)] struct Asset { name:String,browser_download_url:String,size:u64 }
-impl RuntimeArchiveManifest {
- pub fn validate(&self)->Result<(),String>{
-  if self.schema_version!=1||self.minecraft_version!="26.3"{return Err("Expected runtime manifest schema 1 for Minecraft 26.3.".into())}
-  if self.source_name.trim().is_empty()||self.source_name.len()>80{return Err("Invalid source name.".into())}
-  if self.archive_asset.is_empty()||self.archive_asset.len()>128||self.archive_asset.contains('/')||self.archive_asset.contains('\\')||self.archive_asset.bytes().any(|b|b.is_ascii_control()){return Err("Invalid archive asset name.".into())}
-  if self.size_bytes==0||self.size_bytes>MAX_ARCHIVE{return Err("Archive must be between 1 byte and 2 GiB.".into())}
-  if self.sha256.len()!=64||!self.sha256.bytes().all(|b|b.is_ascii_hexdigit()){return Err("Invalid archive SHA-256.".into())} Ok(())
- }
+
+const OWNER: &str = "Beb3ix";
+const REPOSITORY: &str = "26.3-rust-ios";
+const RELEASE_TAG: &str = "runtime-26.3";
+const ARCHIVE_ASSET: &str = "26.3.3.zip";
+const ARCHIVE_SIZE: u64 = 895_192_012;
+const ARCHIVE_SHA256: &str =
+    "472e8a9c0be17ffc1deb37181890feb76b342078f442a146a48558634ac394b2";
+const MAX_ARCHIVE: u64 = 2 * 1024 * 1024 * 1024;
+const MAX_EXPANDED: u64 = 12 * 1024 * 1024 * 1024;
+const MAX_ENTRIES: usize = 50_000;
+const MAX_MARKER_DEPTH: usize = 5;
+static NEXT: AtomicU64 = AtomicU64::new(0);
+
+#[derive(serde::Deserialize)]
+struct Release {
+    assets: Vec<Asset>,
 }
-/// Installs the archive attached to a pinned public GitHub Release into <profile>/runtime.
-pub fn install_github_release_runtime(owner:&str,repo:&str,tag:&str,manifest_name:&str,profile_dir:impl AsRef<Path>)->Result<u64,String>{
- for part in [owner,repo,tag]{if part.is_empty()||part.len()>100||part=="."||part==".."||!part.bytes().all(|b|b.is_ascii_alphanumeric()||b"-_.".contains(&b)){return Err("Invalid GitHub release coordinates.".into())}}
- if manifest_name.is_empty()||manifest_name.len()>128||manifest_name.contains('/')||manifest_name.contains('\\'){return Err("Invalid manifest asset name.".into())}
- let prefix=format!("https://github.com/{owner}/{repo}/releases/download/");
- let api=format!("https://api.github.com/repos/{owner}/{repo}/releases/tags/{tag}");
- let response=ureq::get(&api).set("Accept","application/vnd.github+json").set("User-Agent","Horizon-iOS-Game-Downloader").call().map_err(|e|format!("GitHub release lookup: {e}"))?;
- let mut data=Vec::new();response.into_reader().take(MAX_MANIFEST+1).read_to_end(&mut data).map_err(|e|e.to_string())?;
- if data.len() as u64>MAX_MANIFEST{return Err("Release metadata too large.".into())}
- let release:Release=serde_json::from_slice(&data).map_err(|e|format!("Invalid release metadata: {e}"))?;
- let ma=asset(&release,manifest_name)?;if !ma.browser_download_url.starts_with(&prefix){return Err("Manifest URL is outside selected repository.".into())}
- let response=ureq::get(&ma.browser_download_url).set("User-Agent","Horizon-iOS-Game-Downloader").call().map_err(|e|e.to_string())?;
- let mut bytes=Vec::new();response.into_reader().take(MAX_MANIFEST+1).read_to_end(&mut bytes).map_err(|e|e.to_string())?;
- if bytes.len() as u64>MAX_MANIFEST{return Err("Runtime manifest too large.".into())}
- let manifest:RuntimeArchiveManifest=serde_json::from_slice(&bytes).map_err(|e|format!("Invalid runtime manifest: {e}"))?;manifest.validate()?;
- let archive=asset(&release,&manifest.archive_asset)?;
- if archive.size!=manifest.size_bytes||!archive.browser_download_url.starts_with(&prefix){return Err("Archive asset does not match manifest.".into())}
- install_zip(&archive.browser_download_url,&manifest,profile_dir.as_ref())
+#[derive(serde::Deserialize)]
+struct Asset {
+    name: String,
+    browser_download_url: String,
+    size: u64,
 }
-fn asset<'a>(release:&'a Release,name:&str)->Result<&'a Asset,String>{let mut it=release.assets.iter().filter(|a|a.name==name);let a=it.next().ok_or_else(||format!("Release asset {name} missing."))?;if it.next().is_some(){return Err(format!("Duplicate release asset {name}."))}Ok(a)}
-fn install_zip(url:&str,m:&RuntimeArchiveManifest,profile:&Path)->Result<u64,String>{
- fs::create_dir_all(profile).map_err(|e|e.to_string())?;let root=fs::canonicalize(profile).map_err(|e|e.to_string())?;let id=NEXT.fetch_add(1,Ordering::Relaxed);
- let zip_path=root.join(format!(".runtime-{id}.zip.part"));let stage=root.join(format!(".runtime-{id}.staging"));let target=root.join("runtime");let backup=root.join(format!(".runtime-{id}.backup"));
- let result=(||{
-  let response=ureq::get(url).set("Accept","application/octet-stream").set("User-Agent","Horizon-iOS-Game-Downloader").call().map_err(|e|format!("Archive download: {e}"))?;
-  if let Some(n)=response.header("Content-Length"){if n.parse::<u64>().ok().is_some_and(|n|n!=m.size_bytes){return Err("Archive Content-Length mismatch.".into())}}
-  let mut input=response.into_reader();let mut out=OpenOptions::new().write(true).create_new(true).open(&zip_path).map_err(|e|e.to_string())?;let mut hash=Sha256::new();let mut total=0u64;let mut buf=[0u8;131072];
-  loop{let n=input.read(&mut buf).map_err(|e|e.to_string())?;if n==0{break}total+=n as u64;if total>m.size_bytes{return Err("Archive exceeds declared size.".into())}hash.update(&buf[..n]);out.write_all(&buf[..n]).map_err(|e|e.to_string())?}
-  out.sync_all().map_err(|e|e.to_string())?;drop(out);if total!=m.size_bytes{return Err("Archive size mismatch.".into())}if !format!("{:x}",hash.finalize()).eq_ignore_ascii_case(&m.sha256){return Err("Archive SHA-256 mismatch.".into())}
-  fs::create_dir(&stage).map_err(|e|e.to_string())?;extract(&zip_path,&stage)?;
-  if fs::symlink_metadata(&target).is_ok_and(|x|x.file_type().is_symlink()){return Err("Refusing symlinked runtime target.".into())}
-  let existed=target.exists();if existed{fs::rename(&target,&backup).map_err(|e|e.to_string())?}
-  if let Err(e)=fs::rename(&stage,&target){if existed{let _=fs::rename(&backup,&target);}return Err(format!("Publish runtime: {e}"))}
-  if existed{let _=fs::remove_dir_all(&backup);}Ok(total)
- })();
- let _=fs::remove_file(zip_path);let _=fs::remove_dir_all(stage);if result.is_err(){let _=fs::remove_dir_all(backup);}result
+
+/// Downloads the pinned resource archive, verifies its exact size and SHA-256,
+/// safely extracts it, locates horizon-resources.json, then atomically publishes
+/// that directory as <profile>/resources.
+pub fn install_pinned_github_release_resources(
+    profile_dir: impl AsRef<Path>,
+) -> Result<u64, String> {
+    let api = format!(
+        "https://api.github.com/repos/{OWNER}/{REPOSITORY}/releases/tags/{RELEASE_TAG}"
+    );
+    let response = ureq::get(&api)
+        .set("Accept", "application/vnd.github+json")
+        .set("User-Agent", "Horizon-Launcher-iOS")
+        .call()
+        .map_err(|e| format!("Не удалось получить релиз ресурсов: {e}"))?;
+    let mut metadata = Vec::new();
+    response
+        .into_reader()
+        .take(1024 * 1024 + 1)
+        .read_to_end(&mut metadata)
+        .map_err(|e| format!("Не удалось прочитать релиз: {e}"))?;
+    if metadata.len() > 1024 * 1024 {
+        return Err("Метаданные релиза слишком велики.".into());
+    }
+    let release: Release = serde_json::from_slice(&metadata)
+        .map_err(|e| format!("Некорректные метаданные GitHub Release: {e}"))?;
+    let mut matches = release.assets.iter().filter(|a| a.name == ARCHIVE_ASSET);
+    let asset = matches
+        .next()
+        .ok_or_else(|| format!("В релизе отсутствует {ARCHIVE_ASSET}."))?;
+    if matches.next().is_some() {
+        return Err("В релизе обнаружены дубликаты архива ресурсов.".into());
+    }
+    let expected_prefix = format!(
+        "https://github.com/{OWNER}/{REPOSITORY}/releases/download/{RELEASE_TAG}/"
+    );
+    if !asset.browser_download_url.starts_with(&expected_prefix)
+        || asset.size != ARCHIVE_SIZE
+        || ARCHIVE_SIZE > MAX_ARCHIVE
+    {
+        return Err("Архив в GitHub Release не совпадает с закреплённой версией.".into());
+    }
+    install_archive(&asset.browser_download_url, profile_dir.as_ref())
 }
-fn extract(zip_path:&Path,dest:&Path)->Result<(),String>{
- let file=File::open(zip_path).map_err(|e|e.to_string())?;let mut zip=ZipArchive::new(file).map_err(|e|format!("Invalid ZIP: {e}"))?;
- if zip.is_empty()||zip.len()>MAX_ENTRIES{return Err("Invalid ZIP entry count.".into())}
- let mut seen=HashSet::new();let mut expanded=0u64;let mut buf=[0u8;65536];
- for i in 0..zip.len(){let mut e=zip.by_index(i).map_err(|e|e.to_string())?;let rel=e.enclosed_name().ok_or("Unsafe ZIP path.")?.to_path_buf();if rel.as_os_str().is_empty(){return Err("Empty ZIP path.".into())}
-  if !seen.insert(rel.to_string_lossy().to_lowercase()){return Err("Duplicate ZIP destination.".into())}
-  if e.unix_mode().is_some_and(|m|m&0o170000==0o120000){return Err("ZIP symlinks are forbidden.".into())}
-  expanded=expanded.saturating_add(e.size());if expanded>MAX_EXPANDED{return Err("ZIP expanded size exceeds 12 GiB.".into())}
-  let path=dest.join(rel);if e.is_dir(){fs::create_dir_all(path).map_err(|e|e.to_string())?;continue}
-  fs::create_dir_all(path.parent().ok_or("ZIP entry has no parent.")?).map_err(|e|e.to_string())?;
-  let mut out=OpenOptions::new().write(true).create_new(true).open(&path).map_err(|e|e.to_string())?;let mut copied=0u64;
-  loop{let n=e.read(&mut buf).map_err(|e|e.to_string())?;if n==0{break}copied+=n as u64;if copied>e.size(){return Err("ZIP entry exceeds declared size.".into())}out.write_all(&buf[..n]).map_err(|e|e.to_string())?}
-  if copied!=e.size(){return Err("ZIP entry size mismatch.".into())}out.sync_all().map_err(|e|e.to_string())?;
- }Ok(())
+
+fn install_archive(url: &str, profile: &Path) -> Result<u64, String> {
+    fs::create_dir_all(profile).map_err(|e| format!("Папка сборки: {e}"))?;
+    let root = fs::canonicalize(profile).map_err(|e| e.to_string())?;
+    let id = NEXT.fetch_add(1, Ordering::Relaxed);
+    let zip_path = root.join(format!(".horizon-resources-{id}.zip.part"));
+    let stage = root.join(format!(".horizon-resources-{id}.staging"));
+    let publish = root.join(format!(".horizon-resources-{id}.publish"));
+    let target = root.join("resources");
+    let backup = root.join(format!(".horizon-resources-{id}.backup"));
+
+    let result = (|| {
+        let response = ureq::get(url)
+            .set("Accept", "application/octet-stream")
+            .set("User-Agent", "Horizon-Launcher-iOS")
+            .call()
+            .map_err(|e| format!("Загрузка архива: {e}"))?;
+        if let Some(length) = response.header("Content-Length")
+            && length.parse::<u64>().ok().is_some_and(|n| n != ARCHIVE_SIZE)
+        {
+            return Err("Размер архива по HTTP не совпадает с ожидаемым.".into());
+        }
+
+        let mut input = response.into_reader();
+        let mut output = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&zip_path)
+            .map_err(|e| format!("Создание временного архива: {e}"))?;
+        let mut hash = Sha256::new();
+        let mut total = 0u64;
+        let mut buffer = [0u8; 128 * 1024];
+        loop {
+            let count = input.read(&mut buffer).map_err(|e| format!("Загрузка прервана: {e}"))?;
+            if count == 0 { break; }
+            total = total.saturating_add(count as u64);
+            if total > ARCHIVE_SIZE { return Err("Загруженный архив больше ожидаемого.".into()); }
+            hash.update(&buffer[..count]);
+            output.write_all(&buffer[..count]).map_err(|e| format!("Запись архива: {e}"))?;
+        }
+        output.sync_all().map_err(|e| format!("Сохранение архива: {e}"))?;
+        drop(output);
+        if total != ARCHIVE_SIZE {
+            return Err(format!("Архив загружен не полностью: {total} из {ARCHIVE_SIZE} байт."));
+        }
+        let actual = format!("{:x}", hash.finalize());
+        if !actual.eq_ignore_ascii_case(ARCHIVE_SHA256) {
+            return Err("SHA-256 архива не совпадает. Установка отменена.".into());
+        }
+
+        fs::create_dir(&stage).map_err(|e| format!("Подготовка распаковки: {e}"))?;
+        extract_safely(&zip_path, &stage)?;
+        let resource_root = find_resource_root(&stage)?;
+        if fs::symlink_metadata(&target).is_ok_and(|m| m.file_type().is_symlink()) {
+            return Err("Папка resources является символической ссылкой.".into());
+        }
+        fs::rename(&resource_root, &publish)
+            .map_err(|e| format!("Подготовка папки resources: {e}"))?;
+        let had_old = target.exists();
+        if had_old {
+            fs::rename(&target, &backup)
+                .map_err(|e| format!("Резервирование старых ресурсов: {e}"))?;
+        }
+        if let Err(error) = fs::rename(&publish, &target) {
+            if had_old { let _ = fs::rename(&backup, &target); }
+            return Err(format!("Установка папки resources: {error}"));
+        }
+        if had_old { let _ = fs::remove_dir_all(&backup); }
+        Ok(total)
+    })();
+
+    let _ = fs::remove_file(&zip_path);
+    let _ = fs::remove_dir_all(&stage);
+    let _ = fs::remove_dir_all(&publish);
+    if result.is_err() && backup.exists() && !target.exists() {
+        let _ = fs::rename(&backup, &target);
+    } else if result.is_err() {
+        let _ = fs::remove_dir_all(&backup);
+    }
+    result
 }
-#[cfg(test)] mod tests{use super::*;fn m()->RuntimeArchiveManifest{RuntimeArchiveManifest{schema_version:1,minecraft_version:"26.3".into(),source_name:"Beb3ix".into(),archive_asset:"minecraft-26.3-runtime.zip".into(),size_bytes:12,sha256:"a".repeat(64)}}#[test]fn accepts_manifest(){assert!(m().validate().is_ok())}#[test]fn rejects_bad_version(){let mut x=m();x.minecraft_version="1.20".into();assert!(x.validate().is_err())}#[test]fn rejects_bad_hash(){let mut x=m();x.sha256="no".into();assert!(x.validate().is_err())}#[test]fn rejects_oversized_archive(){let mut x=m();x.size_bytes=MAX_ARCHIVE+1;assert!(x.validate().is_err())}#[test]fn rejects_path_like_asset(){let mut x=m();x.archive_asset="../x.zip".into();assert!(x.validate().is_err())}}
+
+fn find_resource_root(stage: &Path) -> Result<PathBuf, String> {
+    fn visit(dir: &Path, depth: usize, found: &mut Vec<PathBuf>) -> Result<(), String> {
+        if depth > MAX_MARKER_DEPTH { return Ok(()); }
+        let marker = dir.join("horizon-resources.json");
+        if marker.is_file() {
+            found.push(dir.to_path_buf());
+            return Ok(());
+        }
+        for entry in fs::read_dir(dir).map_err(|e| format!("Чтение распакованного архива: {e}"))? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let kind = entry.file_type().map_err(|e| e.to_string())?;
+            if kind.is_symlink() { return Err("В архиве обнаружена символическая ссылка.".into()); }
+            if kind.is_dir() { visit(&entry.path(), depth + 1, found)?; }
+        }
+        Ok(())
+    }
+    let mut found = Vec::new();
+    visit(stage, 0, &mut found)?;
+    match found.as_slice() {
+        [root] => Ok(root.clone()),
+        [] => Err("В архиве не найдена папка с horizon-resources.json. Структура архива не подходит для Horizon iOS.".into()),
+        _ => Err("В архиве найдено несколько наборов ресурсов; невозможно выбрать правильный.".into()),
+    }
+}
+
+fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
+    let file = File::open(zip_path).map_err(|e| format!("Открытие ZIP: {e}"))?;
+    let mut archive = ZipArchive::new(file).map_err(|e| format!("Повреждённый ZIP: {e}"))?;
+    if archive.is_empty() || archive.len() > MAX_ENTRIES {
+        return Err("Недопустимое количество файлов в ZIP.".into());
+    }
+    let mut seen = HashSet::new();
+    let mut expanded = 0u64;
+    let mut buffer = [0u8; 64 * 1024];
+    for index in 0..archive.len() {
+        let mut entry = archive.by_index(index).map_err(|e| format!("Чтение ZIP: {e}"))?;
+        let relative = entry.enclosed_name().ok_or("В ZIP найден небезопасный путь.")?.to_path_buf();
+        if relative.as_os_str().is_empty() { return Err("Пустой путь в ZIP.".into()); }
+        if !seen.insert(relative.to_string_lossy().to_lowercase()) {
+            return Err("В ZIP есть повторяющиеся пути файлов.".into());
+        }
+        if entry.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o120000) {
+            return Err("Символические ссылки в ZIP запрещены.".into());
+        }
+        expanded = expanded.saturating_add(entry.size());
+        if expanded > MAX_EXPANDED { return Err("Распакованный архив превышает лимит 12 ГБ.".into()); }
+        let path = destination.join(relative);
+        if entry.is_dir() {
+            fs::create_dir_all(&path).map_err(|e| format!("Создание папки: {e}"))?;
+            continue;
+        }
+        fs::create_dir_all(path.parent().ok_or("У файла ZIP нет родительской папки.")?)
+            .map_err(|e| format!("Создание папки файла: {e}"))?;
+        let mut output = OpenOptions::new().write(true).create_new(true).open(&path)
+            .map_err(|e| format!("Создание файла {}: {e}", path.display()))?;
+        let mut copied = 0u64;
+        loop {
+            let count = entry.read(&mut buffer).map_err(|e| format!("Распаковка ZIP: {e}"))?;
+            if count == 0 { break; }
+            copied = copied.saturating_add(count as u64);
+            if copied > entry.size() { return Err("Файл в ZIP превышает заявленный размер.".into()); }
+            output.write_all(&buffer[..count]).map_err(|e| format!("Запись распакованного файла: {e}"))?;
+        }
+        if copied != entry.size() { return Err("Размер распакованного файла не совпадает.".into()); }
+        output.sync_all().map_err(|e| format!("Сохранение распакованного файла: {e}"))?;
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn release_constants_are_consistent() {
+        assert_eq!(ARCHIVE_ASSET, "26.3.3.zip");
+        assert_eq!(ARCHIVE_SIZE, 895_192_012);
+        assert_eq!(ARCHIVE_SHA256.len(), 64);
+    }
+    #[test]
+    fn marker_must_be_present() {
+        let temp = std::env::temp_dir().join(format!("horizon-marker-test-{}", NEXT.fetch_add(1, Ordering::Relaxed)));
+        fs::create_dir_all(&temp).unwrap();
+        assert!(find_resource_root(&temp).is_err());
+        let _ = fs::remove_dir_all(temp);
+    }
+    #[test]
+    fn finds_nested_resource_directory() {
+        let temp = std::env::temp_dir().join(format!("horizon-marker-test-{}", NEXT.fetch_add(1, Ordering::Relaxed)));
+        let nested = temp.join("wrapper").join("resources");
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(nested.join("horizon-resources.json"), "{}").unwrap();
+        assert_eq!(find_resource_root(&temp).unwrap(), nested);
+        let _ = fs::remove_dir_all(temp);
+    }
+}
