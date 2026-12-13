@@ -303,6 +303,8 @@ pub struct TouchControls {
     /// pause acts when lifted, so a hold can do something else.
     pause: Option<(u64, Instant, bool)>,
     debug: bool,
+    /// The button currently being moved in the layout editor.
+    editor_finger: Option<(u64, TouchButton)>,
 }
 
 impl Default for TouchControls {
@@ -319,6 +321,7 @@ impl Default for TouchControls {
             quick: Vec::new(),
             pause: None,
             debug: false,
+            editor_finger: None,
         }
     }
 }
@@ -328,6 +331,31 @@ fn distance(a: [f32; 2], b: [f32; 2]) -> f32 {
 }
 
 impl TouchControls {
+    /// Begin dragging a visible control in the layout editor.
+    pub fn editor_start(&mut self, id: u64, at: [f32; 2]) -> Option<TouchButton> {
+        let button = TouchButton::ALL.into_iter().find(|button| self.layout.button(*button).contains(at))?;
+        self.editor_finger = Some((id, button));
+        Some(button)
+    }
+
+    /// The selected control's new normalized center while dragging.
+    pub fn editor_move(&self, id: u64, at: [f32; 2]) -> Option<(TouchButton, [f32; 2])> {
+        let (finger, button) = self.editor_finger?;
+        (finger == id).then_some((button, [
+            (at[0] / self.layout.width.max(1.0)).clamp(0.0, 1.0),
+            (at[1] / self.layout.height.max(1.0)).clamp(0.0, 1.0),
+        ]))
+    }
+
+    /// Finish dragging a control.
+    pub fn editor_end(&mut self, id: u64) -> Option<TouchButton> {
+        if self.editor_finger.is_some_and(|(finger, _)| finger == id) {
+            self.editor_finger.take().map(|(_, button)| button)
+        } else {
+            None
+        }
+    }
+
     /// The finger is one of the controls' (down since the game was playing).
     pub fn owns(&self, id: u64) -> bool {
         self.fingers.contains_key(&id)
@@ -409,6 +437,7 @@ impl TouchControls {
         self.quick.clear();
         self.pause = None;
         self.debug = false;
+        self.editor_finger = None;
     }
 
     /// The button is on screen.
