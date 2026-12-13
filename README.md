@@ -34,6 +34,14 @@ repository are maintained independently by Beb3ix.
 > This project does not include Minecraft code, assets or game data. You need your own legally
 > obtained copy of Minecraft: Java Edition.
 
+
+## Project team
+
+- **Developer and project maintainer:** [Beb3ix](https://t.me/tadcode)
+- **AI development assistant:** ChatGPT by OpenAI — assists with code review, implementation planning, documentation and CI workflows. Project ownership, technical direction and final decisions remain with Beb3ix.
+
+For project updates and contact: [t.me/tadcode](https://t.me/tadcode).
+
 ## Requirements
 
 - An iPhone or iPad running iOS 15 or later (arm64 with Metal; device compatibility still needs runtime verification).
