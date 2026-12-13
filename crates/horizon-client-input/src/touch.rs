@@ -1110,6 +1110,22 @@ buttonScale:0.1
     }
 
     #[test]
+    fn editor_done_control_does_not_cover_pause_or_other_buttons() {
+        for (width, height) in [(633.0, 293.0), (512.0, 384.0), (427.0, 240.0)] {
+            let layout = TouchLayout::new(width, height);
+            let done = layout.editor_done();
+            for button in TouchButton::ALL {
+                let rect = layout.button(button);
+                let overlaps = done.x < rect.x + rect.w
+                    && rect.x < done.x + done.w
+                    && done.y < rect.y + rect.h
+                    && rect.y < done.y + done.h;
+                assert!(!overlaps, "Done overlaps {button:?} on {width}x{height}");
+            }
+        }
+    }
+
+    #[test]
     fn layout_editor_rejects_overlaps_and_accepts_clear_positions() {
         let layout = TouchLayout::new(633.0, 293.0);
         assert!(!layout.can_place_button(TouchButton::Jump, 0.5, 0.5));
