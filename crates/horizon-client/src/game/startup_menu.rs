@@ -103,6 +103,22 @@ impl StartupMenu {
         }
     }
 
+    /// Switches the process to the selected instance only after the
+    /// resource worker has stopped using the shared game directory.
+    pub(super) fn activate_selected_profile(&mut self, settings: &mut Settings) -> Result<()> {
+        if let (Some(store), Some(id)) = (&self.profile_store, &self.selected_profile) {
+            let profile_dir = store.profile_dir(id).map_err(std::io::Error::other)?;
+            std::fs::create_dir_all(profile_dir.join("saves"))?;
+            std::env::set_current_dir(&profile_dir)?;
+            *settings = Settings::load(&profile_dir.join("options.txt"));
+            self.title = Some(Title::new(profile_dir.join("saves"), &self.root));
+            if let Some(title) = &mut self.title {
+                title.last_server = settings.file.string("lastServer");
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn handoff(&mut self, game: &mut Game<'_>) {
         game.title = self.title.take();
         game.pending_entry = self.pending.take();
