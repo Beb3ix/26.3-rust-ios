@@ -1121,7 +1121,7 @@ impl Loading {
             horizon_client::hud::rgba(125, 138, 158, 255), false);
     }
 
-    fn draw_launcher_info(&mut self, batch: &mut HudBatch, atlas: &HudAtlas, page: LauncherPage) {
+    fn draw_launcher_info(&self, batch: &mut HudBatch, atlas: &HudAtlas, page: LauncherPage) {
         let width = batch.width;
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
