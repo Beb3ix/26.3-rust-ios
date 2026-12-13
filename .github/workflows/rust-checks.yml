@@ -1,0 +1,55 @@
+name: Rust checks
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - ios-touch-controls
+      - ci-rust-checks
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    name: Rust formatting
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+  touch-input-tests:
+    name: iOS touch input tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Run touch input crate tests
+        run: cargo test -p horizon-client-input --lib
+
+  ios-rust-target:
+    name: iOS Rust target check
+    runs-on: macos-15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Rust with iOS target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - name: Check iOS client compilation
+        run: cargo check -p horizon-client --target aarch64-apple-ios --no-default-features

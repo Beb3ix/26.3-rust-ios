@@ -419,11 +419,27 @@ impl Game<'_> {
                 TouchButton::Chat => bubble(batch, atlas, r),
                 TouchButton::Perspective => eye(batch, atlas, r),
                 TouchButton::Pause => bars(batch, atlas, r),
-                TouchButton::Use => {
-                    let w = HudBatch::text_width(atlas, "Use");
+                TouchButton::Use | TouchButton::Interact => {
+                    let label = if button == TouchButton::Use {
+                        "Use"
+                    } else {
+                        "Interact"
+                    };
+                    let w = HudBatch::text_width(atlas, label);
                     batch.text(
                         atlas,
-                        "Use",
+                        label,
+                        (r.x + (r.w - w) / 2.0).round(),
+                        (r.y + (r.h - 8.0) / 2.0).round(),
+                        white(),
+                        true,
+                    );
+                }
+                TouchButton::Players => {
+                    let w = HudBatch::text_width(atlas, "Tab");
+                    batch.text(
+                        atlas,
+                        "Tab",
                         (r.x + (r.w - w) / 2.0).round(),
                         (r.y + (r.h - 8.0) / 2.0).round(),
                         white(),

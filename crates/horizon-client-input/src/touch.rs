@@ -1,9 +1,8 @@
 //! Touch controls (Horizon's own, for iOS), after Bedrock Edition's with split controls: a
 //! floating joystick on the left moves, a drag anywhere else turns the view, a tap there uses or
-//! places (or hits the mob under the crosshair) and a hold breaks. Buttons jump, sneak, open the
-//! inventory, change the perspective and pause, and Use (shown while the crosshair is on an
-//! entity, Bedrock's Interact) trades, feeds or rides; the hotbar's slots are tapped, and held to
-//! drop.
+//! places (or hits the mob under the crosshair) and a hold breaks. Buttons jump, sneak, sprint,
+//! use items, interact with entities, show the player list, open the inventory and chat, change
+//! perspective and pause; the hotbar's slots are tapped, and held to drop.
 //!
 //! The controls are a virtual controller: each frame gives a [`PadState`] the game handles as a
 //! pad's (analog movement, toggle sneak, held and tapped triggers), plus the view's turn and the
@@ -56,10 +55,12 @@ pub enum TouchButton {
     Perspective,
     Pause,
     Use,
+    Interact,
+    Players,
 }
 
 impl TouchButton {
-    pub const ALL: [TouchButton; 8] = [
+    pub const ALL: [TouchButton; 10] = [
         TouchButton::Jump,
         TouchButton::Sneak,
         TouchButton::Sprint,
@@ -68,6 +69,8 @@ impl TouchButton {
         TouchButton::Perspective,
         TouchButton::Pause,
         TouchButton::Use,
+        TouchButton::Interact,
+        TouchButton::Players,
     ];
     /// What it presses on the controller (docs/controllers.md's Bedrock layout).
     pub fn press(self, pad: &mut PadState) {
@@ -80,6 +83,8 @@ impl TouchButton {
             TouchButton::Perspective => pad.set(Button::DPadUp, true),
             TouchButton::Pause => pad.set(Button::Start, true),
             TouchButton::Use => pad.triggers[0] = 1.0,
+            TouchButton::Interact => pad.triggers[0] = 1.0,
+            TouchButton::Players => pad.set(Button::Select, true),
         }
     }
 }
@@ -151,8 +156,12 @@ impl TouchLayout {
             TouchButton::Pause => top(0.0),
             TouchButton::Chat => top(1.0),
             TouchButton::Perspective => top(2.0),
-            // Just under the crosshair.
             TouchButton::Use => {
+                // A permanent Use button above Jump.
+                Rect::new(jump.x, jump.y - big - gap, big, big)
+            }
+            // Contextual interaction, just under the crosshair.
+            TouchButton::Interact => {
                 let (uw, uh) = ((40.0 * k).round(), (18.0 * k).round());
                 Rect::new(
                     (w / 2.0).floor() - (uw / 2.0).floor(),
@@ -161,6 +170,8 @@ impl TouchLayout {
                     uh,
                 )
             }
+            // Tab / player list, beside the other small HUD buttons.
+            TouchButton::Players => top(3.0),
         }
     }
     /// The joystick's reach from where the thumb landed.
@@ -367,7 +378,7 @@ impl TouchControls {
 
     /// The button is on screen.
     pub fn shown(&self, button: TouchButton) -> bool {
-        button != TouchButton::Use || self.use_shown
+        button != TouchButton::Interact || self.use_shown
     }
 
     fn has_joystick(&self) -> bool {
@@ -941,23 +952,41 @@ buttonScale:0.1
     }
 
     #[test]
-    fn use_button_only_while_shown() {
+    fn use_button_is_always_visible_and_works() {
         let now = Instant::now();
         let mut c = controls();
         let at = centre(c.layout.button(TouchButton::Use));
+        assert!(c.shown(TouchButton::Use));
         c.start(1, at, now);
-        assert_eq!(
-            c.frame(now).pad.triggers[0],
-            0.0,
-            "hidden: the view takes it"
-        );
+        assert_eq!(c.frame(now).pad.triggers[0], 1.0);
         c.end(1, at, now);
-        assert!(c.frame(now).tap);
+        assert_eq!(c.frame(now).pad.triggers[0], 0.0);
+    }
+
+    #[test]
+    fn interact_button_is_only_shown_for_an_entity() {
+        let now = Instant::now();
+        let mut c = controls();
+        let at = centre(c.layout.button(TouchButton::Interact));
+        assert!(!c.shown(TouchButton::Interact));
+        c.start(1, at, now);
+        c.end(1, at, now);
+        assert!(c.frame(now).tap, "hidden Interact area remains a view tap");
         c.use_shown = true;
+        assert!(c.shown(TouchButton::Interact));
         c.start(2, at, now);
-        let f = c.frame(now);
-        assert_eq!(f.pad.triggers[0], 1.0);
-        assert!(!f.tap);
+        assert_eq!(c.frame(now).pad.triggers[0], 1.0);
+    }
+
+    #[test]
+    fn players_button_holds_tab_mapping() {
+        let now = Instant::now();
+        let mut c = controls();
+        let at = centre(c.layout.button(TouchButton::Players));
+        c.start(1, at, now);
+        assert!(c.frame(now).pad.held(Button::Select));
+        c.end(1, at, now);
+        assert!(!c.frame(now).pad.held(Button::Select));
     }
 
     #[test]

@@ -1,63 +1,60 @@
-# Horizon on iOS (fork)
+# iOS implementation notes
 
-This fork builds Horizon for iPhone and iPad (iOS 15 or later, arm64 with Metal) as an unsigned
-`Horizon.ipa` for sideloading. Like every Horizon build, it holds none of Mojang's files: the
-player copies their own prepared resources into the app.
+This repository contains an iOS-specific build target and UIKit/GameController integration
+originating from the open-source Horizon codebase. The iOS target has now been compiled and
+packaged successfully in the repository's GitHub Actions workflow. Physical-device runtime
+testing has not yet been completed.
 
-## Build and install
+## Build status
 
-- `.github/workflows/ios.yml` builds on every push to the `ios` branch (GitHub's macOS runner,
-  the Xcode 26 SDK) and publishes `Horizon.ipa` and an AltStore-format source,
-  `feather-source.json`, to the `ios-latest` prerelease.
-- Install with a signing app (Feather, Signulous, AltStore...). Install updates over the app
-  without deleting it: iOS keeps its Documents (the resources and the saves) across updates
-  with the same bundle ID (`com.sparkkilyy.horizon`) and certificate.
-- Microsoft sign-in needs the repository variable `HORIZON_MSA_CLIENT_ID`: an Azure app's
-  client ID approved by Mojang ([microsoft-account.md](microsoft-account.md)). Without it the
-  game plays offline: single player, LAN by address, offline-mode servers.
+The repository-owned workflow `.github/workflows/ios-build.yml` runs on macOS 15 with Xcode 26.
+It installs the Rust iOS target, runs touch-input and account tests, compiles the release client,
+packages an unsigned IPA and uploads it as a 14-day Actions artifact.
 
-## First start
+The first successful run is
+[run #49098631460](https://github.com/Obemestandoff2-ai/26.3-rust-ios/actions/runs/49098631460).
+The artifact is named `26.3-Rust-iOS-unsigned-IPA`. This is not a signed distribution build:
+the workflow does not use an Apple Developer certificate and does not publish a GitHub Release.
+Do not treat upstream IPA links or upstream release artifacts as builds of this repository.
 
-1. Open Horizon once: it makes its folder (Files › On My iPhone › Horizon).
-2. Copy the prepared resources (`.local/horizon-client/26.3` of a desktop Horizon install) into
-   that folder and name it `resources` (Apple Devices or Finder file sharing, or iCloud Drive and
-   the Files app). Delete the `*.log` files in it first.
-3. Open Horizon again. Saves, options, logs and crash reports are in the same folder.
+The app display name is `26.3 Rust iOS`; the bundle identifier remains
+`com.sparkkilyy.horizon` to avoid changing the app identity and risking existing app data.
+The Files document folder may still appear under the existing Horizon identity.
 
-## Controls
+The successful CI build verifies compilation and IPA packaging. Before calling the app
+device-ready, install it on a physical iPhone or iPad and verify launch, graphics, input,
+authentication, storage and lifecycle behavior.
 
-Bedrock Edition's touch controls with split controls:
+## iOS integration
 
-| Control | What it does |
-|---|---|
-| Left of the screen | Floating joystick; pushed fully forward, sprint |
-| Anywhere else | Drag to look; tap to use or place (or hit the mob under the crosshair); hold to break |
-| Jump, Sneak, » | Jump, sneak (toggles; held to descend while flying or swimming), sprint |
-| Use | Shown while the crosshair is on an entity: trade, feed, ride |
-| Hotbar | Tap to select, hold to drop; "..." opens the inventory |
-| Top right | Perspective, chat, pause (hold pause for the debug screen) |
-| Menus | Tap to click (on lift), drag up or down to scroll, drag sideways or hold to drag; X closes; in inventories hold for the right button and the Shift toggle quick-moves |
+- `crates/horizon-ios`: UIKit and GameController calls (links, the Files app, pasteboard,
+  haptics, alerts and controllers).
+- `crates/horizon-account`: Microsoft account sign-in used by the game.
+- `crates/horizon-client-input/src/touch.rs`: touch-control layout, finger tracking and
+  menu gestures.
+- `crates/horizon-client/src/game/touch.rs`: HUD drawing, touch-to-game input, keyboard
+  integration, background handling and memory-warning integration.
 
-The system keyboard shows while a text field has focus; its button at the top right or Return
-hides it. Bluetooth and MFi controllers work through Apple's GameController framework with
-Horizon's Bedrock controller layout ([controllers.md](controllers.md)).
+## Current touch controls
 
-Options › Controls › Touch Controls: look sensitivity, button size and opacity, haptics.
-iOS defaults: render distance 6, simulation distance 5, 60 FPS, Auto-Jump on.
+- The `Use` button is always visible.
+- `Interact` appears when the crosshair targets an entity.
+- `Tab` maps to the player-list action.
+- The existing joystick, movement, hotbar and menu controls remain in place.
 
-## How it fits
+These behaviors have source-level tests. The successful IPA workflow ran the touch-input
+and account test suites before compiling and packaging the iOS client.
 
-- `crates/horizon-ios`: the UIKit and GameController calls (links, the Files app, the pasteboard,
-  haptics, alerts, controllers): the one crate with unsafe code for iOS.
-- `crates/horizon-account`: the launcher's Microsoft sign-in, for the game itself.
-- `crates/horizon-client-input/src/touch.rs`: the controls' layout, fingers and menu gestures
-  (unit-tested); `crates/horizon-client/src/game/touch.rs`: drawing them and wiring them to the
-  game, the keyboard, saving when the app goes to the background, memory warnings;
-  `game/account.rs`: the account screen.
+## Runtime verification still required
 
-## Limits
+- Install and launch on a physical iOS device.
+- Verify safe-area placement, multi-touch behavior and button hitboxes across supported
+  screen sizes.
+- Verify controller input, on-screen keyboard, background/foreground transitions and
+  memory-warning handling.
+- Measure frame time, peak resident memory, thermal behavior, battery drain and app size
+  under a repeatable world and render-distance configuration.
 
-- LAN worlds aren't discovered automatically: iOS gives multicast only to apps with Apple's
-  restricted entitlement. Join by address (Direct Connect) or with Play with Friends.
-- Code mods need a JIT compiler, which iOS doesn't allow: content mods only.
-- iOS ends apps that use too much memory: a memory warning lowers the render distance by two.
+iOS can terminate applications under memory pressure. Any claimed memory or performance
+limits must be measured on-device; source inspection and a successful CI build are not
+substitutes for those measurements.
