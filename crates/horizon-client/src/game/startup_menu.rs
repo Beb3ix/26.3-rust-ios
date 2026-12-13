@@ -59,9 +59,59 @@ pub(super) struct StartupMenu {
     account_sign_in: Option<horizon_account::SignIn>,
     #[cfg(target_os = "ios")]
     account_error: Option<String>,
+    resource_install: Option<Receiver<Result<u64, String>>>,
+    resource_install_status: Option<String>,
 }
 
 impl StartupMenu {
+    fn start_resource_install(&mut self) {
+        if self.resource_install.is_some() {
+            self.resource_install_status = Some("Установка уже выполняется.".into());
+            return;
+        }
+        let Some(store) = self.profile_store.clone() else {
+            self.resource_install_status = Some("Хранилище сборок недоступно.".into());
+            return;
+        };
+        let Some(id) = self.selected_profile.clone() else {
+            self.resource_install_status = Some("Сначала выберите сборку.".into());
+            return;
+        };
+        let profile_dir = match store.game_dir(&id) {
+            Ok(path) => path,
+            Err(error) => {
+                self.resource_install_status = Some(format!("Ошибка сборки: {error}"));
+                return;
+            }
+        };
+        let (sender, receiver) = std::sync::mpsc::channel();
+        match std::thread::Builder::new().name("horizon-resource-install".into()).spawn(move || {
+            let result = horizon_client::runtime_archive::install_pinned_github_release_resources(profile_dir);
+            let _ = sender.send(result);
+        }) {
+            Ok(_) => {
+                self.resource_install = Some(receiver);
+                self.resource_install_status = Some("Загрузка архива 26.3.3.zip и проверка SHA-256…".into());
+            }
+            Err(error) => self.resource_install_status = Some(format!("Не удалось запустить установщик: {error}")),
+        }
+    }
+
+    fn poll_resource_install(&mut self) {
+        let result = self.resource_install.as_ref().and_then(|receiver| match receiver.try_recv() {
+            Ok(result) => Some(result),
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(Err("Установщик завершился неожиданно.".into())),
+            Err(std::sync::mpsc::TryRecvError::Empty) => None,
+        });
+        if let Some(result) = result {
+            self.resource_install = None;
+            self.resource_install_status = Some(match result {
+                Ok(bytes) => format!("Ресурсы установлены: {bytes} байт. Папка resources готова."),
+                Err(error) => format!("Ошибка установки ресурсов: {error}"),
+            });
+        }
+    }
+
     pub fn new(options: &Options, pack_error: Option<&str>) -> Result<Self> {
         // An iOS app launch must always land in the launcher. Quick-play
         // arguments are retained for desktop/CLI use, but must never bypass
@@ -772,6 +822,7 @@ impl Loading {
     }
 
     pub(super) fn draw_menu(&mut self, batch: &mut HudBatch) {
+        self.menu.poll_resource_install();
         #[cfg(target_os = "ios")]
         self.poll_launcher_account();
         let Some(gui) = &self.gui else { return };
@@ -1030,6 +1081,8 @@ impl Loading {
                     self.menu.profile_error = None;
                 } else if self.menu.cursor.1 >= button_y + 72.0 && self.menu.cursor.1 <= button_y + 120.0 {
                     self.menu.launcher_page = LauncherPage::Builds;
+                } else if self.menu.cursor.1 >= button_y + 132.0 && self.menu.cursor.1 <= button_y + 180.0 {
+                    self.menu.start_resource_install();
                 }
             } else if self.menu.launcher_page == LauncherPage::Settings
                 && self.menu.cursor.0 >= left && self.menu.cursor.0 <= left + content_width
@@ -1131,7 +1184,14 @@ impl Loading {
         batch.fill(atlas, left, button_y + 72.0, content_width, 48.0, horizon_client::hud::rgba(39, 68, 105, 255));
         batch.text(atlas, "УПРАВЛЕНИЕ СБОРКАМИ", left + (content_width - HudBatch::text_width(atlas, "УПРАВЛЕНИЕ СБОРКАМИ")) / 2.0,
             button_y + 101.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
-        batch.text(atlas, "Поддерживаемая версия: Minecraft Java 26.3", left, height - 78.0,
+        batch.fill(atlas, left, button_y + 132.0, content_width, 48.0, horizon_client::hud::rgba(39, 105, 78, 255));
+        batch.text(atlas, "УСТАНОВИТЬ / ОБНОВИТЬ РЕСУРСЫ", left + (content_width - HudBatch::text_width(atlas, "УСТАНОВИТЬ / ОБНОВИТЬ РЕСУРСЫ")) / 2.0,
+            button_y + 161.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        if let Some(status) = &self.menu.resource_install_status {
+            batch.text(atlas, status, left, height - 112.0,
+                horizon_client::hud::rgba(130, 195, 255, 255), false);
+        }
+        batch.text(atlas, "Horizon Launcher iOS · Minecraft Java 26.3", left, height - 78.0,
             horizon_client::hud::rgba(125, 138, 158, 255), false);
     }
 
