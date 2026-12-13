@@ -420,7 +420,11 @@ impl Game<'_> {
                 TouchButton::Perspective => eye(batch, atlas, r),
                 TouchButton::Pause => bars(batch, atlas, r),
                 TouchButton::Use | TouchButton::Interact => {
-                    let label = if button == TouchButton::Use { "Use" } else { "Interact" };
+                    let label = if button == TouchButton::Use {
+                        "Use"
+                    } else {
+                        "Interact"
+                    };
                     let w = HudBatch::text_width(atlas, label);
                     batch.text(
                         atlas,
