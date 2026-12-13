@@ -15797,7 +15797,7 @@ fn ensure_ios_runtime_resources(root: &std::path::Path) -> Result<()> {
         .ok_or("iOS resources path has no application data directory")?;
     let setup_note = data_dir.join("PUT RESOURCES HERE.txt");
     if complete(root) {
-        let _ = std::fs::remove_file(setup_note);
+        let _ = std::fs::remove_file(&setup_note);
         return Ok(());
     }
 
