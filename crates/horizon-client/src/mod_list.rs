@@ -6,8 +6,9 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    path::Path,
+    path::{Path, PathBuf},
 };
+use horizon_mods::{Package, Side, find};
 
 pub const FILE: &str = "horizon-mods.txt";
 /// The folder holding `.hmod` files, beside `options.txt`.
@@ -53,6 +54,78 @@ pub struct NativePage {
     /// Each key's name, label and default key (`key.keyboard.z`).
     pub keys: Vec<[String; 3]>,
     pub buttons: Vec<String>,
+}
+
+/// A locally installed .hmod package or mod folder, ready for the
+/// profile-scoped launcher manager to display and toggle.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LocalMod {
+    pub id: Option<String>,
+    pub title: String,
+    pub version: Option<String>,
+    pub description: String,
+    pub file_name: String,
+    pub side: String,
+    pub capabilities: Vec<String>,
+    pub enabled: bool,
+    pub problem: Option<String>,
+}
+
+/// Discover and validate packages already present in one profile's
+/// horizon-mods directory. This does not download or execute any mod code.
+pub fn discover_local(dir: &Path, selection: &ModList) -> Vec<LocalMod> {
+    let mut found = Vec::new();
+    for path in find(dir) {
+        let file_name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        match Package::read(&path) {
+            Ok(package) => {
+                let manifest = package.manifest;
+                let side = match manifest.side {
+                    Side::Client => "Клиент",
+                    Side::Server => "Сервер",
+                    Side::Both => "Клиент и сервер",
+                };
+                found.push(LocalMod {
+                    enabled: selection.enabled.contains(&manifest.id),
+                    id: Some(manifest.id),
+                    title: manifest.name,
+                    version: Some(manifest.version),
+                    description: manifest.description,
+                    file_name,
+                    side: side.into(),
+                    capabilities: manifest.capabilities.iter().map(|capability| capability.describe().to_owned()).collect(),
+                    problem: None,
+                });
+            }
+            Err(error) => found.push(LocalMod {
+                id: None,
+                title: file_name.clone(),
+                version: None,
+                description: String::new(),
+                file_name,
+                side: "Неизвестно".into(),
+                capabilities: Vec::new(),
+                enabled: false,
+                problem: Some(error),
+            }),
+        }
+    }
+
+    let mut counts = std::collections::BTreeMap::<String, usize>::new();
+    for item in &found {
+        if let Some(id) = &item.id {
+            *counts.entry(id.clone()).or_default() += 1;
+        }
+    }
+    for item in &mut found {
+        if let Some(id) = &item.id
+            && counts.get(id).copied().unwrap_or_default() > 1
+        {
+            item.problem = Some(format!("Несколько файлов используют ID мода {id}. Оставьте только один пакет."));
+            item.enabled = false;
+        }
+    }
+    found
 }
 
 impl ModList {
@@ -149,6 +222,55 @@ impl ModList {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn temp_mod_dir() -> PathBuf {
+        let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let path = std::env::temp_dir().join(format!("horizon-local-mods-{}-{nonce}", std::process::id()));
+        fs::create_dir_all(&path).unwrap();
+        path
+    }
+
+    fn write_mod(dir: &Path, file: &str, id: &str, name: &str) {
+        let manifest = format!(
+            r#"id = "{id}"
+name = "{name}"
+version = "1.0.0"
+api = "0.1"
+"#
+        );
+        let bytes = Package::write(&manifest, b"test-component").unwrap();
+        fs::write(dir.join(file), bytes).unwrap();
+    }
+
+    #[test]
+    fn discovers_and_validates_local_hmod_packages() {
+        let dir = temp_mod_dir();
+        write_mod(&dir, "example.hmod", "example", "Example Mod");
+        fs::write(dir.join("broken.hmod"), b"not a zip archive").unwrap();
+        let selection = ModList::parse("mod.example:true\\n");
+        let found = discover_local(&dir, &selection);
+        assert_eq!(found.len(), 2);
+        let valid = found.iter().find(|item| item.id.as_deref() == Some("example")).unwrap();
+        assert_eq!(valid.title, "Example Mod");
+        assert_eq!(valid.version.as_deref(), Some("1.0.0"));
+        assert!(valid.enabled);
+        assert!(valid.problem.is_none());
+        let broken = found.iter().find(|item| item.file_name == "broken.hmod").unwrap();
+        assert!(broken.id.is_none());
+        assert!(broken.problem.is_some());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn marks_duplicate_package_ids_as_invalid() {
+        let dir = temp_mod_dir();
+        write_mod(&dir, "one.hmod", "same_id", "First");
+        write_mod(&dir, "two.hmod", "same_id", "Second");
+        let found = discover_local(&dir, &ModList::default());
+        assert_eq!(found.len(), 2);
+        assert!(found.iter().all(|item| item.problem.is_some() && !item.enabled));
+        let _ = fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn round_trips_and_ignores_the_rest() {
