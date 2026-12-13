@@ -715,7 +715,11 @@ impl Loading {
             }
         }
         let actions_y = height - 104.0;
-        if self.menu.cursor.1 >= actions_y && self.menu.cursor.1 <= actions_y + 52.0 {
+        if self.menu.cursor.1 >= actions_y
+            && self.menu.cursor.1 <= actions_y + 52.0
+            && self.menu.cursor.0 >= left
+            && self.menu.cursor.0 <= left + content_width
+        {
             let segment = (self.menu.cursor.0 - left).max(0.0) / content_width;
             if segment < 0.32 {
                 if let Some(store) = &self.menu.profile_store {
@@ -804,7 +808,7 @@ impl Loading {
         batch.text(atlas, "Копия", clone_x + 12.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
         let continue_x = left + content_width * 2.0 / 3.0 + 6.0;
         batch.fill(atlas, continue_x, actions_y, action_width + 6.0, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
-        batch.text(atlas, "Играть", continue_x + 12.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        batch.text(atlas, "К меню", continue_x + 12.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
         batch.text(atlas, "P — вернуться к сборкам", 28.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
         batch.text(atlas, "Изоляция игровых папок подключается отдельно; пока игра открывается в текущем каталоге.", 28.0, height - 48.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
     }
