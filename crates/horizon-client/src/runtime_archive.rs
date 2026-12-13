@@ -271,6 +271,54 @@ mod tests {
         let _ = fs::remove_dir_all(temp);
     }
     #[test]
+    fn rejects_parent_traversal_entries() {
+        let temp = std::env::temp_dir().join(format!(
+            "horizon-archive-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&temp).unwrap();
+        let archive_path = temp.join("unsafe.zip");
+        {
+            let file = File::create(&archive_path).unwrap();
+            let mut writer = zip::ZipWriter::new(file);
+            writer.start_file("../escape.txt", zip::write::SimpleFileOptions::default()).unwrap();
+            writer.write_all(b"escape").unwrap();
+            writer.finish().unwrap();
+        }
+        let destination = temp.join("out");
+        fs::create_dir_all(&destination).unwrap();
+        assert!(extract_safely(&archive_path, &destination).is_err());
+        assert!(!temp.join("escape.txt").exists());
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
+    fn rejects_case_insensitive_duplicate_paths() {
+        let temp = std::env::temp_dir().join(format!(
+            "horizon-archive-test-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&temp).unwrap();
+        let archive_path = temp.join("duplicate.zip");
+        {
+            let file = File::create(&archive_path).unwrap();
+            let mut writer = zip::ZipWriter::new(file);
+            let options = zip::write::SimpleFileOptions::default();
+            writer.start_file("Assets/index.txt", options).unwrap();
+            writer.write_all(b"one").unwrap();
+            writer.start_file("assets/INDEX.txt", options).unwrap();
+            writer.write_all(b"two").unwrap();
+            writer.finish().unwrap();
+        }
+        let destination = temp.join("out");
+        fs::create_dir_all(&destination).unwrap();
+        assert!(extract_safely(&archive_path, &destination).is_err());
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
     fn finds_nested_resource_directory() {
         let temp = std::env::temp_dir().join(format!("horizon-marker-test-{}", NEXT.fetch_add(1, Ordering::Relaxed)));
         let nested = temp.join("wrapper").join("resources");
