@@ -256,7 +256,7 @@ impl ProfileStore {
         for name in DIRECTORIES {
             let source = source_root.join(name);
             let target = target_root.join(name);
-            if source.is_dir() && !target.exists() {
+            if source.is_dir() && (!target.exists() || directory_is_empty(&target)?) {
                 copy_legacy_dir(&source, &target)?;
                 copied.push((*name).to_owned());
             }
@@ -311,6 +311,11 @@ impl ProfileStore {
         self.update(&profile)?;
         Ok(profile)
     }
+}
+
+fn directory_is_empty(path: &Path) -> Result<bool, String> {
+    let mut entries = fs::read_dir(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    Ok(entries.next().is_none())
 }
 
 /// Copy regular files and directories only; do not follow symbolic links
