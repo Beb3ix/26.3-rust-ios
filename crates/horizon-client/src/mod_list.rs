@@ -299,7 +299,7 @@ api = "0.1"
         let dir = temp_mod_dir();
         write_mod(&dir, "example.hmod", "example", "Example Mod");
         fs::write(dir.join("broken.hmod"), b"not a zip archive").unwrap();
-        let selection = ModList::parse("mod.example:true\\n");
+        let selection = ModList::parse("mod.example:true\n");
         let found = discover_local(&dir, &selection);
         assert_eq!(found.len(), 2);
         let valid = found.iter().find(|item| item.id.as_deref() == Some("example")).unwrap();
