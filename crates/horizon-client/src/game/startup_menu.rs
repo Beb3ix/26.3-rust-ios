@@ -69,24 +69,23 @@ impl StartupMenu {
             self.resource_install_status = Some("Установка уже выполняется.".into());
             return;
         }
-        let Some(store) = self.profile_store.clone() else {
-            self.resource_install_status = Some("Хранилище сборок недоступно.".into());
-            return;
-        };
-        let Some(id) = self.selected_profile.clone() else {
+        if self.selected_profile.is_none() {
             self.resource_install_status = Some("Сначала выберите сборку.".into());
             return;
-        };
-        let profile_dir = match store.game_dir(&id) {
+        }
+        // Options.resources is resolved from the app's Documents/resources
+        // before the profile working directory is activated. Install the
+        // shared client resources beside instances/, not inside one profile.
+        let resources_parent = match std::env::current_dir() {
             Ok(path) => path,
             Err(error) => {
-                self.resource_install_status = Some(format!("Ошибка сборки: {error}"));
+                self.resource_install_status = Some(format!("Не удалось открыть хранилище приложения: {error}"));
                 return;
             }
         };
         let (sender, receiver) = std::sync::mpsc::channel();
         match std::thread::Builder::new().name("horizon-resource-install".into()).spawn(move || {
-            let result = horizon_client::runtime_archive::install_pinned_github_release_resources(profile_dir);
+            let result = horizon_client::runtime_archive::install_pinned_github_release_resources(resources_parent);
             let _ = sender.send(result);
         }) {
             Ok(_) => {
