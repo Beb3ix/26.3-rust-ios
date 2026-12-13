@@ -4,6 +4,7 @@ use super::*;
 use horizon_client::{
     clipboard::{self, AppendSelection, SystemClipboard},
     options_ui::{Event, OptionsUi, Page},
+    profiles::{InstanceProfile, ProfileStore},
 };
 use winit::{event::KeyEvent, keyboard::ModifiersState};
 
@@ -25,6 +26,11 @@ pub(super) struct StartupMenu {
     pub pending: Option<PendingWorldEntry>,
     pub reload_packs: bool,
     pub perf: horizon_client::telemetry::Session,
+    profile_store: Option<ProfileStore>,
+    profiles: Vec<InstanceProfile>,
+    selected_profile: Option<String>,
+    profiles_open: bool,
+    profile_error: Option<String>,
 }
 
 impl StartupMenu {
@@ -52,6 +58,23 @@ impl StartupMenu {
             ..Default::default()
         };
         menu.root = options.resources.clone();
+        let profile_root = std::env::current_dir()?;
+        let store = ProfileStore::new(profile_root);
+        let mut profiles = store.list()?;
+        if profiles.is_empty() {
+            profiles.push(store.create("Моя сборка", "26.3")?);
+        }
+        let selected = store
+            .selected_id()?
+            .filter(|id| profiles.iter().any(|profile| &profile.id == id))
+            .or_else(|| profiles.first().map(|profile| profile.id.clone()));
+        if let Some(id) = &selected {
+            store.select(id)?;
+        }
+        menu.profile_store = Some(store);
+        menu.profiles = profiles;
+        menu.selected_profile = selected;
+        menu.profiles_open = true;
         if let Some(error) = pack_error {
             menu.options.open_at(false, Page::Packs);
             menu.options.resource_error = Some(error.to_owned());
@@ -531,6 +554,15 @@ impl Loading {
                 state,
                 button: MouseButton::Left,
                 ..
+            } if self.menu.profiles_open => {
+                if state == ElementState::Pressed {
+                    self.profile_manager_click(event_loop);
+                }
+            }
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Left,
+                ..
             } => {
                 let batch = HudBatch::new(self.menu_size());
                 if let (Some(title), Some(gui)) = (&mut self.menu.title, &self.gui) {
@@ -581,7 +613,12 @@ impl Loading {
                 }
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
-                if event.physical_key == PhysicalKey::Code(KeyCode::F11) {
+                if event.physical_key == PhysicalKey::Code(KeyCode::KeyP)
+                    && !self.menu.options_open
+                    && self.menu.win.is_none()
+                {
+                    self.menu.profiles_open = true;
+                } else if event.physical_key == PhysicalKey::Code(KeyCode::F11) {
                     self.settings.fullscreen = !self.settings.fullscreen;
                     self.apply_menu_settings();
                     self.save_menu_settings();
@@ -614,7 +651,9 @@ impl Loading {
 
     pub(super) fn draw_menu(&mut self, batch: &mut HudBatch) {
         let Some(gui) = &self.gui else { return };
-        if self.menu.pending.is_some() {
+        if self.menu.profiles_open {
+            self.draw_profile_manager(batch, &gui.atlas);
+        } else if self.menu.pending.is_some() {
             horizon_client::level_loading::draw_progress(
                 batch,
                 &gui.atlas,
@@ -644,6 +683,110 @@ impl Loading {
                 self.settings.file.bool("hideSplashTexts"),
             );
         }
+    }
+
+    fn profile_manager_click(&mut self, event_loop: &ActiveEventLoop) {
+        let batch = HudBatch::new(self.menu_size());
+        let width = batch.width;
+        let height = batch.height;
+        let content_width = (width - 40.0).clamp(280.0, 560.0);
+        let left = (width - content_width) / 2.0;
+        let list_top = 150.0;
+        let card_height = 54.0;
+        let card_gap = 10.0;
+        if self.menu.cursor.1 >= list_top {
+            let index = ((self.menu.cursor.1 - list_top) / (card_height + card_gap)).floor() as usize;
+            if self.menu.cursor.0 >= left
+                && self.menu.cursor.0 <= left + content_width
+                && index < self.menu.profiles.len()
+                && self.menu.cursor.1 < list_top + self.menu.profiles.len() as f32 * (card_height + card_gap)
+            {
+                let id = self.menu.profiles[index].id.clone();
+                if let Some(store) = &self.menu.profile_store {
+                    match store.select(&id) {
+                        Ok(()) => {
+                            self.menu.selected_profile = Some(id);
+                            self.menu.profile_error = None;
+                        }
+                        Err(error) => self.menu.profile_error = Some(error),
+                    }
+                }
+                return;
+            }
+        }
+        let actions_y = height - 104.0;
+        if self.menu.cursor.1 >= actions_y && self.menu.cursor.1 <= actions_y + 52.0 {
+            if self.menu.cursor.0 < width / 2.0 {
+                if let Some(store) = &self.menu.profile_store {
+                    let name = format!("Сборка {}", self.menu.profiles.len() + 1);
+                    match store.create(&name, "26.3") {
+                        Ok(profile) => {
+                            if let Err(error) = store.select(&profile.id) {
+                                self.menu.profile_error = Some(error);
+                            } else {
+                                self.menu.selected_profile = Some(profile.id.clone());
+                                self.menu.profiles.push(profile);
+                                self.menu.profile_error = None;
+                            }
+                        }
+                        Err(error) => self.menu.profile_error = Some(error),
+                    }
+                }
+            } else if self.menu.selected_profile.is_some() {
+                self.menu.profiles_open = false;
+                self.menu.profile_error = None;
+                self.menu_action(event_loop, Action::Options);
+                self.menu.options_open = false;
+            }
+        }
+    }
+
+    fn draw_profile_manager(&mut self, batch: &mut HudBatch, atlas: &HudAtlas) {
+        let width = batch.width;
+        let height = batch.height;
+        batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));
+        batch.text(atlas, "МОИ СБОРКИ", 28.0, 42.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+        batch.text(atlas, "Независимые профили Minecraft", 28.0, 66.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
+        let content_width = (width - 40.0).clamp(280.0, 560.0);
+        let left = (width - content_width) / 2.0;
+        let card_height = 54.0;
+        let card_gap = 10.0;
+        let list_top = 112.0;
+        let visible = ((height - 245.0).max(0.0) / (card_height + card_gap)).floor() as usize;
+        for (index, profile) in self.menu.profiles.iter().take(visible.max(1)).enumerate() {
+            let y = list_top + index as f32 * (card_height + card_gap);
+            let selected = self.menu.selected_profile.as_deref() == Some(&profile.id);
+            let fill = if selected {
+                horizon_client::hud::rgba(39, 68, 105, 255)
+            } else {
+                horizon_client::hud::rgba(27, 34, 47, 255)
+            };
+            batch.fill(atlas, left, y, content_width, card_height, fill);
+            batch.fill(atlas, left, y, 3.0, card_height, if selected {
+                horizon_client::hud::rgba(92, 170, 255, 255)
+            } else {
+                horizon_client::hud::rgba(65, 77, 96, 255)
+            });
+            batch.text(atlas, &profile.name, left + 14.0, y + 10.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+            let detail = format!("Minecraft Java {}  ·  {} модов", profile.minecraft_version, profile.mods.len());
+            batch.text(atlas, &detail, left + 14.0, y + 31.0, horizon_client::hud::rgba(165, 177, 195, 255), false);
+            if selected {
+                batch.text(atlas, "ВЫБРАНА", left + content_width - 76.0, y + 10.0, horizon_client::hud::rgba(130, 195, 255, 255), false);
+            }
+        }
+        if self.menu.profiles.is_empty() {
+            batch.text(atlas, "Сборок пока нет", left + 12.0, list_top + 18.0, horizon_client::hud::rgba(190, 198, 211, 255), false);
+        }
+        if let Some(error) = &self.menu.profile_error {
+            batch.text(atlas, error, left, height - 132.0, horizon_client::hud::rgba(255, 125, 125, 255), false);
+        }
+        let actions_y = height - 104.0;
+        batch.fill(atlas, left, actions_y, content_width * 0.47, 52.0, horizon_client::hud::rgba(35, 91, 145, 255));
+        batch.text(atlas, "+ Создать", left + 16.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        let continue_x = left + content_width * 0.51;
+        batch.fill(atlas, continue_x, actions_y, content_width * 0.49, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
+        batch.text(atlas, "Открыть игру", continue_x + 12.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        batch.text(atlas, "P — вернуться к сборкам", 28.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
     }
 
     pub(super) fn restart_menu_resources(&mut self) -> Result<()> {
