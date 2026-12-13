@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200">
+<defs>
+ <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f2f0e9"/><stop offset=".5" stop-color="#9ca2a4"/><stop offset="1" stop-color="#e7e5df"/></linearGradient>
+ <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#38e7f2"/><stop offset="1" stop-color="#087b96"/></linearGradient>
+ <filter id="glow"><feGaussianBlur stdDeviation="9" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1200" height="1200" fill="#07090b"/>
+<rect x="18" y="18" width="1164" height="1164" fill="none" stroke="#8b9295" stroke-width="2" opacity=".7"/>
+<g fill="none" stroke="#25c8d8" opacity=".75"><circle cx="600" cy="500" r="365" stroke-dasharray="260 18 95 30"/><path d="M600 70V300M600 700v270M90 500h250M860 500h250" stroke-width="2"/></g>
+<g fill="#e9e9e4" font-family="monospace" letter-spacing="5"><text x="78" y="100" font-size="27">TAD PROJECT / AXIOMA</text><text x="790" y="100" font-size="24">THE AXIOMA FILES</text><text x="82" y="1090" font-size="22">SECOND_SOURCE / 001</text><text x="855" y="1090" font-size="22">ARCHIVE // DEV</text></g>
+<g fill="url(#metal)" font-family="Arial,sans-serif" font-weight="900" font-size="370" text-anchor="middle" letter-spacing="-30"><text x="600" y="630">TAD</text></g>
+<path d="M250 670C420 840 780 250 970 360" fill="none" stroke="url(#cyan)" stroke-width="18" filter="url(#glow)"/>
+<path d="M600 300v400M420 500h360" stroke="#d9e3e3" stroke-width="2" opacity=".75"/>
+<g fill="#f1f0eb" text-anchor="middle" font-family="Arial,sans-serif"><text x="600" y="800" font-size="74" font-weight="700" letter-spacing="16">TAD PROJECT</text><text x="600" y="860" font-family="monospace" font-size="27" letter-spacing="8">THE AXIOMA DEV PROJECT</text></g>
+<path d="M360 900h480" stroke="#bd4149" stroke-width="3"/><text x="600" y="960" fill="#d65a60" text-anchor="middle" font-family="monospace" font-size="28" letter-spacing="4">БУДЬ РЯДОМ, Я СМОТРЮ.</text>
+<g fill="#22cbdc"><rect x="75" y="75" width="12" height="12"/><rect x="1113" y="1113" width="12" height="12"/></g>
+</svg>

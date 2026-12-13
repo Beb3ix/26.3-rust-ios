@@ -42,6 +42,32 @@ repository are maintained independently by Beb3ix.
 
 For project updates and contact: [t.me/tadcode](https://t.me/tadcode).
 
+## TAD Project
+
+<p align="center">
+  <img src="docs/media/tad-project-logo.svg" alt="TAD Project — The Axioma Dev Project" width="420">
+</p>
+
+**The Axioma Dev Project** is the umbrella identity for the independent development work and creative projects maintained by Beb3ix.
+
+### TAD participants
+
+- [@Beb3ix](https://t.me/Beb3ix) — project lead
+- [@Cassreed](https://t.me/Cassreed)
+- [@Rinakuro](https://t.me/Rinakuro)
+- [@Ketayashi](https://t.me/Ketayashi)
+- [@Qwwsp1ch](https://t.me/Qwwsp1ch)
+- [@Kirizumu](https://t.me/Kirizumu)
+- [@Futoyaba](https://t.me/Futoyaba)
+- [@fuji_koba](https://t.me/fuji_koba)
+- [@Hinata_Koba](https://t.me/Hinata_Koba)
+- [@N1samoki](https://t.me/N1samoki)
+- [@Samotash](https://t.me/Samotash)
+- [@Takoyaba](https://t.me/Takoyaba)
+- [@Sakomori](https://t.me/Sakomori)
+- [@Yominoshi](https://t.me/Yominoshi)
+- [@Nisamori](https://t.me/Nisamori)
+
 ## Requirements
 
 - An iPhone or iPad running iOS 15 or later (arm64 with Metal; device compatibility still needs runtime verification).
