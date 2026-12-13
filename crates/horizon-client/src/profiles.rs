@@ -108,6 +108,43 @@ impl ProfileStore {
         Ok(self.profiles_dir().join(id))
     }
 
+    /// Root directory used as the game's working directory for this instance.
+    /// All relative game paths (saves/, options.txt, mods/, packs) resolve here.
+    pub fn game_dir(&self, id: &str) -> Result<PathBuf, String> {
+        let dir = self.profile_dir(id)?;
+        if !dir.join("profile.json").is_file() {
+            return Err(format!("Profile {id} does not exist."));
+        }
+        Ok(dir)
+    }
+
+    /// Resolve a profile-owned path without allowing callers to escape the
+    /// instance directory. The path must be a single known game-data folder
+    /// or file name, not an arbitrary path supplied by a mod or UI.
+    pub fn game_path(&self, id: &str, name: &str) -> Result<PathBuf, String> {
+        const ALLOWED: &[&str] = &[
+            "options.txt", "saves", "mods", "resourcepacks", "shaderpacks",
+            "config", "assets", "screenshots", "logs", "crash-reports",
+            ".horizon-cache", "horizon-player.txt",
+        ];
+        if !ALLOWED.contains(&name) {
+            return Err(format!("Unsupported profile data path: {name}"));
+        }
+        Ok(self.game_dir(id)?.join(name))
+    }
+
+    pub fn options_path(&self, id: &str) -> Result<PathBuf, String> {
+        self.game_path(id, "options.txt")
+    }
+
+    pub fn saves_dir(&self, id: &str) -> Result<PathBuf, String> {
+        self.game_path(id, "saves")
+    }
+
+    pub fn mods_dir(&self, id: &str) -> Result<PathBuf, String> {
+        self.game_path(id, "mods")
+    }
+
     pub fn list(&self) -> Result<Vec<InstanceProfile>, String> {
         let dir = self.profiles_dir();
         if !dir.exists() { return Ok(Vec::new()); }
@@ -330,6 +367,20 @@ mod tests {
         store.select(&profile.id).unwrap();
         let reopened = ProfileStore::new(&temp.0);
         assert_eq!(reopened.selected_id().unwrap(), Some(profile.id));
+    }
+
+    #[test]
+    fn exposes_profile_scoped_game_paths_and_rejects_arbitrary_paths() {
+        let temp = TestDir::new();
+        let store = ProfileStore::new(&temp.0);
+        let profile = store.create("Isolated", "26.3").unwrap();
+        let root = store.game_dir(&profile.id).unwrap();
+        assert_eq!(store.options_path(&profile.id).unwrap(), root.join("options.txt"));
+        assert_eq!(store.saves_dir(&profile.id).unwrap(), root.join("saves"));
+        assert_eq!(store.mods_dir(&profile.id).unwrap(), root.join("mods"));
+        assert!(store.game_path(&profile.id, "../selected-instance").is_err());
+        assert!(store.game_path(&profile.id, "auth.json").is_err());
+        assert!(store.game_dir("missing-profile").is_err());
     }
 
     #[test]
