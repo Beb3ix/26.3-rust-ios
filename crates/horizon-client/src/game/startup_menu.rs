@@ -127,7 +127,8 @@ impl StartupMenu {
 
     pub(super) fn selected_game_dir(&self) -> Result<PathBuf> {
         if let (Some(store), Some(id)) = (&self.profile_store, &self.selected_profile) {
-            return store.game_dir(id).map_err(std::io::Error::other).map_err(Into::into);
+            let path = store.game_dir(id).map_err(std::io::Error::other)?;
+            return Ok(path);
         }
         Ok(std::env::current_dir()?)
     }
