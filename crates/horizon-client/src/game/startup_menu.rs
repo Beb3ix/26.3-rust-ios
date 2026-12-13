@@ -987,11 +987,17 @@ impl Loading {
                 } else {
                     #[cfg(target_os = "ios")]
                     {
-                        if self.menu.account_sign_in.is_some() {
-                            if let Some(sign_in) = self.menu.account_sign_in.take() { sign_in.cancel(); }
-                        } else {
-                            self.menu.account_error = None;
-                            self.menu.account_sign_in = Some(horizon_account::SignIn::start());
+                        match self.menu.account_sign_in.as_ref().map(horizon_account::SignIn::state) {
+                            Some(horizon_account::SignInState::Code(code)) => {
+                                horizon_ios::open_url(&format!("{}?otc={}", code.verification_uri, code.user_code));
+                            }
+                            Some(_) => {
+                                if let Some(sign_in) = self.menu.account_sign_in.take() { sign_in.cancel(); }
+                            }
+                            None => {
+                                self.menu.account_error = None;
+                                self.menu.account_sign_in = Some(horizon_account::SignIn::start());
+                            }
                         }
                     }
                 }
