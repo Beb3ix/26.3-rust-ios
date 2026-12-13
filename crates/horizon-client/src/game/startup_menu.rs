@@ -71,6 +71,8 @@ pub(super) struct StartupMenu {
     /// The credits from Credits & Attribution, and their last frame.
     win: Option<(horizon_client::win_screen::WinScreen, Instant)>,
     root: PathBuf,
+    /// Stable shared Documents/resources path; `root` may later become a pack overlay cache.
+    resources_root: PathBuf,
     cursor: (f32, f32),
     pointer: (f64, f64),
     modifiers: ModifiersState,
@@ -144,7 +146,7 @@ impl StartupMenu {
         }
         // self.root is the shared Documents/resources path. Do not use
         // current_dir(): the profile manager changes it to instances/<id>/.
-        let resources_parent = match self.root.parent() {
+        let resources_parent = match self.resources_root.parent() {
             Some(path) => path.to_path_buf(),
             None => {
                 self.resource_install_status = Some("Не удалось определить общую папку ресурсов.".into());
@@ -247,6 +249,7 @@ impl StartupMenu {
             ..Default::default()
         };
         menu.root = options.resources.clone();
+        menu.resources_root = options.resources.clone();
         let profile_root = std::env::current_dir()?;
         let store = ProfileStore::new(profile_root);
         let mut profiles = store.list().map_err(std::io::Error::other)?;
