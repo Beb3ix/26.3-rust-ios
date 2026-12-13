@@ -842,7 +842,11 @@ impl Loading {
                 }
             }
             WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
-                if self.menu.profiles_open && self.menu.profile_name_edit.is_some() {
+                if self.menu.pending_delete_profile.is_some()
+                    && event.physical_key == PhysicalKey::Code(KeyCode::Escape)
+                {
+                    self.menu.pending_delete_profile = None;
+                } else if self.menu.profiles_open && self.menu.profile_name_edit.is_some() {
                     self.profile_name_key(&event);
                 } else if !self.menu.options_open
                     && self.menu.win.is_none()
@@ -1050,6 +1054,51 @@ impl Loading {
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
+        if let Some(id) = self.menu.pending_delete_profile.clone() {
+            let dialog_width = (content_width - 24.0).max(260.0);
+            let dialog_x = (width - dialog_width) / 2.0;
+            let dialog_y = (height - 164.0) / 2.0;
+            let button_y = dialog_y + 116.0;
+            let button_width = (dialog_width - 42.0) / 2.0;
+            let delete_x = dialog_x + 28.0 + button_width;
+            if (button_y..=button_y + 36.0).contains(&self.menu.cursor.1) {
+                if (dialog_x + 14.0..dialog_x + 14.0 + button_width).contains(&self.menu.cursor.0) {
+                    self.menu.pending_delete_profile = None;
+                } else if (delete_x..=delete_x + button_width).contains(&self.menu.cursor.0) {
+                    self.menu.pending_delete_profile = None;
+                    let Some(store) = self.menu.profile_store.clone() else {
+                        self.menu.profile_error = Some("Хранилище сборок недоступно.".into());
+                        return;
+                    };
+                    let result = store.delete(&id);
+                    self.menu.profiles = store.list().unwrap_or_default();
+                    self.menu.selected_profile = store.selected_id().ok().flatten();
+                    self.menu.profile_scroll = self.menu.profile_scroll.min(self.menu.profiles.len().saturating_sub(1));
+                    if let Some(selected) = self.menu.selected_profile.as_deref() {
+                        self.settings = store.options_path(selected)
+                            .map(|path| Settings::load(&path))
+                            .unwrap_or_default();
+                    } else {
+                        self.settings = Settings::default();
+                    }
+                    self.menu.reload_packs = true;
+                    self.apply_menu_settings();
+                    match result {
+                        Ok(_) => self.menu.profile_error = None,
+                        Err(error) => self.menu.profile_error = Some(error),
+                    }
+                } else {
+                    self.menu.pending_delete_profile = None;
+                }
+            } else if self.menu.cursor.0 < dialog_x
+                || self.menu.cursor.0 > dialog_x + dialog_width
+                || self.menu.cursor.1 < dialog_y
+                || self.menu.cursor.1 > dialog_y + 164.0
+            {
+                self.menu.pending_delete_profile = None;
+            }
+            return;
+        }
         let list_top = 112.0;
         let card_height = 54.0;
         let card_gap = 10.0;
