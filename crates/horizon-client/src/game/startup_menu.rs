@@ -60,6 +60,7 @@ pub(super) struct StartupMenu {
     profile_name_edit: Option<String>,
     profile_name_mode: ProfileNameMode,
     profile_error: Option<String>,
+    pending_delete_profile: Option<String>,
     #[cfg(target_os = "ios")]
     account_sign_in: Option<horizon_account::SignIn>,
     #[cfg(target_os = "ios")]
@@ -1173,19 +1174,19 @@ impl Loading {
         {
             let segment = ((self.menu.cursor.0 - left).max(0.0) / content_width).min(0.999);
             let selected_id = self.menu.selected_profile.clone();
-            if segment < 0.25 {
+            if segment < 0.20 {
                 self.menu.profile_name_mode = ProfileNameMode::Create;
                 self.menu.profile_name_edit = Some(format!("Сборка {}", self.menu.profiles.len() + 1));
                 self.menu.profile_error = None;
                 if let Some(window) = &self.window { window.set_ime_allowed(true); }
-            } else if segment < 0.50 {
+            } else if segment < 0.40 {
                 if self.menu.selected_profile.is_some() {
                     self.menu.profile_name_mode = ProfileNameMode::Duplicate;
                     self.menu.profile_name_edit = Some(format!("Копия {}", self.menu.profiles.len() + 1));
                     self.menu.profile_error = None;
                     if let Some(window) = &self.window { window.set_ime_allowed(true); }
                 }
-            } else if segment < 0.75 {
+            } else if segment < 0.60 {
                 if let Some(id) = selected_id {
                     if let Some(profile) = self.menu.profiles.iter().find(|p| p.id == id) {
                         self.menu.profile_name_mode = ProfileNameMode::Rename;
@@ -1193,6 +1194,11 @@ impl Loading {
                         self.menu.profile_error = None;
                         if let Some(window) = &self.window { window.set_ime_allowed(true); }
                     }
+                }
+            } else if segment < 0.80 {
+                if let Some(id) = selected_id {
+                    self.menu.pending_delete_profile = Some(id);
+                    self.menu.profile_error = None;
                 }
             } else if self.menu.selected_profile.is_some() {
                 // Activate only after the resource worker has finished. Changing
@@ -1390,7 +1396,7 @@ impl Loading {
             batch.text(atlas, error, left, height - 132.0, horizon_client::hud::rgba(255, 125, 125, 255), false);
         }
         let actions_y = height - 104.0;
-        let action_width = content_width / 4.0 - 5.0;
+        let action_width = content_width / 5.0 - 5.0;
         let action_gap = 6.0;
         batch.fill(atlas, left, actions_y, action_width, 52.0, horizon_client::hud::rgba(35, 91, 145, 255));
         batch.text(atlas, "+ Создать", left + 7.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
@@ -1400,9 +1406,32 @@ impl Loading {
         let rename_x = left + (action_width + action_gap) * 2.0;
         batch.fill(atlas, rename_x, actions_y, action_width, 52.0, horizon_client::hud::rgba(79, 91, 117, 255));
         batch.text(atlas, "Имя", rename_x + 10.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
-        let continue_x = left + (action_width + action_gap) * 3.0;
+        let delete_x = left + (action_width + action_gap) * 3.0;
+        batch.fill(atlas, delete_x, actions_y, action_width, 52.0, horizon_client::hud::rgba(116, 54, 60, 255));
+        batch.text(atlas, "Удалить", delete_x + 7.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        let continue_x = left + (action_width + action_gap) * 4.0;
         batch.fill(atlas, continue_x, actions_y, action_width + 5.0, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
         batch.text(atlas, "Играть", continue_x + 10.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        if let Some(id) = &self.menu.pending_delete_profile {
+            let profile_name = self.menu.profiles.iter().find(|profile| &profile.id == id)
+                .map(|profile| profile.name.as_str()).unwrap_or("эта сборка");
+            batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(0, 0, 0, 190));
+            let dialog_width = (content_width - 24.0).max(260.0);
+            let dialog_x = (width - dialog_width) / 2.0;
+            let dialog_y = (height - 164.0) / 2.0;
+            batch.fill(atlas, dialog_x, dialog_y, dialog_width, 164.0, horizon_client::hud::rgba(20, 27, 39, 255));
+            batch.text(atlas, "УДАЛИТЬ СБОРКУ?", dialog_x + 14.0, dialog_y + 26.0, horizon_client::hud::rgba(255, 225, 225, 255), true);
+            batch.text(atlas, profile_name, dialog_x + 14.0, dialog_y + 54.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+            batch.text(atlas, "Миры, настройки и файлы этой сборки", dialog_x + 14.0, dialog_y + 78.0, horizon_client::hud::rgba(185, 194, 208, 255), false);
+            batch.text(atlas, "будут удалены без возможности восстановления.", dialog_x + 14.0, dialog_y + 98.0, horizon_client::hud::rgba(185, 194, 208, 255), false);
+            let button_y = dialog_y + 116.0;
+            let button_width = (dialog_width - 42.0) / 2.0;
+            batch.fill(atlas, dialog_x + 14.0, button_y, button_width, 36.0, horizon_client::hud::rgba(65, 77, 96, 255));
+            batch.text(atlas, "ОТМЕНА", dialog_x + 22.0, button_y + 23.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+            let delete_button_x = dialog_x + 28.0 + button_width;
+            batch.fill(atlas, delete_button_x, button_y, button_width, 36.0, horizon_client::hud::rgba(145, 54, 60, 255));
+            batch.text(atlas, "УДАЛИТЬ", delete_button_x + 8.0, button_y + 23.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        }
         if let Some(name) = &self.menu.profile_name_edit {
             let dialog_width = (content_width - 24.0).max(240.0);
             let dialog_x = (width - dialog_width) / 2.0;
