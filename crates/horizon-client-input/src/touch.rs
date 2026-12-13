@@ -607,8 +607,10 @@ impl TouchSettings {
     /// Written once something differs from the defaults.
     pub fn save(&self, dir: &std::path::Path) {
         let path = dir.join(FILE);
-        if *self != Self::default() || path.exists() {
-            let _ = std::fs::write(path, self.serialize());
+        let mut persisted = *self;
+        persisted.editing_layout = false;
+        if persisted != Self::default() || path.exists() {
+            let _ = std::fs::write(path, persisted.serialize());
         }
     }
     pub fn parse(text: &str) -> Self {
