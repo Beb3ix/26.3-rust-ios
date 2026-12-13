@@ -108,7 +108,26 @@ pub fn discover_local(dir: &Path, selection: &ModList) -> Vec<LocalMod> {
                 continue;
             }
         };
-        let _ = metadata;
+        if metadata.is_dir() {
+            let linked_member = ["horizon-mod.toml", "mod.wasm"].into_iter().find(|name| {
+                fs::symlink_metadata(path.join(name))
+                    .is_ok_and(|member| member.file_type().is_symlink())
+            });
+            if let Some(name) = linked_member {
+                found.push(LocalMod {
+                    id: None,
+                    title: file_name.clone(),
+                    version: None,
+                    description: String::new(),
+                    file_name,
+                    side: "Неизвестно".into(),
+                    capabilities: Vec::new(),
+                    enabled: false,
+                    problem: Some(format!("Символическая ссылка {name} не поддерживается.")),
+                });
+                continue;
+            }
+        }
         match Package::read(&path) {
             Ok(package) => {
                 let manifest = package.manifest;
