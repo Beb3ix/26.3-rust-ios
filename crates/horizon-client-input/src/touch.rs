@@ -910,6 +910,7 @@ mod tests {
             opacity: 0.5,
             button_scale: 1.25,
             haptics: false,
+            ..TouchSettings::default()
         };
         assert_eq!(TouchSettings::parse(&s.serialize()), s);
         let wild = TouchSettings::parse(
@@ -921,6 +922,16 @@ buttonScale:0.1
         assert_eq!(wild.look_sensitivity, 3.0);
         assert_eq!(wild.opacity, 1.0);
         assert_eq!(wild.button_scale, 0.75);
+
+        let mut custom = TouchSettings::default();
+        custom.set_button_position(TouchButton::Use, 0.82, 0.44);
+        custom.set_button_position(TouchButton::Jump, 1.5, -0.5);
+        let parsed = TouchSettings::parse(&custom.serialize());
+        assert_eq!(parsed.button_positions[TouchButton::Use.index()], Some([0.82, 0.44]));
+        assert_eq!(parsed.button_positions[TouchButton::Jump.index()], Some([1.0, 0.0]));
+        assert_eq!(parsed.editing_layout, false);
+        custom.reset_layout();
+        assert_eq!(custom.button_positions, [None; 10]);
     }
 
     #[test]
