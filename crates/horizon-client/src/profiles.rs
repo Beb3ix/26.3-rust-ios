@@ -460,13 +460,15 @@ mod tests {
         let temp = TestDir::new();
         let store = ProfileStore::new(&temp.0);
         let profile = store.create("Isolated", "26.3").unwrap();
+        let other = store.create("Other", "26.3").unwrap();
         let root = store.game_dir(&profile.id).unwrap();
         assert_eq!(store.options_path(&profile.id).unwrap(), root.join("options.txt"));
         assert_eq!(store.saves_dir(&profile.id).unwrap(), root.join("saves"));
         assert_eq!(store.mods_dir(&profile.id).unwrap(), root.join("horizon-mods"));
         assert_eq!(store.resource_packs_dir(&profile.id).unwrap(), root.join("resourcepacks"));
         assert_eq!(store.shader_packs_dir(&profile.id).unwrap(), root.join("shaderpacks"));
-        assert_ne!(store.resource_packs_dir(&profile.id).unwrap(), store.resource_packs_dir("other").unwrap_or_default());
+        assert_ne!(store.resource_packs_dir(&profile.id).unwrap(), store.resource_packs_dir(&other.id).unwrap());
+        assert_ne!(store.shader_packs_dir(&profile.id).unwrap(), store.shader_packs_dir(&other.id).unwrap());
         assert!(store.game_path(&profile.id, "../selected-instance").is_err());
         assert!(store.game_path(&profile.id, "auth.json").is_err());
         assert!(store.game_dir("missing-profile").is_err());
