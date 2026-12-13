@@ -15819,10 +15819,6 @@ pub fn run() -> Result<()> {
     // Resolve shared resources before the mobile profile manager changes the
     // process working directory to instances/<id>/.
     options.resources = std::path::absolute(&options.resources)?;
-    #[cfg(target_os = "ios")]
-    if options.execution_role.is_client() {
-        ensure_ios_runtime_resources(&options.resources)?;
-    }
     // No launcher on iOS: the account signed in the game itself, renewed in the background.
     #[cfg(target_os = "ios")]
     account::restore_in_background();
