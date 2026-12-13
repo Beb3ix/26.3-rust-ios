@@ -78,6 +78,31 @@ impl ProfileStore {
 
     pub fn profiles_dir(&self) -> PathBuf { self.root.join(PROFILES_DIR) }
 
+    pub fn selected_id(&self) -> Result<Option<String>, String> {
+        let path = self.root.join("selected-instance");
+        if !path.is_file() { return Ok(None); }
+        let id = fs::read_to_string(&path)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let id = id.trim();
+        if id.is_empty() { return Ok(None); }
+        validate_id(id)?;
+        if self.profile_dir(id)?.join("profile.json").is_file() {
+            Ok(Some(id.to_owned()))
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub fn select(&self, id: &str) -> Result<(), String> {
+        self.get(id)?;
+        fs::create_dir_all(&self.root)
+            .map_err(|e| format!("{}: {e}", self.root.display()))?;
+        let path = self.root.join("selected-instance");
+        let temp = self.root.join("selected-instance.tmp");
+        fs::write(&temp, id).map_err(|e| format!("{}: {e}", temp.display()))?;
+        fs::rename(&temp, &path).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
     pub fn profile_dir(&self, id: &str) -> Result<PathBuf, String> {
         validate_id(id)?;
         Ok(self.profiles_dir().join(id))
