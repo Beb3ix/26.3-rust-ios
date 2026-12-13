@@ -45,10 +45,18 @@ repository are maintained independently by Beb3ix.
 
 ## Install
 
-1. This repository does not currently publish an IPA release. The old upstream release link is not
-   a release of this project and should not be used as its download source.
-2. An iOS build and release workflow still needs to be added and verified before installation
-   instructions can be provided.
+The first repository-owned iOS build completed successfully on 2026-12-13. GitHub Actions
+produced an **unsigned IPA** as a workflow artifact; it is not an App Store build and is not
+signed with an Apple Developer certificate.
+
+1. Open the [iOS IPA build workflow](https://github.com/Obemestandoff2-ai/26.3-rust-ios/actions/workflows/ios-build.yml).
+2. Open a successful run and download the `26.3-Rust-iOS-unsigned-IPA` artifact.
+3. Extract the downloaded ZIP, then sign the IPA with your own supported sideloading app and
+   certificate before installing it.
+
+Artifacts are temporary and expire after 14 days. No GitHub Release is published yet. The first
+successful CI build confirms compilation and packaging, not installation or runtime behavior on
+a physical device.
 
 **Updating:** install the new IPA *over* the existing app, without deleting it first, using the
 same certificate. iOS then keeps the app's folder: your resources, worlds and settings.
@@ -162,11 +170,14 @@ them too (Rust uses Java's own float maths on each platform).
 
 ## Building
 
-This repository currently has no iOS build workflow: `.github/workflows/ios.yml` is not present,
-so an IPA cannot yet be built or published through this repository's Actions. The existing
-workflow only imports the source snapshot. See [docs/ios.md](docs/ios.md) for the current iOS
-implementation notes. The original codebase and its history are documented at
-[Horizon](https://github.com/horizon-rust/horizon); see also [CONTRIBUTING.md](CONTRIBUTING.md).
+The repository-owned workflow [`.github/workflows/ios-build.yml`](.github/workflows/ios-build.yml)
+builds the iOS Rust target on macOS, runs touch-input and account tests, packages an unsigned IPA,
+and uploads it as a 14-day Actions artifact. The first successful run is recorded
+[here](https://github.com/Obemestandoff2-ai/26.3-rust-ios/actions/runs/49098631460).
+The workflow does not publish a GitHub Release or provide Apple Developer signing.
+Physical-device installation and runtime verification remain outstanding. See
+[docs/ios.md](docs/ios.md) for implementation notes. The original codebase and its history are
+documented at [Horizon](https://github.com/horizon-rust/horizon); see also [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
