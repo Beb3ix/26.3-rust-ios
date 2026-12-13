@@ -222,6 +222,48 @@ impl ProfileStore {
         Ok(copy)
     }
 
+    /// Copies legacy game data from the old global game directory into a newly
+    /// created profile. Existing profile destinations are never overwritten,
+    /// and source data is never moved or deleted.
+    pub fn migrate_legacy_data(&self, id: &str) -> Result<Vec<String>, String> {
+        let source_root = &self.root;
+        let target_root = self.game_dir(id)?;
+        const FILES: &[&str] = &[
+            "options.txt",
+            "horizon-graphics.txt",
+            "horizon-controller.txt",
+            "horizon-touch.txt",
+            "horizon-extras.txt",
+            "horizon-mods.txt",
+        ];
+        const DIRECTORIES: &[&str] = &[
+            "saves",
+            "horizon-mods",
+            "resourcepacks",
+            "shaderpacks",
+            "config",
+        ];
+        let mut copied = Vec::new();
+        for name in FILES {
+            let source = source_root.join(name);
+            let target = target_root.join(name);
+            if source.is_file() && !target.exists() {
+                fs::copy(&source, &target)
+                    .map_err(|e| format!("{} -> {}: {e}", source.display(), target.display()))?;
+                copied.push((*name).to_owned());
+            }
+        }
+        for name in DIRECTORIES {
+            let source = source_root.join(name);
+            let target = target_root.join(name);
+            if source.is_dir() && !target.exists() {
+                copy_legacy_dir(&source, &target)?;
+                copied.push((*name).to_owned());
+            }
+        }
+        Ok(copied)
+    }
+
     pub fn update(&self, profile: &InstanceProfile) -> Result<(), String> {
         profile.validate()?;
         let dir = self.profile_dir(&profile.id)?;
@@ -269,6 +311,25 @@ impl ProfileStore {
         self.update(&profile)?;
         Ok(profile)
     }
+}
+
+/// Copy regular files and directories only; do not follow symbolic links
+/// from the legacy game directory into arbitrary locations.
+fn copy_legacy_dir(source: &Path, target: &Path) -> Result<(), String> {
+    fs::create_dir_all(target).map_err(|e| format!("{}: {e}", target.display()))?;
+    for entry in fs::read_dir(source).map_err(|e| format!("{}: {e}", source.display()))? {
+        let entry = entry.map_err(|e| e.to_string())?;
+        let kind = entry.file_type().map_err(|e| e.to_string())?;
+        let from = entry.path();
+        let to = target.join(entry.file_name());
+        if kind.is_dir() {
+            copy_legacy_dir(&from, &to)?;
+        } else if kind.is_file() {
+            fs::copy(&from, &to)
+                .map_err(|e| format!("{} -> {}: {e}", from.display(), to.display()))?;
+        }
+    }
+    Ok(())
 }
 
 fn create_profile_dirs(dir: &Path) -> Result<(), String> {
