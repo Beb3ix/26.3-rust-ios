@@ -61,6 +61,7 @@ pub(super) struct StartupMenu {
     account_error: Option<String>,
     resource_install: Option<Receiver<std::result::Result<u64, String>>>,
     resource_install_status: Option<String>,
+    resource_restart_required: bool,
 }
 
 impl StartupMenu {
@@ -105,7 +106,10 @@ impl StartupMenu {
         if let Some(result) = result {
             self.resource_install = None;
             self.resource_install_status = Some(match result {
-                Ok(_) => "Готово. Перезапустите приложение.".into(),
+                Ok(_) => {
+                    self.resource_restart_required = true;
+                    "Готово. Перезапустите приложение.".into()
+                }
                 Err(error) => format!("Ошибка: {}", error.chars().take(42).collect::<String>()),
             });
         }
@@ -1076,8 +1080,8 @@ impl Loading {
                 if self.menu.cursor.1 >= button_y && self.menu.cursor.1 <= button_y + 58.0
                     && self.menu.selected_profile.is_some()
                 {
-                    if self.menu.resource_install.is_some() {
-                        self.menu.resource_install_status = Some("Дождитесь завершения установки ресурсов.".into());
+                    if self.menu.resource_install.is_some() || self.menu.resource_restart_required {
+                        self.menu.resource_install_status = Some(if self.menu.resource_restart_required { "Перезапустите приложение.".into() } else { "Дождитесь завершения установки ресурсов.".into() });
                     } else {
                         self.menu.profiles_open = false;
                         self.menu.profile_error = None;
