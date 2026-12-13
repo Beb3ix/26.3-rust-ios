@@ -243,6 +243,7 @@ impl ProfileStore {
             "horizon-touch.txt",
             "horizon-extras.txt",
             "horizon-mods.txt",
+            "horizon-player.txt",
         ];
         const DIRECTORIES: &[&str] = &[
             "saves",
