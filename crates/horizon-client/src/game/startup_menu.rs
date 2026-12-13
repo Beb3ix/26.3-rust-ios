@@ -880,7 +880,7 @@ impl Loading {
                     if let Some(id) = self.menu.pending_mod_toggle.as_deref() {
                         if let Some(item) = self.menu.local_mods.iter().find(|item| item.id.as_deref() == Some(id)) {
                             let content_width = (batch.width - 40.0).clamp(280.0, 560.0);
-                            let lines = local_mod_detail_lines(item, &self.gui.atlas, content_width - 24.0);
+                            let lines = local_mod_detail_lines(item, &self.gui.as_ref().unwrap().atlas, content_width - 24.0);
                             let visible = ((batch.height - 226.0).max(0.0) / 12.0).floor() as usize;
                             let max_scroll = lines.len().saturating_sub(visible.max(1));
                             if amount > 0.0 {
