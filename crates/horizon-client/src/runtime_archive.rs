@@ -216,12 +216,7 @@ where
     let append = if existing > 0 && status == 206 {
         let content_range = response.header("Content-Range")
             .ok_or("Сервер не сообщил Content-Range для продолжения загрузки.")?;
-        let prefix = format!("bytes {existing}-");
-        let suffix = format!("/{ARCHIVE_SIZE}");
-        let end = content_range.strip_prefix(&prefix)
-            .and_then(|value| value.strip_suffix(&suffix))
-            .and_then(|value| value.parse::<u64>().ok());
-        if end != Some(ARCHIVE_SIZE - 1) {
+        if !is_expected_content_range(content_range, existing, ARCHIVE_SIZE) {
             return Err("Сервер вернул некорректный диапазон при продолжении загрузки.".into());
         }
         true
@@ -287,6 +282,16 @@ where
     Ok(())
 }
 
+fn is_expected_content_range(value: &str, start: u64, total: u64) -> bool {
+    let prefix = format!("bytes {start}-");
+    let suffix = format!("/{total}");
+    value.strip_prefix(&prefix)
+        .and_then(|value| value.strip_suffix(&suffix))
+        .and_then(|value| value.parse::<u64>().ok())
+        == total.checked_sub(1)
+}
+
+/// Find the one prepared-resource root inside the extracted archive.
 fn find_resource_root(stage: &Path) -> Result<PathBuf, String> {
     fn visit(dir: &Path, depth: usize, found: &mut Vec<PathBuf>) -> Result<(), String> {
         if depth > MAX_MARKER_DEPTH { return Ok(()); }
