@@ -19,12 +19,18 @@ on:
       - "packaging/ios/**"
       - "docs/media/brand/icon-1024.png"
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Version to publish as a GitHub Release (leave empty for a build only)"
+        required: false
+        default: "1.0.1"
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: ios-ipa-${{ github.workflow }}-${{ github.ref }}
+  group: ios-ipa-\${{ github.workflow }}-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -66,13 +72,17 @@ jobs:
         run: cargo build --release --locked --target aarch64-apple-ios -p horizon-client --bin horizon-client --no-default-features --features audio
 
       - name: Package unsigned IPA
+        env:
+          RELEASE_VERSION: \${{ inputs.release_version }}
         shell: bash
         run: |
           set -euo pipefail
           app="Payload/26.3 Rust iOS.app"
           mkdir -p "$app"
           cp target/aarch64-apple-ios/release/horizon-client "$app/"
-          sed "s/@BUILD@/${GITHUB_RUN_NUMBER}/g" packaging/ios/Info.plist > "$app/Info.plist"
+          app_version="$RELEASE_VERSION"
+          if [[ -z "$app_version" ]]; then app_version="0.1.\${GITHUB_RUN_NUMBER}"; fi
+          sed -e "s/@BUILD@/\${GITHUB_RUN_NUMBER}/g" -e "s/@VERSION@/\${app_version}/g" packaging/ios/Info.plist > "$app/Info.plist"
           plutil -lint "$app/Info.plist"
           printf 'APPL????' > "$app/PkgInfo"
           icon="docs/media/brand/icon-1024.png"
@@ -92,3 +102,34 @@ jobs:
           path: 26.3-Rust-iOS.ipa
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish GitHub Release
+        if: \${{ inputs.release_version != '' }}
+        env:
+          GH_TOKEN: \${{ github.token }}
+          RELEASE_VERSION: \${{ inputs.release_version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v\${RELEASE_VERSION}"
+          cat > release-notes.md <<'NOTES'
+          ## 26.3 Rust iOS 1.0.1
+
+          First public iOS build of the independent 26.3 Rust iOS project.
+
+          ### What's included
+          - iOS arm64 client build targeting iOS 15 and later.
+          - Custom Bedrock-style touch controls: floating movement joystick, touch look, tap-to-use/place and hold-to-break.
+          - On-screen jump, sneak and sprint controls, plus hotbar and touch navigation.
+          - Touch-control settings for sensitivity, button scale, opacity and haptics.
+          - Controller support retained alongside touch input.
+          - Automated touch-input and account tests in the iOS build pipeline.
+          - App identity, icon, project branding and developer credits.
+
+          ### Installation
+          Download \`26.3-Rust-iOS.ipa\` below. This IPA is **unsigned for App Store distribution**; sign it with your own supported sideloading method and certificate before installing.
+
+          ### Important
+          The CI build and IPA packaging succeeded. Installation and runtime behavior have not yet been verified on a physical iPhone. You must provide your own legally obtained Minecraft: Java Edition resources and Microsoft account for authenticated online-mode servers.
+          NOTES
+          gh release create "$tag" "26.3-Rust-iOS.ipa" --title "26.3 Rust iOS $RELEASE_VERSION" --notes-file release-notes.md --target "$GITHUB_SHA"
