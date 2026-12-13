@@ -296,6 +296,12 @@ impl ProfileStore {
     /// If the selected profile is removed, select a remaining profile before deleting
     /// its directory so the persisted selection never points at a missing instance.
     pub fn delete(&self, id: &str) -> Result<Option<String>, String> {
+        let profiles_root = self.profiles_dir();
+        let root_metadata = fs::symlink_metadata(&profiles_root)
+            .map_err(|e| format!("{}: {e}", profiles_root.display()))?;
+        if root_metadata.file_type().is_symlink() || !root_metadata.is_dir() {
+            return Err("Refusing to delete through an unsafe profiles directory.".into());
+        }
         let dir = self.profile_dir(id)?;
         let metadata = fs::symlink_metadata(&dir)
             .map_err(|e| format!("{}: {e}", dir.display()))?;
