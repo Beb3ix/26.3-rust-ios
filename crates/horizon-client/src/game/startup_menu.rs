@@ -1436,6 +1436,82 @@ impl Loading {
         }
     }
 
+    fn draw_launcher_mods(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
+        let width = batch.width;
+        let height = batch.height;
+        let content_width = (width - 40.0).clamp(280.0, 560.0);
+        let left = (width - content_width) / 2.0;
+        batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));
+        batch.text(atlas, "МОДЫ СБОРКИ", left, 42.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+        let Some(profile) = self.menu.selected_profile.as_ref()
+            .and_then(|id| self.menu.profiles.iter().find(|profile| &profile.id == id))
+        else {
+            batch.text(atlas, "Сначала выберите или создайте сборку.", left, 112.0,
+                horizon_client::hud::rgba(185, 194, 208, 255), false);
+            return;
+        };
+        batch.text(atlas, &format!("Профиль: {}", profile.name), left, 68.0,
+            horizon_client::hud::rgba(155, 166, 184, 255), false);
+        let list_top = 100.0;
+        let row_height = 72.0;
+        let row_gap = 8.0;
+        let visible = ((height - 220.0).max(0.0) / (row_height + row_gap)).floor() as usize;
+        let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
+        let scroll = self.menu.local_mod_scroll.min(max_scroll);
+        for (index, item) in self.menu.local_mods.iter().skip(scroll).take(visible.max(1)).enumerate() {
+            let y = list_top + index as f32 * (row_height + row_gap);
+            let fill = if item.problem.is_some() {
+                horizon_client::hud::rgba(48, 34, 39, 255)
+            } else if item.enabled {
+                horizon_client::hud::rgba(31, 57, 48, 255)
+            } else {
+                horizon_client::hud::rgba(27, 34, 47, 255)
+            };
+            batch.fill(atlas, left, y, content_width, row_height, fill);
+            let title = match &item.version {
+                Some(version) => format!("{}  ·  {}", item.title, version),
+                None => item.title.clone(),
+            };
+            let title = title.chars().take(38).collect::<String>();
+            batch.text(atlas, &title, left + 12.0, y + 20.0,
+                horizon_client::hud::rgba(245, 247, 252, 255), true);
+            let status = if let Some(problem) = &item.problem {
+                let error = problem.chars().take(46).collect::<String>();
+                batch.text(atlas, &error, left + 12.0, y + 48.0,
+                    horizon_client::hud::rgba(255, 145, 145, 255), false);
+                "ОШИБКА"
+            } else if item.enabled {
+                "ВКЛЮЧЁН"
+            } else {
+                "ВЫКЛЮЧЕН"
+            };
+            let status_color = if item.problem.is_some() {
+                horizon_client::hud::rgba(255, 145, 145, 255)
+            } else if item.enabled {
+                horizon_client::hud::rgba(130, 220, 170, 255)
+            } else {
+                horizon_client::hud::rgba(165, 177, 195, 255)
+            };
+            batch.text(atlas, status, left + content_width - 88.0, y + 20.0, status_color, true);
+            if item.problem.is_none() {
+                let detail = format!("{} · {}", item.side, item.file_name);
+                batch.text(atlas, &detail.chars().take(54).collect::<String>(), left + 12.0, y + 48.0,
+                    horizon_client::hud::rgba(165, 177, 195, 255), false);
+            }
+        }
+        if self.menu.local_mods.is_empty() {
+            batch.text(atlas, "Нет установленных пакетов .hmod.", left + 12.0, list_top + 24.0,
+                horizon_client::hud::rgba(185, 194, 208, 255), false);
+        }
+        if self.menu.local_mods.len() > visible.max(1) {
+            let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
+            batch.text(atlas, &hint, left + content_width - 112.0, height - 104.0,
+                horizon_client::hud::rgba(125, 138, 158, 255), false);
+        }
+        batch.text(atlas, "Добавляйте .hmod в папку horizon-mods выбранной сборки.", left, height - 78.0,
+            horizon_client::hud::rgba(125, 138, 158, 255), false);
+    }
+
     fn draw_profile_manager(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
