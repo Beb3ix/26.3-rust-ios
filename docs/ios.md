@@ -41,6 +41,8 @@ authentication, storage and lifecycle behavior.
 - `Interact` appears when the crosshair targets an entity.
 - `Tab` maps to the player-list action.
 - The existing joystick, movement, hotbar and menu controls remain in place.
+- Button positions can be edited from Options → Controls → Touch Controls. Enable Edit Touch Layout, drag a button, and use the top-left OK control to finish. Reset Touch Layout restores the defaults.
+- Layout positions are versioned in `horizon-touch.txt`; the original unversioned settings remain readable. The same layout drives drawing and touch hit-testing. The editor keeps buttons inside the safe area and rejects positions that overlap other controls or the hotbar.
 
 These behaviors have source-level tests. The successful IPA workflow ran the touch-input
 and account test suites before compiling and packaging the iOS client.
