@@ -840,7 +840,7 @@ impl Loading {
                 } else if self.menu.profiles_open && self.menu.launcher_page == LauncherPage::Mods {
                     let row_height = 72.0;
                     let row_gap = 8.0;
-                    let visible = ((batch.height - 220.0).max(0.0) / (row_height + row_gap)).floor() as usize;
+                    let visible = ((batch.height - 232.0).max(0.0) / (row_height + row_gap)).floor() as usize;
                     let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
                     if amount > 0.0 {
                         self.menu.local_mod_scroll = self.menu.local_mod_scroll.saturating_sub(amount.ceil() as usize);
@@ -1138,10 +1138,10 @@ impl Loading {
             return;
         }
         if self.menu.launcher_page == LauncherPage::Mods {
-            let list_top = 100.0;
+            let list_top = 112.0;
             let row_height = 72.0;
             let row_gap = 8.0;
-            let visible = ((height - 220.0).max(0.0) / (row_height + row_gap)).floor() as usize;
+            let visible = ((height - 232.0).max(0.0) / (row_height + row_gap)).floor() as usize;
             let row = ((self.menu.cursor.1 - list_top) / (row_height + row_gap)).floor() as usize;
             let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
             let index = self.menu.local_mod_scroll.min(max_scroll) + row;
@@ -1161,7 +1161,7 @@ impl Loading {
                         self.settings.mods.enabled.insert(id);
                     }
                     if let Ok(game_dir) = self.menu.selected_game_dir() {
-                        self.settings.mods.save(&game_dir);
+                        self.settings.save(&game_dir.join("options.txt"));
                     }
                     self.menu.refresh_local_mods(&self.settings);
                     self.menu.profile_error = None;
@@ -1496,10 +1496,12 @@ impl Loading {
         };
         batch.text(atlas, &format!("Профиль: {}", profile.name), left, 68.0,
             horizon_client::hud::rgba(155, 166, 184, 255), false);
-        let list_top = 100.0;
+        batch.text(atlas, "Нажмите на пакет, чтобы включить или выключить его.", left, 90.0,
+            horizon_client::hud::rgba(155, 166, 184, 255), false);
+        let list_top = 112.0;
         let row_height = 72.0;
         let row_gap = 8.0;
-        let visible = ((height - 220.0).max(0.0) / (row_height + row_gap)).floor() as usize;
+        let visible = ((height - 232.0).max(0.0) / (row_height + row_gap)).floor() as usize;
         let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
         let scroll = self.menu.local_mod_scroll.min(max_scroll);
         for (index, item) in self.menu.local_mods.iter().skip(scroll).take(visible.max(1)).enumerate() {
@@ -1538,8 +1540,13 @@ impl Loading {
             };
             batch.text(atlas, status, left + content_width - 88.0, y + 20.0, status_color, true);
             if item.problem.is_none() {
-                let detail = format!("{} · {}", item.side, item.file_name);
-                batch.text(atlas, &detail.chars().take(54).collect::<String>(), left + 12.0, y + 48.0,
+                let permissions = if item.capabilities.is_empty() {
+                    "без дополнительных разрешений".to_owned()
+                } else {
+                    item.capabilities.join(", ")
+                };
+                let detail = format!("{} · {}", item.side, permissions);
+                batch.text(atlas, &detail.chars().take(52).collect::<String>(), left + 12.0, y + 48.0,
                     horizon_client::hud::rgba(165, 177, 195, 255), false);
             }
         }
