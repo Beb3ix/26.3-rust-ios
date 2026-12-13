@@ -97,7 +97,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Horizon-Launcher-iOS-unsigned-IPA
-          path: 26.3-Rust-iOS.ipa
+          path: Horizon-Launcher-iOS.ipa
           if-no-files-found: error
           retention-days: 14
 
@@ -130,4 +130,4 @@ jobs:
           ### Important
           The CI build and IPA packaging succeeded. Installation and runtime behavior have not yet been verified on a physical iPhone. You must provide your own legally obtained Minecraft: Java Edition resources and Microsoft account for authenticated online-mode servers.
           NOTES
-          gh release create "$tag" "26.3-Rust-iOS.ipa" --title "Horizon Launcher iOS $RELEASE_VERSION" --notes-file release-notes.md --target "$GITHUB_SHA"
+          gh release create "$tag" "Horizon-Launcher-iOS.ipa" --title "Horizon Launcher iOS $RELEASE_VERSION" --notes-file release-notes.md --target "$GITHUB_SHA"
