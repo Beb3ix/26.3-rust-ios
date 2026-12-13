@@ -556,7 +556,7 @@ impl Loading {
                 ..
             } if self.menu.profiles_open => {
                 if state == ElementState::Pressed {
-                    self.profile_manager_click(event_loop);
+                    self.profile_manager_click();
                 }
             }
             WindowEvent::MouseInput {
@@ -685,7 +685,7 @@ impl Loading {
         }
     }
 
-    fn profile_manager_click(&mut self, event_loop: &ActiveEventLoop) {
+    fn profile_manager_click(&mut self) {
         let batch = HudBatch::new(self.menu_size());
         let width = batch.width;
         let height = batch.height;
@@ -739,7 +739,7 @@ impl Loading {
         }
     }
 
-    fn draw_profile_manager(&mut self, batch: &mut HudBatch, atlas: &HudAtlas) {
+    fn draw_profile_manager(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
         batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));
@@ -785,6 +785,7 @@ impl Loading {
         batch.fill(atlas, continue_x, actions_y, content_width * 0.49, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
         batch.text(atlas, "Открыть игру", continue_x + 12.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
         batch.text(atlas, "P — вернуться к сборкам", 28.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
+        batch.text(atlas, "Изоляция игровых папок подключается отдельно; пока игра открывается в текущем каталоге.", 28.0, height - 48.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
     }
 
     pub(super) fn restart_menu_resources(&mut self) -> Result<()> {
