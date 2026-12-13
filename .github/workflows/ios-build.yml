@@ -74,6 +74,9 @@ jobs:
       - name: Run launcher model tests
         run: cargo test --locked -p horizon-client --no-default-features launcher::tests
 
+      - name: Run instance profile tests
+        run: cargo test --locked -p horizon-client --no-default-features profiles::tests
+
       - name: Build iOS client
         run: cargo build --release --locked --target aarch64-apple-ios -p horizon-client --bin horizon-client --no-default-features --features audio
 
