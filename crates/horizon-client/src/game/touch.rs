@@ -84,7 +84,7 @@ impl Game<'_> {
         self.pad.touch_device = Some(touch.device_id);
         if self.settings.touch.editing_layout && !self.touch_paused() {
             self.pad.touch.layout = layout;
-            if touch.phase == TouchPhase::Started && layout.close().contains(at) {
+            if touch.phase == TouchPhase::Started && layout.editor_done().contains(at) {
                 self.settings.touch.editing_layout = false;
                 self.settings.save(&Self::options_path());
                 self.pad.touch.editor_end(touch.id);
@@ -490,9 +490,16 @@ impl Game<'_> {
                 horizon_client::hud::rgba(255, 220, 130, 255),
                 true,
             );
-            let done = layout.close();
+            let done = layout.editor_done();
             tile(batch, atlas, done, false);
-            cross(batch, atlas, done);
+            batch.text(
+                atlas,
+                "OK",
+                done.x + 7.0,
+                done.y + 5.0,
+                white(),
+                true,
+            );
         }
         // The joystick: a rounded square base and a square knob, as Bedrock draws it.
         let (origin, tilt) = controls
