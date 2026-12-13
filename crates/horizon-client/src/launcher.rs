@@ -246,6 +246,14 @@ mod tests {
     }
 
     #[test]
+    fn regular_layout_keeps_bottom_navigation() {
+        let layout = LauncherLayout::for_viewport(600.0, 900.0);
+        assert_eq!(layout.class, LayoutClass::Regular);
+        assert!(!layout.use_rail);
+        assert!(layout.bottom_bar_height > 0.0);
+    }
+
+    #[test]
     fn motion_is_monotonic_and_finishes_at_one() {
         let motion = Motion::default();
         let start = motion.sample(Duration::ZERO);
