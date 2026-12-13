@@ -105,7 +105,7 @@ impl StartupMenu {
         if let Some(result) = result {
             self.resource_install = None;
             self.resource_install_status = Some(match result {
-                Ok(bytes) => format!("Ресурсы установлены: {bytes} байт. Папка resources готова."),
+                Ok(bytes) => format!("Ресурсы установлены ({bytes} байт). Перезапустите приложение, чтобы применить их."),
                 Err(error) => format!("Ошибка установки ресурсов: {error}"),
             });
         }
