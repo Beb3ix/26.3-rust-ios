@@ -23,6 +23,7 @@ enum ProfileNameMode {
     Rename,
     Create,
     Duplicate,
+    OfflineName,
 }
 
 #[derive(Default)]
@@ -698,8 +699,9 @@ impl Loading {
                 if self.menu.profiles_open && self.menu.profile_name_edit.is_some() =>
             {
                 if let Some(name) = &mut self.menu.profile_name_edit {
+                    let limit = if self.menu.profile_name_mode == ProfileNameMode::OfflineName { 16 } else { 48 };
                     for character in text.chars().filter(|c| !c.is_control()) {
-                        if name.chars().count() < 48 { name.push(character); }
+                        if name.chars().count() < limit { name.push(character); }
                     }
                 }
             }
@@ -802,6 +804,29 @@ impl Loading {
             }
             PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
                 let Some(name) = self.menu.profile_name_edit.take() else { return };
+                if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
+                    let name = name.trim().to_owned();
+                    if !horizon_client::offline_name::is_valid(&name) {
+                        self.menu.profile_name_edit = Some(name);
+                        self.menu.profile_error = Some("Ник должен содержать 1–16 символов: латинские буквы, цифры или _.".into());
+                        return;
+                    }
+                    let Some(path) = self.menu.selected_game_path(horizon_client::offline_name::FILE) else {
+                        self.menu.profile_name_edit = Some(name);
+                        self.menu.profile_error = Some("Сначала выберите сборку.".into());
+                        return;
+                    };
+                    match std::fs::write(path, format!("name:{name}\\n")) {
+                        Ok(()) => self.menu.profile_error = None,
+                        Err(error) => {
+                            self.menu.profile_name_edit = Some(name);
+                            self.menu.profile_error = Some(format!("Не удалось сохранить ник: {error}"));
+                            return;
+                        }
+                    }
+                    if let Some(window) = &self.window { window.set_ime_allowed(false); }
+                    return;
+                }
                 let result = if let Some(store) = &self.menu.profile_store {
                     match self.menu.profile_name_mode {
                         ProfileNameMode::Rename => self.menu.selected_profile.as_deref()
@@ -850,8 +875,9 @@ impl Loading {
             }
             _ => {
                 if let (Some(name), Some(text)) = (&mut self.menu.profile_name_edit, &event.text) {
+                    let limit = if self.menu.profile_name_mode == ProfileNameMode::OfflineName { 16 } else { 48 };
                     for character in text.chars().filter(|c| !c.is_control()) {
-                        if name.chars().count() < 48 { name.push(character); }
+                        if name.chars().count() < limit { name.push(character); }
                     }
                 }
             }
@@ -907,6 +933,24 @@ impl Loading {
                 2 => LauncherPage::Account,
                 _ => LauncherPage::Settings,
             };
+            return;
+        }
+        if self.menu.launcher_page == LauncherPage::Account {
+            let content_width = (width - 40.0).clamp(280.0, 560.0);
+            let left = (width - content_width) / 2.0;
+            if self.menu.cursor.0 >= left && self.menu.cursor.0 <= left + content_width
+                && self.menu.cursor.1 >= 142.0 && self.menu.cursor.1 <= 186.0
+            {
+                let current = self.menu.selected_game_path(horizon_client::offline_name::FILE)
+                    .and_then(|path| std::fs::read_to_string(path).ok())
+                    .and_then(|text| text.lines().find_map(|line| line.strip_prefix("name:").map(str::to_owned)))
+                    .filter(|name| horizon_client::offline_name::is_valid(name))
+                    .unwrap_or_else(|| horizon_client::offline_name::load_or_create(&self.menu.selected_game_dir().unwrap_or_default()));
+                self.menu.profile_name_mode = ProfileNameMode::OfflineName;
+                self.menu.profile_name_edit = Some(current);
+                self.menu.profile_error = None;
+                if let Some(window) = &self.window { window.set_ime_allowed(true); }
+            }
             return;
         }
         if self.menu.launcher_page != LauncherPage::Builds {
@@ -1035,17 +1079,36 @@ impl Loading {
         match page {
             LauncherPage::Account => {
                 batch.text(atlas, "MICROSOFT ACCOUNT", left, 52.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+                let offline_name = self.menu.selected_game_path(horizon_client::offline_name::FILE)
+                    .and_then(|path| std::fs::read_to_string(path).ok())
+                    .and_then(|text| text.lines().find_map(|line| line.strip_prefix("name:").map(str::to_owned)))
+                    .filter(|name| horizon_client::offline_name::is_valid(name))
+                    .unwrap_or_else(|| "Player".to_owned());
+                batch.text(atlas, "ОФЛАЙН-АККАУНТ", left, 96.0, horizon_client::hud::rgba(130, 195, 255, 255), true);
+                batch.text(atlas, &format!("Игровой ник: {offline_name}"), left, 124.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+                batch.fill(atlas, left, 142.0, content_width, 44.0, horizon_client::hud::rgba(39, 68, 105, 255));
+                batch.text(atlas, "ИЗМЕНИТЬ ОФЛАЙН-НИК", left + 14.0, 169.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
                 if let Some(account) = horizon_client::auth::current() {
-                    batch.text(atlas, "ВЫ ВОШЛИ КАК", left, 112.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
-                    batch.text(atlas, &account.name, left, 140.0, horizon_client::hud::rgba(130, 195, 255, 255), true);
-                    batch.text(atlas, "Аккаунт используется для серверов с online-mode.", left, 174.0,
-                        horizon_client::hud::rgba(185, 194, 208, 255), false);
+                    batch.text(atlas, "MICROSOFT", left, 216.0, horizon_client::hud::rgba(130, 195, 255, 255), true);
+                    batch.text(atlas, &format!("Подключён: {}", account.name), left, 242.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+                    batch.text(atlas, "Для серверов с online-mode=true.", left, 266.0, horizon_client::hud::rgba(185, 194, 208, 255), false);
                 } else {
-                    batch.text(atlas, "Microsoft-аккаунт не подключён.", left, 112.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-                    batch.text(atlas, "Вход доступен в настройках Horizon после загрузки игры.", left, 140.0,
-                        horizon_client::hud::rgba(185, 194, 208, 255), false);
-                    batch.text(atlas, "Настройки → Horizon Settings → Microsoft Account", left, 164.0,
-                        horizon_client::hud::rgba(130, 195, 255, 255), false);
+                    batch.text(atlas, "MICROSOFT", left, 216.0, horizon_client::hud::rgba(130, 195, 255, 255), true);
+                    batch.text(atlas, "Не подключён. Войти можно после запуска игры:", left, 242.0, horizon_client::hud::rgba(185, 194, 208, 255), false);
+                    batch.text(atlas, "Настройки → Horizon Settings → Microsoft Account", left, 266.0, horizon_client::hud::rgba(185, 194, 208, 255), false);
+                }
+                if let Some(error) = &self.menu.profile_error {
+                    batch.text(atlas, error, left, 304.0, horizon_client::hud::rgba(255, 125, 125, 255), false);
+                }
+                if let Some(name) = &self.menu.profile_name_edit {
+                    let dialog_width = (content_width - 24.0).max(240.0);
+                    let dialog_x = (width - dialog_width) / 2.0;
+                    let dialog_y = (height - 150.0) / 2.0;
+                    batch.fill(atlas, dialog_x, dialog_y, dialog_width, 112.0, horizon_client::hud::rgba(20, 27, 39, 250));
+                    batch.text(atlas, "ИЗМЕНИТЬ ОФЛАЙН-НИК", dialog_x + 14.0, dialog_y + 20.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
+                    batch.fill(atlas, dialog_x + 12.0, dialog_y + 34.0, dialog_width - 24.0, 30.0, horizon_client::hud::rgba(39, 49, 66, 255));
+                    batch.text(atlas, name, dialog_x + 20.0, dialog_y + 53.0, horizon_client::hud::rgba(255, 255, 255, 255), false);
+                    batch.text(atlas, "1–16 символов · Enter — сохранить · Esc — отменить", dialog_x + 14.0, dialog_y + 88.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
                 }
             }
             LauncherPage::Settings => {
@@ -1124,11 +1187,17 @@ impl Loading {
                 ProfileNameMode::Rename => "ПЕРЕИМЕНОВАТЬ СБОРКУ",
                 ProfileNameMode::Create => "НОВАЯ СБОРКА",
                 ProfileNameMode::Duplicate => "КОПИЯ СБОРКИ",
+                ProfileNameMode::OfflineName => "ИЗМЕНИТЬ ОФЛАЙН-НИК",
             };
             batch.text(atlas, heading, dialog_x + 14.0, dialog_y + 20.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
             batch.fill(atlas, dialog_x + 12.0, dialog_y + 34.0, dialog_width - 24.0, 30.0, horizon_client::hud::rgba(39, 49, 66, 255));
             batch.text(atlas, name, dialog_x + 20.0, dialog_y + 53.0, horizon_client::hud::rgba(255, 255, 255, 255), false);
-            batch.text(atlas, "Enter — сохранить · Esc — отменить", dialog_x + 14.0, dialog_y + 88.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
+            let hint = if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
+                "1–16 символов · Enter — сохранить · Esc — отменить"
+            } else {
+                "Enter — сохранить · Esc — отменить"
+            };
+            batch.text(atlas, hint, dialog_x + 14.0, dialog_y + 88.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
         }
         if self.menu.profiles.len() > visible.max(1) {
             let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
