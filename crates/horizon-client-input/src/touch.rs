@@ -209,6 +209,36 @@ impl TouchLayout {
         let max_y = (h - 8.0 - default.h / 2.0).max(min_y);
         Rect::new(x.clamp(min_x, max_x) - default.w / 2.0, y.clamp(min_y, max_y) - default.h / 2.0, default.w, default.h)
     }
+    /// Whether a proposed button center stays inside the safe area and avoids every other
+    /// touch button and the hotbar. Used by the editor to reject accidental overlaps.
+    pub fn can_place_button(&self, button: TouchButton, x: f32, y: f32) -> bool {
+        if !x.is_finite() || !y.is_finite() {
+            return false;
+        }
+        let mut defaults = *self;
+        defaults.positions = [None; 10];
+        let size = defaults.button(button);
+        let center_x = x.clamp(0.0, 1.0) * self.width;
+        let center_y = y.clamp(0.0, 1.0) * self.height;
+        let min_x = self.left + size.w / 2.0;
+        let max_x = (self.width - self.right - size.w / 2.0).max(min_x);
+        let min_y = self.top + size.h / 2.0;
+        let max_y = (self.height - 8.0 - size.h / 2.0).max(min_y);
+        let candidate = Rect::new(
+            center_x.clamp(min_x, max_x) - size.w / 2.0,
+            center_y.clamp(min_y, max_y) - size.h / 2.0,
+            size.w,
+            size.h,
+        );
+        let overlaps = |a: Rect, b: Rect| {
+            a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+        };
+        if TouchButton::ALL.into_iter().any(|other| other != button && overlaps(candidate, self.button(other))) {
+            return false;
+        }
+        !(0..9).any(|slot| overlaps(candidate, self.hotbar_slot(slot)))
+    }
+
     /// The joystick's reach from where the thumb landed.
     pub fn stick_radius(&self) -> f32 {
         STICK_RADIUS * self.scale
