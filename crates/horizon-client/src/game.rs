@@ -15784,6 +15784,34 @@ fn run_loading(
     Ok(())
 }
 
+#[cfg(target_os = "ios")]
+fn ensure_ios_runtime_resources(root: &std::path::Path) -> Result<()> {
+    // The title UI itself depends on the prepared atlas, so the first-run
+    // installer must run before run_loading() starts its resource worker.
+    let complete = |path: &std::path::Path| {
+        path.join("horizon-resources.json").is_file()
+            && path.join("block-behaviours.json").is_file()
+    };
+    if complete(root) {
+        return Ok(());
+    }
+
+    let data_dir = root
+        .parent()
+        .ok_or("iOS resources path has no application data directory")?;
+    log::info!("Horizon: prepared resources are missing; installing the pinned runtime archive");
+    horizon_client::runtime_archive::install_pinned_github_release_resources(data_dir)
+        .map_err(|error| -> Box<dyn std::error::Error> {
+            format!("Не удалось автоматически установить игровые ресурсы: {error}").into()
+        })?;
+
+    if !complete(root) {
+        return Err("Установщик завершился, но обязательные файлы ресурсов отсутствуют.".into());
+    }
+    log::info!("Horizon: prepared resources installed successfully");
+    Ok(())
+}
+
 pub fn run() -> Result<()> {
     let Some(mut options) = Options::read()? else {
         return Ok(());
@@ -15791,6 +15819,10 @@ pub fn run() -> Result<()> {
     // Resolve shared resources before the mobile profile manager changes the
     // process working directory to instances/<id>/.
     options.resources = std::path::absolute(&options.resources)?;
+    #[cfg(target_os = "ios")]
+    if options.execution_role.is_client() {
+        ensure_ios_runtime_resources(&options.resources)?;
+    }
     // No launcher on iOS: the account signed in the game itself, renewed in the background.
     #[cfg(target_os = "ios")]
     account::restore_in_background();
