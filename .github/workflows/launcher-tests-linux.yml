@@ -48,6 +48,9 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
       - name: Cache Rust dependencies
         uses: Swatinem/rust-cache@v2
         with:
@@ -73,6 +76,9 @@ jobs:
 
       - name: Run local mod discovery tests
         run: cargo test --locked -p horizon-client --no-default-features --lib mod_list::tests
+
+      - name: Run full horizon-client library test suite
+        run: cargo test --locked -p horizon-client --no-default-features --lib
 
       - name: Check launcher binary
         run: cargo check --locked -p horizon-client --no-default-features --bin horizon-client
