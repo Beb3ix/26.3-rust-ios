@@ -103,7 +103,7 @@ These changes have not yet been verified by an iOS build. The final validation r
 
 - A mod catalogue/download flow, in-app .hmod import and package updates. Local discovery and per-profile enable/disable are implemented; packages are currently added through the iOS Files app. In-app import is intentionally deferred.
 - Multiple Minecraft versions or selectable Rust runtimes. Only the bundled Minecraft Java 26.3 runtime is supported.
-- Physical-device verification of the touch-layout editor, graphics diagnostics dashboard, and a tested return-to-launcher lifecycle. The editor has automated layout, drag-offset, collision and persistence tests, but real-device usability is still unverified.
+- Physical-device verification of the touch-layout editor and graphics performance overlay, repeatable iPhone performance benchmarks, and a tested return-to-launcher lifecycle. The editor has automated layout, drag-offset, collision and persistence tests, but real-device usability is still unverified.
 - On-device verification of install, launch, account sign-in, pack reload and profile switching.
 
 ## Immediate next engineering tasks
