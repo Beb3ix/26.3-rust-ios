@@ -1,0 +1,44 @@
+name: Import Horizon iOS source
+
+on:
+  push:
+    paths:
+      - ".github/workflows/import-horizon-source.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-horizon-ios-source
+  cancel-in-progress: false
+
+jobs:
+  import-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out destination repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Download Horizon source snapshot
+        run: |
+          git clone --depth 1 --branch main https://github.com/Obemestandoff2-ai/horizon-ios-reborn.git /tmp/horizon-source
+
+      - name: Replace destination contents with source snapshot
+        run: |
+          rsync -a --delete --exclude='.git' /tmp/horizon-source/ ./
+          git status --short
+
+      - name: Commit imported source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to import."
+            exit 0
+          fi
+          git commit -m "Import Horizon iOS source snapshot"
+          git push origin HEAD:main
