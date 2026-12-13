@@ -1105,6 +1105,14 @@ buttonScale:0.1
     }
 
     #[test]
+    fn layout_editor_rejects_overlaps_and_accepts_clear_positions() {
+        let layout = TouchLayout::new(633.0, 293.0);
+        assert!(!layout.can_place_button(TouchButton::Jump, 0.5, 0.5));
+        assert!(!layout.can_place_button(TouchButton::Jump, f32::NAN, 0.5));
+        assert!(layout.can_place_button(TouchButton::Jump, 0.15, 0.25));
+    }
+
+    #[test]
     fn layout_editor_drag_tracks_only_the_selected_finger() {
         let mut c = controls();
         let jump = c.layout.button(TouchButton::Jump);
