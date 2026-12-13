@@ -976,6 +976,22 @@ buttonScale:0.1
     }
 
     #[test]
+    fn custom_button_positions_are_shared_and_safe_area_clamped() {
+        let mut positions = [None; 10];
+        positions[TouchButton::Use.index()] = Some([0.80, 0.45]);
+        positions[TouchButton::Jump.index()] = Some([1.0, 0.0]);
+        let layout = TouchLayout::with_positions(633.0, 293.0, [36.0, 0.0, 36.0], 1.0, positions);
+        let use_rect = layout.button(TouchButton::Use);
+        assert!((use_rect.x + use_rect.w / 2.0 - 506.4).abs() < 0.1);
+        assert!((use_rect.y + use_rect.h / 2.0 - 131.85).abs() < 0.1);
+        let jump = layout.button(TouchButton::Jump);
+        assert!(jump.x >= layout.left);
+        assert!(jump.y >= layout.top);
+        assert!(jump.x + jump.w <= layout.width - layout.right);
+        assert!(jump.y + jump.h <= layout.height - 8.0);
+    }
+
+    #[test]
     fn layout_fits_and_does_not_overlap() {
         let l = TouchLayout::new(633.0, 293.0);
         let mut rects: Vec<Rect> = TouchButton::ALL.iter().map(|&b| l.button(b)).collect();
