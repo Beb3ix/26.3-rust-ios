@@ -1,6 +1,9 @@
 name: iOS IPA build
 
 on:
+  push:
+    branches:
+      - ios-ipa-build
   pull_request:
     paths:
       - ".github/workflows/ios-build.yml"
@@ -72,8 +75,7 @@ jobs:
           sips -z 152 152 "$icon" --out "$app/AppIcon76x76@2x.png" >/dev/null
           sips -z 167 167 "$icon" --out "$app/AppIcon83.5x83.5@2x.png" >/dev/null
           codesign --force --sign - "$app"
-          ditto -c -k --sequesterRsrc --keepParent Payload Payload.zip
-          mv Payload.zip "26.3-Rust-iOS.ipa"
+          zip -qry "26.3-Rust-iOS.ipa" Payload
           test -s "26.3-Rust-iOS.ipa"
           ls -lh "26.3-Rust-iOS.ipa"
 
