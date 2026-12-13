@@ -29,7 +29,7 @@ jobs:
 
       - name: Replace destination contents with source snapshot
         run: |
-          rsync -a --delete --exclude='.git' /tmp/horizon-source/ ./
+          rsync -a --delete --exclude='.git' --exclude='.github/workflows/***' /tmp/horizon-source/ ./
           git status --short
 
       - name: Commit imported source
