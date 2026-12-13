@@ -32,6 +32,23 @@ enum ResourceInstallMessage {
     Finished(std::result::Result<u64, String>),
 }
 
+/// Keep launcher actions clear of the persistent bottom navigation bar.
+fn launcher_home_button_layout(height: f32) -> (f32, f32, f32) {
+    if height < 500.0 {
+        let builds_y = height - 58.0 - 12.0 - 48.0;
+        let play_height = 48.0;
+        let play_y = builds_y - 12.0 - play_height;
+        (play_y, play_height, builds_y)
+    } else {
+        let play_y = (height * 0.52).max(230.0);
+        (play_y, 58.0, play_y + 72.0)
+    }
+}
+
+fn launcher_build_actions_y(height: f32) -> f32 {
+    height - 58.0 - 52.0 - 12.0
+}
+
 fn local_mod_detail_lines(
     item: &horizon_client::mod_list::LocalMod,
     atlas: &HudAtlas,
@@ -1369,9 +1386,9 @@ impl Loading {
         if self.menu.launcher_page != LauncherPage::Builds {
             let content_width = (width - 40.0).clamp(280.0, 560.0);
             let left = (width - content_width) / 2.0;
-            let button_y = (height * 0.52).max(230.0);
+            let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
             if self.menu.launcher_page == LauncherPage::Home {
-                if self.menu.cursor.1 >= button_y && self.menu.cursor.1 <= button_y + 58.0
+                if self.menu.cursor.1 >= play_y && self.menu.cursor.1 <= play_y + play_height
                     && self.menu.selected_profile.is_some()
                 {
                     if self.menu.resource_install.is_some() || self.menu.resource_restart_required {
@@ -1380,21 +1397,22 @@ impl Loading {
                         self.menu.profiles_open = false;
                         self.menu.profile_error = None;
                     }
-                } else if self.menu.cursor.1 >= button_y + 72.0 && self.menu.cursor.1 <= button_y + 120.0 {
+                } else if self.menu.cursor.1 >= builds_y && self.menu.cursor.1 <= builds_y + 48.0 {
                     self.menu.launcher_page = LauncherPage::Builds;
-                } else if self.menu.cursor.1 >= button_y + 132.0 && self.menu.cursor.1 <= button_y + 180.0 {
-                    self.menu.start_resource_install();
                 }
             } else if self.menu.launcher_page == LauncherPage::Settings
                 && self.menu.cursor.0 >= left && self.menu.cursor.0 <= left + content_width
-                && self.menu.cursor.1 >= 174.0 && self.menu.cursor.1 <= 222.0
             {
-                self.menu.options.open_at(false, Page::Main);
-                self.menu.options_open = true;
+                if self.menu.cursor.1 >= 174.0 && self.menu.cursor.1 <= 222.0 {
+                    self.menu.options.open_at(false, Page::Main);
+                    self.menu.options_open = true;
+                } else if self.menu.cursor.1 >= 236.0 && self.menu.cursor.1 <= 284.0 {
+                    self.menu.start_resource_install();
+                }
             }
             return;
         }
-        let actions_y = height - 104.0;
+        let actions_y = launcher_build_actions_y(height);
         if self.menu.launcher_page == LauncherPage::Builds
             && self.menu.cursor.1 >= actions_y
             && self.menu.cursor.1 <= actions_y + 52.0
@@ -1484,20 +1502,13 @@ impl Loading {
         } else {
             batch.text(atlas, "Сначала создайте сборку.", left, 140.0, horizon_client::hud::rgba(190, 198, 211, 255), false);
         }
-        let button_y = (height * 0.52).max(230.0);
-        batch.fill(atlas, left, button_y, content_width, 58.0, horizon_client::hud::rgba(47, 132, 91, 255));
+        let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
+        batch.fill(atlas, left, play_y, content_width, play_height, horizon_client::hud::rgba(47, 132, 91, 255));
         batch.text(atlas, "ИГРАТЬ", left + (content_width - HudBatch::text_width(atlas, "ИГРАТЬ")) / 2.0,
-            button_y + 34.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
-        batch.fill(atlas, left, button_y + 72.0, content_width, 48.0, horizon_client::hud::rgba(39, 68, 105, 255));
+            play_y + play_height * 0.59, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        batch.fill(atlas, left, builds_y, content_width, 48.0, horizon_client::hud::rgba(39, 68, 105, 255));
         batch.text(atlas, "УПРАВЛЕНИЕ СБОРКАМИ", left + (content_width - HudBatch::text_width(atlas, "УПРАВЛЕНИЕ СБОРКАМИ")) / 2.0,
-            button_y + 101.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
-        batch.fill(atlas, left, button_y + 132.0, content_width, 48.0, horizon_client::hud::rgba(39, 105, 78, 255));
-        batch.text(atlas, "УСТАНОВИТЬ РЕСУРСЫ", left + (content_width - HudBatch::text_width(atlas, "УСТАНОВИТЬ РЕСУРСЫ" )) / 2.0,
-            button_y + 161.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
-        if let Some(status) = &self.menu.resource_install_status {
-            batch.text(atlas, status, left, height - 112.0,
-                horizon_client::hud::rgba(130, 195, 255, 255), false);
-        }
+            builds_y + 29.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
         batch.text(atlas, "Horizon Launcher iOS · Minecraft Java 26.3", left, height - 78.0,
             horizon_client::hud::rgba(125, 138, 158, 255), false);
     }
@@ -1582,6 +1593,14 @@ impl Loading {
                 batch.fill(atlas, left, 174.0, content_width, 48.0, horizon_client::hud::rgba(39, 68, 105, 255));
                 batch.text(atlas, "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT", left + 14.0, 203.0,
                     horizon_client::hud::rgba(255, 255, 255, 255), true);
+                batch.fill(atlas, left, 236.0, content_width, 48.0, horizon_client::hud::rgba(39, 105, 78, 255));
+                batch.text(atlas, "УСТАНОВИТЬ РЕСУРСЫ MINECRAFT 26.3", left + 14.0, 265.0,
+                    horizon_client::hud::rgba(255, 255, 255, 255), true);
+                if let Some(status) = &self.menu.resource_install_status {
+                    let status = status.chars().take(68).collect::<String>();
+                    batch.text(atlas, &status, left, 306.0,
+                        horizon_client::hud::rgba(130, 195, 255, 255), false);
+                }
             }
             _ => {}
         }
@@ -1756,7 +1775,7 @@ impl Loading {
         if let Some(error) = &self.menu.profile_error {
             batch.text(atlas, error, left, height - 132.0, horizon_client::hud::rgba(255, 125, 125, 255), false);
         }
-        let actions_y = height - 104.0;
+        let actions_y = launcher_build_actions_y(height);
         let action_width = content_width / 5.0 - 5.0;
         let action_gap = 6.0;
         batch.fill(atlas, left, actions_y, action_width, 52.0, horizon_client::hud::rgba(35, 91, 145, 255));
@@ -1892,6 +1911,27 @@ mod tests {
             menu: StartupMenu::default(),
             error: None,
         }
+    }
+
+    #[test]
+    fn compact_launcher_actions_do_not_overlap_bottom_navigation() {
+        let height = 390.0;
+        let navigation_top = height - 58.0;
+        let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
+        assert!(play_y >= 204.0);
+        assert!(play_y + play_height <= builds_y);
+        assert!(builds_y + 48.0 <= navigation_top - 12.0);
+
+        let profile_actions_y = launcher_build_actions_y(height);
+        assert!(profile_actions_y + 52.0 <= navigation_top - 12.0);
+    }
+
+    #[test]
+    fn tall_launcher_home_keeps_original_play_button_scale() {
+        let (play_y, play_height, builds_y) = launcher_home_button_layout(844.0);
+        assert_eq!(play_y, 844.0_f32.mul_add(0.52, 0.0).max(230.0));
+        assert_eq!(play_height, 58.0);
+        assert_eq!(builds_y, play_y + 72.0);
     }
 
     #[test]
