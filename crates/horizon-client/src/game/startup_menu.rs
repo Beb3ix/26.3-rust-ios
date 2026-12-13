@@ -1152,9 +1152,11 @@ impl Loading {
                 && index < self.menu.local_mods.len()
                 && self.menu.cursor.1 < list_top + visible.max(1) as f32 * (row_height + row_gap)
             {
-                let item = &self.menu.local_mods[index];
-                if let Some(id) = item.id.as_ref().filter(|_| item.problem.is_none()) {
-                    let id = id.clone();
+                let (mod_id, problem) = {
+                    let item = &self.menu.local_mods[index];
+                    (item.id.clone().filter(|_| item.problem.is_none()), item.problem.clone())
+                };
+                if let Some(id) = mod_id {
                     if !self.settings.mods.enabled.remove(&id) {
                         self.settings.mods.enabled.insert(id);
                     }
@@ -1163,8 +1165,8 @@ impl Loading {
                     }
                     self.menu.refresh_local_mods(&self.settings);
                     self.menu.profile_error = None;
-                } else if let Some(problem) = &item.problem {
-                    self.menu.profile_error = Some(problem.clone());
+                } else if let Some(problem) = problem {
+                    self.menu.profile_error = Some(problem);
                 }
                 return;
             }
@@ -1544,6 +1546,10 @@ impl Loading {
         if self.menu.local_mods.is_empty() {
             batch.text(atlas, "Нет установленных пакетов .hmod.", left + 12.0, list_top + 24.0,
                 horizon_client::hud::rgba(185, 194, 208, 255), false);
+        }
+        if let Some(error) = &self.menu.profile_error {
+            batch.text(atlas, &error.chars().take(56).collect::<String>(), left, height - 104.0,
+                horizon_client::hud::rgba(255, 145, 145, 255), false);
         }
         if self.menu.local_mods.len() > visible.max(1) {
             let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
