@@ -14559,6 +14559,8 @@ impl Progress {
 /// Harness and dedicated runs keep the fully-synchronous startup so their
 /// output stays byte-identical; only an ordinary launch shows the window first.
 fn synchronous_startup(options: &Options) -> bool {
+    // All ordinary iOS client launches must create the interactive loading
+    // window first; resource download/extraction runs in its loader worker.
     #[cfg(target_os = "ios")]
     if options.execution_role.is_client()
         && options.frames.is_none()
@@ -14572,9 +14574,7 @@ fn synchronous_startup(options: &Options) -> bool {
     {
         return false;
     }
-    // iOS must show the launcher/loading window before the first-run resource
-    // archive is downloaded and extracted. Keep synchronous startup only for
-    // deterministic harnesses and non-interactive server runs.
+
     options.frames.is_some()
         || options.world_frames.is_some()
         || options.benchmark.is_some()
