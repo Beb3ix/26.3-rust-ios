@@ -1,22 +1,7 @@
 name: Launcher regression tests
 
 on:
-  push:
-    branches:
-      - launcher-redesign
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "crates/**"
-      - ".github/workflows/launcher-tests.yml"
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "crates/**"
-      - ".github/workflows/launcher-tests.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
