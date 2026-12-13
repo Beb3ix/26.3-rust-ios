@@ -193,9 +193,19 @@ pub(super) fn content_root(
     enabled: &std::collections::BTreeSet<String>,
     dev: &[std::path::PathBuf],
 ) -> std::path::PathBuf {
+    content_root_at(root, enabled, dev, &std::env::current_dir().unwrap_or_default())
+}
+
+/// Resolve content mods and their cache against an explicit game directory.
+pub(super) fn content_root_at(
+    root: &std::path::Path,
+    enabled: &std::collections::BTreeSet<String>,
+    dev: &[std::path::PathBuf],
+    game_dir: &std::path::Path,
+) -> std::path::PathBuf {
     use horizon_client::mod_content::{self, ContentMod};
     use horizon_mods::{Capability, Content, Package};
-    let here = std::env::current_dir().unwrap_or_default();
+    let here = game_dir;
     let mut paths = horizon_mods::find(&here.join(mod_list::DIR));
     paths.retain(|p| !dev.contains(p));
     paths.extend(dev.iter().cloned());
