@@ -72,6 +72,24 @@ impl TouchButton {
         TouchButton::Interact,
         TouchButton::Players,
     ];
+
+    /// Stable index used by the persisted per-button layout.
+    pub const fn index(self) -> usize {
+        match self {
+            Self::Jump => 0, Self::Sneak => 1, Self::Sprint => 2, Self::Inventory => 3,
+            Self::Chat => 4, Self::Perspective => 5, Self::Pause => 6, Self::Use => 7,
+            Self::Interact => 8, Self::Players => 9,
+        }
+    }
+
+    /// Stable key used in horizon-touch.txt.
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Jump => "jump", Self::Sneak => "sneak", Self::Sprint => "sprint",
+            Self::Inventory => "inventory", Self::Chat => "chat", Self::Perspective => "perspective",
+            Self::Pause => "pause", Self::Use => "use", Self::Interact => "interact", Self::Players => "players",
+        }
+    }
     /// What it presses on the controller (docs/controllers.md's Bedrock layout).
     pub fn press(self, pad: &mut PadState) {
         match self {
@@ -101,6 +119,8 @@ pub struct TouchLayout {
     pub top: f32,
     /// The buttons' size, 1 being Bedrock's.
     pub scale: f32,
+    /// Optional normalized button centers (0..=1), in TouchButton::ALL order.
+    pub positions: [Option<[f32; 2]>; 10],
 }
 
 impl TouchLayout {
@@ -119,7 +139,14 @@ impl TouchLayout {
             right: right.max(8.0),
             top: top.max(0.0) + 4.0,
             scale,
+            positions: [None; 10],
         }
+    }
+    /// Same as with(), with persisted custom button centers.
+    pub fn with_positions(width: f32, height: f32, insets: [f32; 3], scale: f32, positions: [Option<[f32; 2]>; 10]) -> Self {
+        let mut layout = Self::with(width, height, insets, scale);
+        layout.positions = positions;
+        layout
     }
     /// Hotbar slot `n` (0..9), as vanilla draws the bar: 182x22 centred at the bottom.
     pub fn hotbar_slot(&self, n: usize) -> Rect {
@@ -145,7 +172,7 @@ impl TouchLayout {
                 small,
             )
         };
-        match button {
+        let default = match button {
             TouchButton::Jump => jump,
             TouchButton::Sneak => Rect::new(jump.x, jump.y + big + gap, big, big),
             TouchButton::Sprint => Rect::new(jump.x - big - gap, jump.y, big, big),
@@ -172,7 +199,15 @@ impl TouchLayout {
             }
             // Tab / player list, beside the other small HUD buttons.
             TouchButton::Players => top(3.0),
-        }
+        };
+        let Some([x, y]) = self.positions[button.index()] else { return default; };
+        let x = x.clamp(0.0, 1.0) * w;
+        let y = y.clamp(0.0, 1.0) * h;
+        let min_x = self.left + default.w / 2.0;
+        let max_x = (w - self.right - default.w / 2.0).max(min_x);
+        let min_y = self.top + default.h / 2.0;
+        let max_y = (h - 8.0 - default.h / 2.0).max(min_y);
+        Rect::new(x.clamp(min_x, max_x) - default.w / 2.0, y.clamp(min_y, max_y) - default.h / 2.0, default.w, default.h)
     }
     /// The joystick's reach from where the thumb landed.
     pub fn stick_radius(&self) -> f32 {
@@ -505,6 +540,10 @@ pub struct TouchSettings {
     pub button_scale: f32,
     /// A tap of the haptic engine when a block breaks or the player is hurt.
     pub haptics: bool,
+    /// Custom normalized centers, one per TouchButton::ALL entry.
+    pub button_positions: [Option<[f32; 2]>; 10],
+    /// Runtime-only edit mode; deliberately not persisted across app launches.
+    pub editing_layout: bool,
 }
 
 impl Default for TouchSettings {
@@ -514,6 +553,8 @@ impl Default for TouchSettings {
             opacity: 1.0,
             button_scale: 1.0,
             haptics: true,
+            button_positions: [None; 10],
+            editing_layout: false,
         }
     }
 }
@@ -522,6 +563,12 @@ impl TouchSettings {
     pub const LOOK: (f32, f32) = (0.25, 3.0);
     pub const OPACITY: (f32, f32) = (0.25, 1.5);
     pub const SCALE: (f32, f32) = (0.75, 1.5);
+
+    pub fn set_button_position(&mut self, button: TouchButton, x: f32, y: f32) {
+        if x.is_finite() && y.is_finite() { self.button_positions[button.index()] = Some([x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)]); }
+    }
+
+    pub fn reset_layout(&mut self) { self.button_positions = [None; 10]; }
 
     pub fn load(dir: &std::path::Path) -> Self {
         std::fs::read_to_string(dir.join(FILE))
@@ -560,16 +607,26 @@ impl TouchSettings {
                         _ => s.haptics,
                     }
                 }
+                key if key.starts_with("button.") => {
+                    let name = &key["button.".len()..];
+                    if let Some(button) = TouchButton::ALL.into_iter().find(|button| button.key() == name) {
+                        if let Some((x, y)) = value.split_once(',')
+                            && let (Ok(x), Ok(y)) = (x.trim().parse::<f32>(), y.trim().parse::<f32>())
+                            && x.is_finite() && y.is_finite()
+                        { s.button_positions[button.index()] = Some([x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)]); }
+                    }
+                }
                 _ => {}
             }
         }
         s
     }
     pub fn serialize(&self) -> String {
-        format!(
-            "lookSensitivity:{}\nopacity:{}\nbuttonScale:{}\nhaptics:{}\n",
-            self.look_sensitivity, self.opacity, self.button_scale, self.haptics
-        )
+        let mut text = format!("lookSensitivity:{}\nopacity:{}\nbuttonScale:{}\nhaptics:{}\n", self.look_sensitivity, self.opacity, self.button_scale, self.haptics);
+        for button in TouchButton::ALL {
+            if let Some([x, y]) = self.button_positions[button.index()] { text.push_str(&format!("button.{}:{x},{y}\n", button.key())); }
+        }
+        text
     }
 }
 
