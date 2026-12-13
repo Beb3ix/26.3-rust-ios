@@ -99,15 +99,15 @@ These changes have not yet been verified by an iOS build. The final validation r
 
 ### Still not implemented (do not present as available)
 
-- A mod catalogue/download flow, in-app .hmod import and package updates. Local discovery and per-profile enable/disable are implemented; packages are currently added through the iOS Files app.
+- A mod catalogue/download flow, in-app .hmod import and package updates. Local discovery and per-profile enable/disable are implemented; packages are currently added through the iOS Files app. In-app import is intentionally deferred.
 - Multiple Minecraft versions or selectable Rust runtimes. Only the bundled Minecraft Java 26.3 runtime is supported.
-- A dedicated native iOS touch-layout editor, graphics diagnostics dashboard, and a tested return-to-launcher lifecycle.
+- The touch-layout editor's drag/edit interaction UI, graphics diagnostics dashboard, and a tested return-to-launcher lifecycle. The persisted per-button position model is now wired to the same layout used for drawing and hit-testing.
 - On-device verification of install, launch, account sign-in, pack reload and profile switching.
 
 ## Immediate next engineering tasks
 
-1. Add a safe in-app .hmod import flow and package update checks. Keep catalogue downloads separate until the legitimate package source, signatures and version compatibility checks are integrated.
-2. Complete the touch-layout editor milestone with one persisted layout model shared by HUD rendering and hit-testing.
-3. Finish the launcher regression suite, including profile deletion and live resource download progress, then run one final iOS IPA build only after the remaining launcher work is complete.
+1. Complete the touch-layout editor interaction flow: drag buttons, preview the layout, reset to defaults, and keep edits within the safe area. The persisted position model is now shared by HUD rendering and hit-testing.
+2. Finish the launcher regression suite, including profile deletion, live resource download progress, custom touch positions and local mod discovery; resolve any failures before building.
+3. After the launcher work is complete, build and test an unsigned IPA on a physical iPhone. In-app .hmod import remains deferred for now.
 
 The selected-profile path audit is now implemented. Keep `Documents/resources` and Microsoft authentication/session storage shared. Legacy migration must copy only into empty destinations and must never overwrite or delete the original data.
