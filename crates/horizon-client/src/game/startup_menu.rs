@@ -142,13 +142,12 @@ impl StartupMenu {
             self.resource_install_status = Some("Ресурсы уже установлены. Перезапустите приложение.".into());
             return;
         }
-        // Options.resources is resolved from the app's Documents/resources
-        // before the profile working directory is activated. Install the
-        // shared client resources beside instances/, not inside one profile.
-        let resources_parent = match std::env::current_dir() {
-            Ok(path) => path,
-            Err(error) => {
-                self.resource_install_status = Some(format!("Не удалось открыть хранилище приложения: {error}"));
+        // self.root is the shared Documents/resources path. Do not use
+        // current_dir(): the profile manager changes it to instances/<id>/.
+        let resources_parent = match self.root.parent() {
+            Some(path) => path.to_path_buf(),
+            None => {
+                self.resource_install_status = Some("Не удалось определить общую папку ресурсов.".into());
                 return;
             }
         };
