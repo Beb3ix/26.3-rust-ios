@@ -75,7 +75,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          app="Payload/26.3 Rust iOS.app"
+          app="Payload/Horizon Launcher iOS.app"
           mkdir -p "$app"
           cp target/aarch64-apple-ios/release/horizon-client "$app/"
           app_version="$RELEASE_VERSION"
@@ -89,14 +89,14 @@ jobs:
           sips -z 152 152 "$icon" --out "$app/AppIcon76x76@2x.png" >/dev/null
           sips -z 167 167 "$icon" --out "$app/AppIcon83.5x83.5@2x.png" >/dev/null
           codesign --force --sign - "$app"
-          zip -qry "26.3-Rust-iOS.ipa" Payload
-          test -s "26.3-Rust-iOS.ipa"
-          ls -lh "26.3-Rust-iOS.ipa"
+          zip -qry "Horizon-Launcher-iOS.ipa" Payload
+          test -s "Horizon-Launcher-iOS.ipa"
+          ls -lh "Horizon-Launcher-iOS.ipa"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: 26.3-Rust-iOS-unsigned-IPA
+          name: Horizon-Launcher-iOS-unsigned-IPA
           path: 26.3-Rust-iOS.ipa
           if-no-files-found: error
           retention-days: 14
@@ -111,9 +111,9 @@ jobs:
           set -euo pipefail
           tag="v${RELEASE_VERSION}"
           cat > release-notes.md <<'NOTES'
-          ## 26.3 Rust iOS 1.0.1
+          ## Horizon Launcher iOS
 
-          First public iOS build of the independent 26.3 Rust iOS project.
+          First public iOS build of the independent Horizon Launcher iOS project.
 
           ### What's included
           - iOS arm64 client build targeting iOS 15 and later.
@@ -125,9 +125,9 @@ jobs:
           - App identity, icon, project branding and developer credits.
 
           ### Installation
-          Download `26.3-Rust-iOS.ipa` below. This IPA is **unsigned for App Store distribution**; sign it with your own supported sideloading method and certificate before installing.
+          Download `Horizon-Launcher-iOS.ipa` below. This IPA is **unsigned for App Store distribution**; sign it with your own supported sideloading method and certificate before installing.
 
           ### Important
           The CI build and IPA packaging succeeded. Installation and runtime behavior have not yet been verified on a physical iPhone. You must provide your own legally obtained Minecraft: Java Edition resources and Microsoft account for authenticated online-mode servers.
           NOTES
-          gh release create "$tag" "26.3-Rust-iOS.ipa" --title "26.3 Rust iOS $RELEASE_VERSION" --notes-file release-notes.md --target "$GITHUB_SHA"
+          gh release create "$tag" "26.3-Rust-iOS.ipa" --title "Horizon Launcher iOS $RELEASE_VERSION" --notes-file release-notes.md --target "$GITHUB_SHA"
