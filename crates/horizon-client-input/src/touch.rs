@@ -469,9 +469,10 @@ impl TouchControls {
 
     /// A button is held (drawn highlighted).
     pub fn held(&self, button: TouchButton) -> bool {
-        self.fingers
-            .values()
-            .any(|r| matches!(r, Role::Button(b, _) if *b == button))
+        self.editor_finger.is_some_and(|(_, selected)| selected == button)
+            || self.fingers
+                .values()
+                .any(|r| matches!(r, Role::Button(b, _) if *b == button))
     }
 
     /// This frame's controls; the turn, taps and slot changes since the last are taken.
