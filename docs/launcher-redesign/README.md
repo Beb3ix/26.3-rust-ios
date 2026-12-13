@@ -6,7 +6,7 @@ Stable baseline: `main` / release `v1.0.1`
 
 ## Product direction
 
-Turn the current one-screen iOS game app into a small mobile launcher that owns the app navigation and starts the existing game runtime. The first release of this redesign supports the currently integrated Minecraft Java 26.3 runtime only. A version picker may display supported versions, but must not imply that other versions can run until compatible runtimes and preparation paths exist.
+Turn the current one-screen iOS game app into a profile-first mobile launcher. The primary object is a named game instance with its own Minecraft version, mod selections, worlds, resource packs, shader packs and settings. The player creates or duplicates a profile, configures it, saves it and launches that exact profile. The first release supports Minecraft Java 26.3 only; unsupported versions must be rejected until compatible runtimes and preparation paths exist.
 
 ## Non-negotiable constraints
 
@@ -30,9 +30,10 @@ Turn the current one-screen iOS game app into a small mobile launcher that owns 
 ## Target app structure
 
 - **App shell:** app lifecycle, navigation, safe areas, shared design system.
-- **Launcher UI:** Home / Play, Versions, Accounts, Settings, Touch Controls.
+- **Launcher UI:** Home / Play, Builds (profile list and editor), Accounts, Settings and Touch Controls; the mod catalogue lives inside the selected profile.
 - **Runtime adapter:** a narrow interface for checking availability, preparing required files, starting and stopping the current game runtime, and returning errors/status.
 - **Game runtime:** the existing 26.3 Rust client, kept as a separate subsystem.
+- **Profile storage:** versioned manifests and isolated per-profile data directories; preserve shared prepared resources and existing account state.
 - **Settings storage:** versioned, validated local preferences; migrate existing game settings rather than overwriting them.
 - **Diagnostics:** startup errors, runtime logs, frame-time and memory measurements without collecting personal data by default.
 
@@ -44,11 +45,11 @@ Turn the current one-screen iOS game app into a small mobile launcher that owns 
 - Decide the iOS UI technology after confirming deployment target, existing dependencies and integration constraints.
 - Exit criteria: an agreed app-shell/runtime boundary and a reproducible CI build from this branch.
 
-### M1 — Launcher shell (first implementation)
+### M1 — Profile-first launcher shell
 - Add a native iOS launcher entry screen before starting the game.
-- Add navigation: Play, Versions, Accounts, Settings, Controls.
-- Show 26.3 as the only available runtime and label unsupported versions clearly.
-- Add a Play action that invokes the existing runtime without changing its authentication or resource checks.
+- Add a profile list with create, duplicate, select and edit flows.
+- Show Minecraft Java 26.3 as the only available runtime and reject unsupported versions.
+- Add a Play action that invokes the existing runtime with the selected profile's data paths, without changing authentication or resource checks.
 - Add a safe return path from the game to the launcher only if the current window/lifecycle architecture supports it reliably.
 - Exit criteria: launcher opens on device; Play starts the existing game; no regression to current game launch.
 
@@ -66,12 +67,12 @@ Turn the current one-screen iOS game app into a small mobile launcher that owns 
 - Benchmark on a repeatable scene and record device, render distance, frame time, memory and thermal behavior.
 - Exit criteria: measurable before/after results and no regression in default settings.
 
-### M4 — Version management foundation
-- Define a runtime manifest and compatibility contract.
+### M4 — Profile and version management
+- Define and migrate the versioned profile manifest.
 - Initially register only the existing 26.3 runtime.
-- Separate UI version entries from actually installable/launchable runtimes.
-- Add other versions only when a compatible runtime, protocol/assets path, preparation logic and tests exist.
-- Exit criteria: version selection cannot start an incompatible or nonexistent runtime.
+- Keep shared prepared resources separate from per-profile saves, settings and content.
+- Add other Minecraft versions only when a compatible runtime, protocol/assets path, preparation logic and tests exist.
+- Exit criteria: profile selection starts the exact profile and cannot launch an incompatible or nonexistent runtime.
 
 ### M5 — Release
 - Run touch/account/runtime tests and build unsigned IPA from this branch.
