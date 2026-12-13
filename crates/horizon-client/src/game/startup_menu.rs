@@ -62,6 +62,8 @@ pub(super) struct StartupMenu {
     profile_name_mode: ProfileNameMode,
     profile_error: Option<String>,
     pending_delete_profile: Option<String>,
+    pending_mod_toggle: Option<String>,
+    mod_details_scroll: usize,
     local_mods: Vec<horizon_client::mod_list::LocalMod>,
     local_mods_profile: Option<String>,
     local_mod_scroll: usize,
@@ -77,6 +79,7 @@ pub(super) struct StartupMenu {
 impl StartupMenu {
     fn refresh_local_mods(&mut self, settings: &Settings) {
         let Some(id) = self.selected_profile.clone() else {
+            self.pending_mod_toggle = None;
             self.local_mods.clear();
             self.local_mods_profile = None;
             self.local_mod_scroll = 0;
@@ -91,6 +94,8 @@ impl StartupMenu {
             .unwrap_or_default();
         self.local_mods_profile = Some(id);
         self.local_mod_scroll = 0;
+        self.pending_mod_toggle = None;
+        self.mod_details_scroll = 0;
     }
 
     fn start_resource_install(&mut self) {
