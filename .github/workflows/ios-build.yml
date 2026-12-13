@@ -12,6 +12,7 @@ on:
       - "crates/**"
       - "packaging/ios/**"
       - "docs/media/brand/icon-1024.png"
+      - ".github/workflows/ios-build.yml"
   pull_request:
     paths:
       - "Cargo.toml"
@@ -19,6 +20,7 @@ on:
       - "crates/**"
       - "packaging/ios/**"
       - "docs/media/brand/icon-1024.png"
+      - ".github/workflows/ios-build.yml"
   workflow_dispatch:
     inputs:
       release_version:
@@ -68,6 +70,9 @@ jobs:
 
       - name: Run account tests
         run: cargo test --locked -p horizon-account
+
+      - name: Run launcher model tests
+        run: cargo test --locked -p horizon-client --no-default-features launcher::tests
 
       - name: Build iOS client
         run: cargo build --release --locked --target aarch64-apple-ios -p horizon-client --bin horizon-client --no-default-features --features audio
