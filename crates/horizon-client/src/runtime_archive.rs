@@ -445,6 +445,59 @@ mod tests {
         let _ = fs::remove_dir_all(temp);
     }
 
+    #[test]
+    fn restarts_cleanly_when_server_ignores_range() {
+        use std::{net::TcpListener, thread};
+
+        let payload = b"complete runtime archive payload";
+        let expected_hash = format!("{:x}", Sha256::digest(payload));
+        let temp = temporary_test_dir("range-ignored");
+        let partial = temp.join("runtime.zip.part");
+        fs::write(&partial, b"old partial").unwrap();
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server_payload = payload.to_vec();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut byte = [0u8; 1];
+            while !request.ends_with(b"\r\n\r\n") {
+                stream.read_exact(&mut byte).unwrap();
+                request.push(byte[0]);
+            }
+            let request = String::from_utf8_lossy(&request);
+            assert!(request.lines().any(|line| line.eq_ignore_ascii_case("Range: bytes=11-")));
+            let header = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                server_payload.len()
+            );
+            stream.write_all(header.as_bytes()).unwrap();
+            stream.write_all(&server_payload).unwrap();
+        });
+
+        let url = format!("http://{address}/runtime.zip");
+        download_archive_with_expected(
+            &url,
+            &partial,
+            payload.len() as u64,
+            &expected_hash,
+            &mut |_, _| {},
+        ).unwrap();
+        server.join().unwrap();
+
+        assert_eq!(fs::read(&partial).unwrap(), payload);
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
+    fn rejects_incorrect_content_ranges() {
+        assert!(is_expected_content_range("bytes 100-999/1000", 100, 1000));
+        assert!(!is_expected_content_range("bytes 99-999/1000", 100, 1000));
+        assert!(!is_expected_content_range("bytes 100-998/1000", 100, 1000));
+        assert!(!is_expected_content_range("bytes 100-999/1001", 100, 1000));
+    }
+
     fn release_constants_are_consistent() {
         assert_eq!(ARCHIVE_ASSET, "26.3.3.zip");
         assert_eq!(ARCHIVE_SIZE, 895_192_012);
