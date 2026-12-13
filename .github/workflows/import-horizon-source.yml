@@ -24,7 +24,8 @@ jobs:
 
       - name: Download Horizon source snapshot
         run: |
-          git clone --depth 1 --branch main https://github.com/Obemestandoff2-ai/horizon-ios-reborn.git /tmp/horizon-source
+          git clone https://github.com/Obemestandoff2-ai/horizon-ios-reborn.git /tmp/horizon-source
+          git -C /tmp/horizon-source checkout cf79cec19344e4c358ddd5372941d17420be8d78
 
       - name: Replace destination contents with source snapshot
         run: |
