@@ -26,6 +26,11 @@ enum ProfileNameMode {
     OfflineName,
 }
 
+enum ResourceInstallMessage {
+    Progress { downloaded: u64, total: u64 },
+    Finished(Result<u64, String>),
+}
+
 #[derive(Default)]
 pub(super) struct StartupMenu {
     title: Option<Title>,
@@ -59,7 +64,7 @@ pub(super) struct StartupMenu {
     account_sign_in: Option<horizon_account::SignIn>,
     #[cfg(target_os = "ios")]
     account_error: Option<String>,
-    resource_install: Option<Receiver<std::result::Result<u64, String>>>,
+    resource_install: Option<Receiver<ResourceInstallMessage>>,
     resource_install_status: Option<String>,
     resource_restart_required: bool,
 }
@@ -90,8 +95,14 @@ impl StartupMenu {
         };
         let (sender, receiver) = std::sync::mpsc::channel();
         match std::thread::Builder::new().name("horizon-resource-install".into()).spawn(move || {
-            let result = horizon_client::runtime_archive::install_pinned_github_release_resources(resources_parent);
-            let _ = sender.send(result);
+            let progress_sender = sender.clone();
+            let result = horizon_client::runtime_archive::install_pinned_github_release_resources_with_progress(
+                resources_parent,
+                move |downloaded, total| {
+                    let _ = progress_sender.send(ResourceInstallMessage::Progress { downloaded, total });
+                },
+            );
+            let _ = sender.send(ResourceInstallMessage::Finished(result));
         }) {
             Ok(handle) => {
                 self.resource_install = Some(receiver);
@@ -105,17 +116,37 @@ impl StartupMenu {
     }
 
     fn poll_resource_install(&mut self) {
-        let result = self.resource_install.as_ref().and_then(|receiver| match receiver.try_recv() {
-            Ok(result) => Some(result),
-            Err(std::sync::mpsc::TryRecvError::Disconnected) => Some(Err("Установщик завершился неожиданно.".into())),
-            Err(std::sync::mpsc::TryRecvError::Empty) => None,
-        });
-        if let Some(result) = result {
+        let mut finished = None;
+        if let Some(receiver) = self.resource_install.as_ref() {
+            loop {
+                match receiver.try_recv() {
+                    Ok(ResourceInstallMessage::Progress { downloaded, total }) => {
+                        let mib = 1024.0 * 1024.0;
+                        let percent = if total == 0 { 0.0 } else { downloaded as f64 * 100.0 / total as f64 };
+                        self.resource_install_status = Some(format!(
+                            "Загрузка ресурсов: {percent:.1}% · {:.0}/{:.0} МБ",
+                            downloaded as f64 / mib,
+                            total as f64 / mib,
+                        ));
+                    }
+                    Ok(ResourceInstallMessage::Finished(result)) => {
+                        finished = Some(result);
+                        break;
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                        finished = Some(Err("Установщик завершился неожиданно.".into()));
+                        break;
+                    }
+                    Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                }
+            }
+        }
+        if let Some(result) = finished {
             self.resource_install = None;
             self.resource_install_status = Some(match result {
                 Ok(_) => {
                     self.resource_restart_required = true;
-                    "Готово. Перезапустите приложение.".into()
+                    "Загрузка и установка завершены. Перезапустите приложение.".into()
                 }
                 Err(error) => format!("Ошибка: {}", error.chars().take(42).collect::<String>()),
             });
