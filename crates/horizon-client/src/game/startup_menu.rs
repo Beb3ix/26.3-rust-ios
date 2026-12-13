@@ -30,6 +30,8 @@ pub(super) struct StartupMenu {
     profiles: Vec<InstanceProfile>,
     selected_profile: Option<String>,
     profiles_open: bool,
+    /// First profile shown in the scrollable list.
+    profile_scroll: usize,
     profile_error: Option<String>,
 }
 
@@ -157,8 +159,7 @@ impl StartupMenu {
             Action::Create {
                 folder,
                 name,
-                seed,
-                creative,
+                seed,                creative,
                 options,
             } => PendingWorldEntry::Local {
                 folder,
@@ -317,8 +318,7 @@ impl Loading {
     }
     pub(super) fn apply_menu_settings(&mut self) {
         if let Some(renderer) = &mut self.renderer {
-            renderer.gamma = self.settings.gamma;
-            renderer.set_present_mode(self.settings.vsync, self.settings.horizon.present_mode);
+            renderer.gamma = self.settings.gamma;            renderer.set_present_mode(self.settings.vsync, self.settings.horizon.present_mode);
         }
         horizon_client::hud::GUI_SCALE.store(self.settings.gui_scale, Ordering::Relaxed);
         if let Some(gui) = &mut self.gui {
@@ -477,8 +477,7 @@ impl Loading {
                 self.menu.queue_entry(action, name);
             }
         }
-        self.save_menu_address();
-    }
+        self.save_menu_address();    }
 
     pub(super) fn menu_event(
         &mut self,
@@ -629,6 +628,16 @@ impl Loading {
                         self.menu.cursor,
                         amount,
                     );
+                } else if self.menu.profiles_open {
+                    let card_height = 54.0;
+                    let card_gap = 10.0;
+                    let visible = ((batch.height - 245.0).max(0.0) / (card_height + card_gap)).floor() as usize;
+                    let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
+                    if amount > 0.0 {
+                        self.menu.profile_scroll = self.menu.profile_scroll.saturating_sub(amount.ceil() as usize);
+                    } else if amount < 0.0 {
+                        self.menu.profile_scroll = self.menu.profile_scroll.saturating_add((-amount).ceil() as usize).min(max_scroll);
+                    }
                 } else if let Some(title) = &mut self.menu.title {
                     title.scroll_worlds(amount, self.menu.cursor, (batch.width, batch.height));
                 }
@@ -637,8 +646,7 @@ impl Loading {
                 if event.physical_key == PhysicalKey::Code(KeyCode::KeyP)
                     && !self.menu.options_open
                     && self.menu.win.is_none()
-                {
-                    self.menu.profiles_open = !self.menu.profiles_open;
+                {                    self.menu.profiles_open = !self.menu.profiles_open;
                 } else if event.physical_key == PhysicalKey::Code(KeyCode::F11) {
                     self.settings.fullscreen = !self.settings.fullscreen;
                     self.apply_menu_settings();
@@ -716,11 +724,14 @@ impl Loading {
         let card_height = 54.0;
         let card_gap = 10.0;
         if self.menu.cursor.1 >= list_top {
-            let index = ((self.menu.cursor.1 - list_top) / (card_height + card_gap)).floor() as usize;
+            let visible = ((height - 245.0).max(0.0) / (card_height + card_gap)).floor() as usize;
+            let row = ((self.menu.cursor.1 - list_top) / (card_height + card_gap)).floor() as usize;
+            let index = self.menu.profile_scroll + row;
             if self.menu.cursor.0 >= left
                 && self.menu.cursor.0 <= left + content_width
                 && index < self.menu.profiles.len()
-                && self.menu.cursor.1 < list_top + self.menu.profiles.len() as f32 * (card_height + card_gap)
+                && row < visible.max(1)
+                && self.menu.cursor.1 < list_top + visible.max(1) as f32 * (card_height + card_gap)
             {
                 let id = self.menu.profiles[index].id.clone();
                 if let Some(store) = &self.menu.profile_store {
@@ -795,10 +806,11 @@ impl Loading {
         let card_gap = 10.0;
         let list_top = 112.0;
         let visible = ((height - 245.0).max(0.0) / (card_height + card_gap)).floor() as usize;
-        for (index, profile) in self.menu.profiles.iter().take(visible.max(1)).enumerate() {
+        let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
+        let scroll = self.menu.profile_scroll.min(max_scroll);
+        for (index, profile) in self.menu.profiles.iter().skip(scroll).take(visible.max(1)).enumerate() {
             let y = list_top + index as f32 * (card_height + card_gap);
-            let selected = self.menu.selected_profile.as_deref() == Some(&profile.id);
-            let fill = if selected {
+            let selected = self.menu.selected_profile.as_deref() == Some(&profile.id);            let fill = if selected {
                 horizon_client::hud::rgba(39, 68, 105, 255)
             } else {
                 horizon_client::hud::rgba(27, 34, 47, 255)
@@ -831,7 +843,11 @@ impl Loading {
         batch.text(atlas, "Копия", clone_x + 12.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
         let continue_x = left + content_width * 2.0 / 3.0 + 6.0;
         batch.fill(atlas, continue_x, actions_y, action_width + 6.0, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
-        batch.text(atlas, "К меню", continue_x + 12.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        batch.text(atlas, "Продолжить", continue_x + 8.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        if self.menu.profiles.len() > visible.max(1) {
+            let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
+            batch.text(atlas, &hint, left + content_width - 112.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
+        }
         batch.text(atlas, "P — вернуться к сборкам", 28.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
         batch.text(atlas, "Миры и настройки выбранной сборки хранятся отдельно.", 28.0, height - 48.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
     }
@@ -957,8 +973,7 @@ mod tests {
             "queued entry draws loading progress"
         );
         release.send(()).unwrap();
-        worker.join().unwrap();
-        loading.poll_menu_resources().unwrap();
+        worker.join().unwrap();        loading.poll_menu_resources().unwrap();
         assert!(matches!(loading.loaded, Some(Err(ref error)) if error == "core failure"));
     }
 
