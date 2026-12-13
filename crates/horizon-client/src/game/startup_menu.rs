@@ -617,7 +617,7 @@ impl Loading {
                     && !self.menu.options_open
                     && self.menu.win.is_none()
                 {
-                    self.menu.profiles_open = true;
+                    self.menu.profiles_open = !self.menu.profiles_open;
                 } else if event.physical_key == PhysicalKey::Code(KeyCode::F11) {
                     self.settings.fullscreen = !self.settings.fullscreen;
                     self.apply_menu_settings();
@@ -691,7 +691,7 @@ impl Loading {
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
-        let list_top = 150.0;
+        let list_top = 112.0;
         let card_height = 54.0;
         let card_gap = 10.0;
         if self.menu.cursor.1 >= list_top {
@@ -735,8 +735,6 @@ impl Loading {
             } else if self.menu.selected_profile.is_some() {
                 self.menu.profiles_open = false;
                 self.menu.profile_error = None;
-                self.menu_action(event_loop, Action::Options);
-                self.menu.options_open = false;
             }
         }
     }
