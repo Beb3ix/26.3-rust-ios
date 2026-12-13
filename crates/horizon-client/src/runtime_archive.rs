@@ -106,7 +106,8 @@ where
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed),
     );
-    let zip_path = root.join(format!(".horizon-resources-{id}.zip.part"));
+    // Stable across attempts so a dropped connection or app restart can resume this exact archive.
+    let zip_path = root.join(".horizon-resources-26.3.zip.part");
     let stage = root.join(format!(".horizon-resources-{id}.staging"));
     let publish = root.join(format!(".horizon-resources-{id}.publish"));
     let target = root.join("resources");
