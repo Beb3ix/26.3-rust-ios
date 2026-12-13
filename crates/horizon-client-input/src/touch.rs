@@ -157,7 +157,13 @@ impl TouchLayout {
         }
     }
     /// Same as with(), with persisted custom button centers.
-    pub fn with_positions(width: f32, height: f32, insets: [f32; 3], scale: f32, positions: [Option<[f32; 2]>; 10]) -> Self {
+    pub fn with_positions(
+        width: f32,
+        height: f32,
+        insets: [f32; 3],
+        scale: f32,
+        positions: [Option<[f32; 2]>; 10],
+    ) -> Self {
         let mut layout = Self::with(width, height, insets, scale);
         layout.positions = positions;
         layout
@@ -398,7 +404,9 @@ impl TouchControls {
         if self.editor_finger.is_some() {
             return None;
         }
-        let button = TouchButton::ALL.into_iter().find(|button| self.layout.button(*button).contains(at))?;
+        let button = TouchButton::ALL
+            .into_iter()
+            .find(|button| self.layout.button(*button).contains(at))?;
         let rect = self.layout.button(button);
         self.editor_offset = [at[0] - rect.x - rect.w / 2.0, at[1] - rect.y - rect.h / 2.0];
         self.editor_finger = Some((id, button));
@@ -408,10 +416,13 @@ impl TouchControls {
     /// The selected control's new normalized center while dragging.
     pub fn editor_move(&self, id: u64, at: [f32; 2]) -> Option<(TouchButton, [f32; 2])> {
         let (finger, button) = self.editor_finger?;
-        (finger == id).then_some((button, [
-            ((at[0] - self.editor_offset[0]) / self.layout.width.max(1.0)).clamp(0.0, 1.0),
-            ((at[1] - self.editor_offset[1]) / self.layout.height.max(1.0)).clamp(0.0, 1.0),
-        ]))
+        (finger == id).then_some((
+            button,
+            [
+                ((at[0] - self.editor_offset[0]) / self.layout.width.max(1.0)).clamp(0.0, 1.0),
+                ((at[1] - self.editor_offset[1]) / self.layout.height.max(1.0)).clamp(0.0, 1.0),
+            ],
+        ))
     }
 
     /// Finish dragging a control.
