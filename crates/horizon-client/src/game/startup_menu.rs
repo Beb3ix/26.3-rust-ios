@@ -886,7 +886,8 @@ impl Loading {
             return;
         }
         let actions_y = height - 104.0;
-        if self.menu.cursor.1 >= actions_y
+        if self.menu.launcher_page == LauncherPage::Builds
+            && self.menu.cursor.1 >= actions_y
             && self.menu.cursor.1 <= actions_y + 52.0
             && self.menu.cursor.0 >= left
             && self.menu.cursor.0 <= left + content_width
