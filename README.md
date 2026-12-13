@@ -105,7 +105,8 @@ Minecraft 26.3 resource set. If it is missing, the launcher automatically downlo
 
 The first download is about 895 MB, and extraction needs additional free storage. Use a stable
 connection and keep enough free space available. If installation fails, the launcher shows an
-error; launch it again to retry or resume. Worlds, settings and mods remain in their selected
+error; launch it again to retry or resume. If the launcher is already open, use **Settings → Install
+Minecraft 26.3 resources** to retry manually. Worlds, settings and mods remain in their selected
 profile folders.
 
 ## Controls
