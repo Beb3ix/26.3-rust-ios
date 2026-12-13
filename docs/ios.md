@@ -36,8 +36,9 @@ Rust iOS target and Metal linkage, package the app, and install it on a physical
 - `Tab` maps to the player-list action.
 - The existing joystick, movement, hotbar and menu controls remain in place.
 
-These behaviors have source-level tests, but those tests have not yet been executed in this
-repository's CI.
+These behaviors have source-level tests. The repository's Rust CI now runs the
+`horizon-client-input` library test suite; the latest completed run passed. The iOS target
+compile check is tracked separately and does not constitute an IPA build.
 
 ## Runtime verification still required
 
