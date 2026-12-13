@@ -81,4 +81,4 @@ Turn the current one-screen iOS game app into a profile-first mobile launcher. T
 
 ## Immediate next engineering task
 
-Complete M0 by inspecting the iOS app lifecycle and the exact boundary where the game window is created. Then choose the smallest safe launcher shell implementation. Do not start by porting the desktop GPUI frontend or rewriting the game loop.
+The profile-first startup screen and profile working-directory handoff are now implemented. Continue with a path-consumer audit: find any absolute or app-global reads/writes for saves, settings, mods, resource packs and shader packs that bypass the selected profile. Keep `Documents/resources` and authentication/session storage shared. Add regression tests before migrating any legacy global data; migration must copy only into empty profile destinations and must never overwrite or delete the original.
