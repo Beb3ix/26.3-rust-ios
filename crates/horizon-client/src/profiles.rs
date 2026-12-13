@@ -292,6 +292,42 @@ impl ProfileStore {
         Ok(profile)
     }
 
+    /// Delete one profile without allowing the last playable profile to disappear.
+    /// If the selected profile is removed, select a remaining profile before deleting
+    /// its directory so the persisted selection never points at a missing instance.
+    pub fn delete(&self, id: &str) -> Result<Option<String>, String> {
+        let dir = self.profile_dir(id)?;
+        let metadata = fs::symlink_metadata(&dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?;
+        if metadata.file_type().is_symlink() || !metadata.is_dir() {
+            return Err("Refusing to delete a profile directory that is not a regular directory.".into());
+        }
+        let metadata_path = dir.join("profile.json");
+        let profile_metadata = fs::symlink_metadata(&metadata_path)
+            .map_err(|e| format!("{}: {e}", metadata_path.display()))?;
+        if profile_metadata.file_type().is_symlink() || !profile_metadata.is_file() {
+            return Err("Refusing to delete a profile with an unsafe profile manifest.".into());
+        }
+        self.get(id)?;
+        let profiles = self.list()?;
+        if profiles.len() <= 1 {
+            return Err("Нельзя удалить последнюю сборку.".into());
+        }
+
+        let selected = self.selected_id()?;
+        let replacement = if selected.as_deref() == Some(id) {
+            let next = profiles.iter().find(|profile| profile.id != id)
+                .ok_or_else(|| "Не найдена сборка для замены.".to_owned())?;
+            self.select(&next.id)?;
+            Some(next.id.clone())
+        } else {
+            selected
+        };
+
+        fs::remove_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        Ok(replacement)
+    }
+
     pub fn set_minecraft_version(&self, id: &str, version: &str) -> Result<InstanceProfile, String> {
         if !SUPPORTED_MINECRAFT_VERSIONS.contains(&version) {
             return Err(format!("Minecraft {version} is not supported. Available: {}.", SUPPORTED_MINECRAFT_VERSIONS.join(", ")));
@@ -454,6 +490,23 @@ mod tests {
         store.select(&profile.id).unwrap();
         let reopened = ProfileStore::new(&temp.0);
         assert_eq!(reopened.selected_id().unwrap(), Some(profile.id));
+    }
+
+    #[test]
+    fn delete_guards_last_profile_and_selects_replacement() {
+        let temp = TestDir::new();
+        let store = ProfileStore::new(&temp.0);
+        let first = store.create("First", "26.3").unwrap();
+        assert!(store.delete(&first.id).is_err());
+        assert!(store.profile_dir(&first.id).unwrap().exists());
+
+        let second = store.create("Second", "26.3").unwrap();
+        store.select(&first.id).unwrap();
+        let replacement = store.delete(&first.id).unwrap();
+        assert_eq!(replacement.as_deref(), Some(second.id.as_str()));
+        assert_eq!(store.selected_id().unwrap(), Some(second.id.clone()));
+        assert!(store.profile_dir(&second.id).unwrap().exists());
+        assert!(!store.profile_dir(&first.id).unwrap().exists());
     }
 
     #[test]
