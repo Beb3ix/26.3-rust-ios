@@ -1,0 +1,83 @@
+# 26.3 Rust iOS — Launcher Redesign
+
+Status: planning and architecture audit  
+Working branch: `launcher-redesign`  
+Stable baseline: `main` / release `v1.0.1`
+
+## Product direction
+
+Turn the current one-screen iOS game app into a small mobile launcher that owns the app navigation and starts the existing game runtime. The first release of this redesign supports the currently integrated Minecraft Java 26.3 runtime only. A version picker may display supported versions, but must not imply that other versions can run until compatible runtimes and preparation paths exist.
+
+## Non-negotiable constraints
+
+- Keep `main` and the published `v1.0.1` release unchanged while this work is developed.
+- Preserve the existing game renderer, touch input, Microsoft authentication, resource preparation and save data.
+- Do not copy the desktop launcher UI wholesale: `launcher/` is a separate GPUI desktop application and is explicitly excluded from the root Cargo workspace. GPUI is not an iOS UI implementation.
+- Do not claim multi-version support based on a UI selector alone.
+- Keep Mojang/Microsoft authentication and ownership checks intact. Obtain game resources only through the user's legitimate installation/account or official services.
+- Keep upstream Horizon attribution and applicable licenses.
+- Every user-facing setting must be connected to a real runtime setting before it is presented as functional.
+
+## Repository findings (2026-12-13)
+
+1. The iOS app currently packages `horizon-client` directly as the app executable in `packaging/ios/Info.plist` via `.github/workflows/ios-build.yml`.
+2. `crates/horizon-client/src/main.rs` immediately enters the game loop. There is no launcher navigation layer before gameplay.
+3. `crates/horizon-ios` currently wraps UIKit calls for links, pasteboard, haptics, alerts and GameController. It is not a general launcher UI layer.
+4. Touch input and HUD layout live in `crates/horizon-client-input/src/touch.rs` and `crates/horizon-client/src/game/touch.rs`. Existing settings include button scale, but a full drag-and-drop layout editor is not yet established by this audit.
+5. `launcher/` contains a substantial desktop launcher built with GPUI, but it has its own Cargo workspace and is excluded from the root workspace. It is a useful reference for product flows and backend logic, not a directly reusable iOS frontend.
+6. The current IPA workflow path filters include root Cargo files, `crates/**`, iOS packaging and the app icon. Changes under `launcher/**` or `docs/launcher-redesign/**` alone will not trigger the iOS build. Update the workflow filters when actual launcher code is added.
+
+## Target app structure
+
+- **App shell:** app lifecycle, navigation, safe areas, shared design system.
+- **Launcher UI:** Home / Play, Versions, Accounts, Settings, Touch Controls.
+- **Runtime adapter:** a narrow interface for checking availability, preparing required files, starting and stopping the current game runtime, and returning errors/status.
+- **Game runtime:** the existing 26.3 Rust client, kept as a separate subsystem.
+- **Settings storage:** versioned, validated local preferences; migrate existing game settings rather than overwriting them.
+- **Diagnostics:** startup errors, runtime logs, frame-time and memory measurements without collecting personal data by default.
+
+## Milestones
+
+### M0 — Architecture and build baseline
+- Map the iOS entry point, app lifecycle, game launch path, settings and resource preparation.
+- Record build workflow triggers and ensure launcher changes will be tested.
+- Decide the iOS UI technology after confirming deployment target, existing dependencies and integration constraints.
+- Exit criteria: an agreed app-shell/runtime boundary and a reproducible CI build from this branch.
+
+### M1 — Launcher shell (first implementation)
+- Add a native iOS launcher entry screen before starting the game.
+- Add navigation: Play, Versions, Accounts, Settings, Controls.
+- Show 26.3 as the only available runtime and label unsupported versions clearly.
+- Add a Play action that invokes the existing runtime without changing its authentication or resource checks.
+- Add a safe return path from the game to the launcher only if the current window/lifecycle architecture supports it reliably.
+- Exit criteria: launcher opens on device; Play starts the existing game; no regression to current game launch.
+
+### M2 — Touch layout editor
+- Define a serializable touch-layout model with schema version and defaults.
+- Add edit mode, drag handles, reset, scale/opacity controls and presets.
+- Validate safe-area bounds and prevent overlapping critical controls.
+- Connect the model to both HUD drawing and input hit-testing (one source of truth).
+- Exit criteria: custom layout survives app restart and controls still hit the correct actions.
+
+### M3 — Graphics and performance
+- Audit existing graphics settings before adding controls.
+- Expose only settings that map to real renderer options.
+- Add FPS/frame-time diagnostics and memory-pressure handling; do not claim direct CPU temperature readings on iOS.
+- Benchmark on a repeatable scene and record device, render distance, frame time, memory and thermal behavior.
+- Exit criteria: measurable before/after results and no regression in default settings.
+
+### M4 — Version management foundation
+- Define a runtime manifest and compatibility contract.
+- Initially register only the existing 26.3 runtime.
+- Separate UI version entries from actually installable/launchable runtimes.
+- Add other versions only when a compatible runtime, protocol/assets path, preparation logic and tests exist.
+- Exit criteria: version selection cannot start an incompatible or nonexistent runtime.
+
+### M5 — Release
+- Run touch/account/runtime tests and build unsigned IPA from this branch.
+- Test install, launch, return-to-launcher, authentication, resource preparation, touch editor and settings on a physical iPhone.
+- Publish a new release only after explicit approval and successful device verification.
+
+## Immediate next engineering task
+
+Complete M0 by inspecting the iOS app lifecycle and the exact boundary where the game window is created. Then choose the smallest safe launcher shell implementation. Do not start by porting the desktop GPUI frontend or rewriting the game loop.
