@@ -928,6 +928,11 @@ impl Loading {
                     && event.physical_key == PhysicalKey::Code(KeyCode::Escape)
                 {
                     self.menu.pending_delete_profile = None;
+                } else if self.menu.pending_mod_toggle.is_some()
+                    && event.physical_key == PhysicalKey::Code(KeyCode::Escape)
+                {
+                    self.menu.pending_mod_toggle = None;
+                    self.menu.mod_details_scroll = 0;
                 } else if self.menu.profiles_open && self.menu.profile_name_edit.is_some() {
                     self.profile_name_key(&event);
                 } else if !self.menu.options_open
