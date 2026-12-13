@@ -45,6 +45,7 @@ Profile metadata is versioned with `schema_version`. IDs are generated independe
 - persistent selected-profile ID in `selected-instance`;
 - profile selection survives app restarts.
 - validation of profile schema, IDs, names, runtime and mod identifiers;
+- safe path helpers for the profile working directory, `options.txt`, `saves/` and `mods/`; arbitrary path names and missing profile IDs are rejected;
 - unit tests for persistence, unsupported versions, cloning and isolation.
 
 The module is exported from `horizon_client::profiles`. The iOS workflow runs its unit tests.
@@ -53,7 +54,7 @@ The module is exported from `horizon_client::profiles`. The iOS workflow runs it
 
 The first profile-manager screen is now integrated into the existing startup UI and renderer. It lists profiles, marks the selected profile, creates another profile, and opens the existing game title screen. Touches are routed through the existing iOS touch-to-pointer path. Press `P` on the title screen to return to the profile manager.
 
-The selected profile is persisted, but the game still launches using the existing global working directory. The screen explicitly identifies this limitation; profile-specific worlds/settings/mod paths are not yet active. Do not treat this UI milestone as completed instance isolation.
+The selected profile is persisted, and the profile model now exposes validated paths for its working directory, `options.txt`, `saves/` and `mods/`. These are model-level APIs only: the game still launches using the existing global working directory. The screen explicitly identifies this limitation; profile-specific worlds/settings/mod paths are not yet active. Do not treat this as completed instance isolation.
 
 Do not switch the process working directory to a profile until resource discovery, authentication/session storage, existing Documents data and save migration are handled explicitly. The current iOS resource preparation expects shared resources at `Documents/resources`; profile isolation must not accidentally hide them.
 
