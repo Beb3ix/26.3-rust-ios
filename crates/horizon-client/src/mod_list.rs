@@ -77,6 +77,38 @@ pub fn discover_local(dir: &Path, selection: &ModList) -> Vec<LocalMod> {
     let mut found = Vec::new();
     for path in find(dir) {
         let file_name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let metadata = match fs::symlink_metadata(&path) {
+            Ok(metadata) if !metadata.file_type().is_symlink() && (metadata.is_file() || metadata.is_dir()) => metadata,
+            Ok(_) => {
+                found.push(LocalMod {
+                    id: None,
+                    title: file_name.clone(),
+                    version: None,
+                    description: String::new(),
+                    file_name,
+                    side: "Неизвестно".into(),
+                    capabilities: Vec::new(),
+                    enabled: false,
+                    problem: Some("Символические ссылки и специальные файлы не поддерживаются.".into()),
+                });
+                continue;
+            }
+            Err(error) => {
+                found.push(LocalMod {
+                    id: None,
+                    title: file_name.clone(),
+                    version: None,
+                    description: String::new(),
+                    file_name,
+                    side: "Неизвестно".into(),
+                    capabilities: Vec::new(),
+                    enabled: false,
+                    problem: Some(format!("Не удалось проверить файл: {error}")),
+                });
+                continue;
+            }
+        };
+        let _ = metadata;
         match Package::read(&path) {
             Ok(package) => {
                 let manifest = package.manifest;
@@ -260,6 +292,21 @@ api = "0.1"
         assert!(broken.id.is_none());
         assert!(broken.problem.is_some());
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn refuses_symlinked_local_mod_packages() {
+        use std::os::unix::fs::symlink;
+        let dir = temp_mod_dir();
+        let outside = temp_mod_dir();
+        write_mod(&outside, "outside.hmod", "outside", "Outside");
+        symlink(outside.join("outside.hmod"), dir.join("linked.hmod")).unwrap();
+        let found = discover_local(&dir, &ModList::default());
+        assert_eq!(found.len(), 1);
+        assert!(found[0].problem.as_deref().is_some_and(|error| error.contains("Символические ссылки")));
+        let _ = fs::remove_dir_all(dir);
+        let _ = fs::remove_dir_all(outside);
     }
 
     #[test]
