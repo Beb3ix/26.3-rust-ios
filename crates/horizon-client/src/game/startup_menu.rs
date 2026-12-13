@@ -877,14 +877,28 @@ impl Loading {
                         amount,
                     );
                 } else if self.menu.profiles_open && self.menu.launcher_page == LauncherPage::Mods {
-                    let row_height = 72.0;
-                    let row_gap = 8.0;
-                    let visible = ((batch.height - 232.0).max(0.0) / (row_height + row_gap)).floor() as usize;
-                    let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
-                    if amount > 0.0 {
-                        self.menu.local_mod_scroll = self.menu.local_mod_scroll.saturating_sub(amount.ceil() as usize);
-                    } else if amount < 0.0 {
-                        self.menu.local_mod_scroll = self.menu.local_mod_scroll.saturating_add((-amount).ceil() as usize).min(max_scroll);
+                    if let Some(id) = self.menu.pending_mod_toggle.as_deref() {
+                        if let Some(item) = self.menu.local_mods.iter().find(|item| item.id.as_deref() == Some(id)) {
+                            let content_width = (batch.width - 40.0).clamp(280.0, 560.0);
+                            let lines = local_mod_detail_lines(item, &self.gui.atlas, content_width - 24.0);
+                            let visible = ((batch.height - 226.0).max(0.0) / 12.0).floor() as usize;
+                            let max_scroll = lines.len().saturating_sub(visible.max(1));
+                            if amount > 0.0 {
+                                self.menu.mod_details_scroll = self.menu.mod_details_scroll.saturating_sub(amount.ceil() as usize);
+                            } else if amount < 0.0 {
+                                self.menu.mod_details_scroll = self.menu.mod_details_scroll.saturating_add((-amount).ceil() as usize).min(max_scroll);
+                            }
+                        }
+                    } else {
+                        let row_height = 72.0;
+                        let row_gap = 8.0;
+                        let visible = ((batch.height - 232.0).max(0.0) / (row_height + row_gap)).floor() as usize;
+                        let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
+                        if amount > 0.0 {
+                            self.menu.local_mod_scroll = self.menu.local_mod_scroll.saturating_sub(amount.ceil() as usize);
+                        } else if amount < 0.0 {
+                            self.menu.local_mod_scroll = self.menu.local_mod_scroll.saturating_add((-amount).ceil() as usize).min(max_scroll);
+                        }
                     }
                 } else if self.menu.profiles_open && self.menu.launcher_page == LauncherPage::Builds {
                     let card_height = 54.0;
