@@ -144,6 +144,12 @@ impl StartupMenu {
             self.resource_install_status = Some("Ресурсы уже установлены. Перезапустите приложение.".into());
             return;
         }
+        if self.resources_root.join("horizon-resources.json").is_file()
+            && self.resources_root.join("block-behaviours.json").is_file()
+        {
+            self.resource_install_status = Some("Игровые ресурсы Minecraft 26.3 уже установлены.".into());
+            return;
+        }
         // self.root is the shared Documents/resources path. Do not use
         // current_dir(): the profile manager changes it to instances/<id>/.
         let resources_parent = match self.resources_root.parent() {
