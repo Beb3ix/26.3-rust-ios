@@ -15874,15 +15874,16 @@ pub fn run() -> Result<()> {
     horizon_client::spans::enable(options.spikes.is_some());
     let vanilla_root = options.resources.clone();
     let early_settings = Settings::load(&std::env::current_dir()?.join("options.txt"));
-    if synchronous_startup(&options) {
-        // Automated iOS runs do not create the interactive loading window, so
-        // retain the direct preflight path for those non-interactive launches.
-        #[cfg(target_os = "ios")]
-        if options.execution_role.is_client() {
-            ensure_ios_runtime_resources(&options.resources)?;
-        }
-    } else {
+    // Ordinary iOS launches always go through run_loading(): its event loop
+    // creates the loading window before spawn_loader downloads/extracts resources.
+    if !synchronous_startup(&options) {
         return run_loading(options, early_settings, vanilla_root, None, started);
+    }
+    // Automated iOS runs do not create the interactive loading window, so
+    // retain the direct preflight path for those non-interactive launches.
+    #[cfg(target_os = "ios")]
+    if options.execution_role.is_client() {
+        ensure_ios_runtime_resources(&options.resources)?;
     }
     // "Playing Horizon" on Discord: never for a server; an automated run only talks to a test's fake Discord.
     if options.dedicated.is_none() {
