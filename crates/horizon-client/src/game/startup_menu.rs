@@ -105,8 +105,8 @@ impl StartupMenu {
         if let Some(result) = result {
             self.resource_install = None;
             self.resource_install_status = Some(match result {
-                Ok(bytes) => format!("Ресурсы установлены ({bytes} байт). Перезапустите приложение, чтобы применить их."),
-                Err(error) => format!("Ошибка установки ресурсов: {error}"),
+                Ok(_) => "Готово. Перезапустите приложение.".into(),
+                Err(error) => format!("Ошибка: {}", error.chars().take(42).collect::<String>()),
             });
         }
     }
@@ -1188,7 +1188,7 @@ impl Loading {
         batch.text(atlas, "УПРАВЛЕНИЕ СБОРКАМИ", left + (content_width - HudBatch::text_width(atlas, "УПРАВЛЕНИЕ СБОРКАМИ")) / 2.0,
             button_y + 101.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
         batch.fill(atlas, left, button_y + 132.0, content_width, 48.0, horizon_client::hud::rgba(39, 105, 78, 255));
-        batch.text(atlas, "УСТАНОВИТЬ / ОБНОВИТЬ РЕСУРСЫ", left + (content_width - HudBatch::text_width(atlas, "УСТАНОВИТЬ / ОБНОВИТЬ РЕСУРСЫ")) / 2.0,
+        batch.text(atlas, "УСТАНОВИТЬ РЕСУРСЫ", left + (content_width - HudBatch::text_width(atlas, "УСТАНОВИТЬ / ОБНОВИТЬ РЕСУРСЫ")) / 2.0,
             button_y + 161.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
         if let Some(status) = &self.menu.resource_install_status {
             batch.text(atlas, status, left, height - 112.0,
