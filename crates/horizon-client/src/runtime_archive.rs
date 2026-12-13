@@ -87,7 +87,11 @@ fn install_archive(url: &str, data_dir: &Path) -> Result<u64, String> {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos();
-    let id = format!("{}-{timestamp}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed));
+    let id = format!(
+        "{}-{timestamp}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed),
+    );
     let zip_path = root.join(format!(".horizon-resources-{id}.zip.part"));
     let stage = root.join(format!(".horizon-resources-{id}.staging"));
     let publish = root.join(format!(".horizon-resources-{id}.publish"));
