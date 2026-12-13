@@ -157,6 +157,19 @@ fn download_archive<F>(url: &str, zip_path: &Path, on_progress: &mut F) -> Resul
 where
     F: FnMut(u64, u64),
 {
+    download_archive_with_expected(url, zip_path, ARCHIVE_SIZE, ARCHIVE_SHA256, on_progress)
+}
+
+fn download_archive_with_expected<F>(
+    url: &str,
+    zip_path: &Path,
+    expected_size: u64,
+    expected_sha256: &str,
+    on_progress: &mut F,
+) -> Result<(), String>
+where
+    F: FnMut(u64, u64),
+{
     let mut existing = match fs::symlink_metadata(zip_path) {
         Ok(metadata) if metadata.file_type().is_symlink() => {
             return Err("Временный архив является символической ссылкой.".into());
@@ -169,7 +182,7 @@ where
         Err(error) => return Err(format!("Проверка частичного архива: {error}")),
     };
 
-    if existing > ARCHIVE_SIZE {
+    if existing > expected_size {
         fs::remove_file(zip_path).map_err(|e| format!("Удаление повреждённого частичного архива: {e}"))?;
         existing = 0;
     }
@@ -190,10 +203,10 @@ where
         if read_total != existing {
             return Err("Размер частичного архива изменился во время проверки.".into());
         }
-        if existing == ARCHIVE_SIZE {
+        if existing == expected_size {
             let actual = format!("{:x}", hash.clone().finalize());
-            if actual.eq_ignore_ascii_case(ARCHIVE_SHA256) {
-                on_progress(ARCHIVE_SIZE, ARCHIVE_SIZE);
+            if actual.eq_ignore_ascii_case(expected_sha256) {
+                on_progress(expected_size, expected_size);
                 return Ok(());
             }
             fs::remove_file(zip_path)
@@ -203,7 +216,7 @@ where
         }
     }
 
-    on_progress(existing, ARCHIVE_SIZE);
+    on_progress(existing, expected_size);
     let mut request = ureq::get(url)
         .set("Accept", "application/octet-stream")
         .set("User-Agent", "Horizon-Launcher-iOS");
@@ -216,7 +229,7 @@ where
     let append = if existing > 0 && status == 206 {
         let content_range = response.header("Content-Range")
             .ok_or("Сервер не сообщил Content-Range для продолжения загрузки.")?;
-        if !is_expected_content_range(content_range, existing, ARCHIVE_SIZE) {
+        if !is_expected_content_range(content_range, existing, expected_size) {
             return Err("Сервер вернул некорректный диапазон при продолжении загрузки.".into());
         }
         true
@@ -229,7 +242,7 @@ where
         return Err(format!("Сервер вернул HTTP {status} вместо полного файла или диапазона."));
     };
 
-    let expected_response = ARCHIVE_SIZE - existing;
+    let expected_response = expected_size - existing;
     if let Some(length) = response.header("Content-Length")
         && length.parse::<u64>().ok().is_some_and(|length| length != expected_response)
     {
@@ -252,7 +265,7 @@ where
             .map_err(|e| format!("Загрузка прервана; частичный архив сохранён: {e}"))?;
         if count == 0 { break; }
         total = total.saturating_add(count as u64);
-        if total > ARCHIVE_SIZE {
+        if total > expected_size {
             return Err("Загруженный архив больше ожидаемого.".into());
         }
         hash.update(&buffer[..count]);
@@ -260,21 +273,21 @@ where
             .map_err(|e| format!("Запись частичного архива: {e}"))?;
         if total.saturating_sub(last_reported) >= 1024 * 1024 {
             output.sync_data().map_err(|e| format!("Сохранение прогресса загрузки: {e}"))?;
-            on_progress(total, ARCHIVE_SIZE);
+            on_progress(total, expected_size);
             last_reported = total;
         }
     }
     output.sync_all().map_err(|e| format!("Сохранение архива: {e}"))?;
     drop(output);
 
-    on_progress(total, ARCHIVE_SIZE);
-    if total != ARCHIVE_SIZE {
+    on_progress(total, expected_size);
+    if total != expected_size {
         return Err(format!(
-            "Архив загружен не полностью: {total} из {ARCHIVE_SIZE} байт. Повторная попытка продолжит загрузку."
+            "Архив загружен не полностью: {total} из {expected_size} байт. Повторная попытка продолжит загрузку."
         ));
     }
     let actual = format!("{:x}", hash.finalize());
-    if !actual.eq_ignore_ascii_case(ARCHIVE_SHA256) {
+    if !actual.eq_ignore_ascii_case(expected_sha256) {
         fs::remove_file(zip_path)
             .map_err(|e| format!("Удаление архива с неверной контрольной суммой: {e}"))?;
         return Err("SHA-256 архива не совпадает. Повреждённая загрузка удалена.".into());
@@ -381,6 +394,56 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
 mod tests {
     use super::*;
     #[test]
+    #[test]
+    fn resumes_a_partial_archive_with_an_http_range() {
+        use std::{net::TcpListener, thread};
+
+        let payload = b"complete runtime archive payload";
+        let split = 9usize;
+        let expected_hash = format!("{:x}", Sha256::digest(payload));
+        let temp = temporary_test_dir("resume-download");
+        let partial = temp.join("runtime.zip.part");
+        fs::write(&partial, &payload[..split]).unwrap();
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server_payload = payload.to_vec();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = Vec::new();
+            let mut byte = [0u8; 1];
+            while !request.ends_with(b"\r\n\r\n") {
+                stream.read_exact(&mut byte).unwrap();
+                request.push(byte[0]);
+            }
+            let request = String::from_utf8_lossy(&request);
+            assert!(request.lines().any(|line| line.eq_ignore_ascii_case(&format!("Range: bytes={split}-"))));
+            let remaining = &server_payload[split..];
+            let header = format!(
+                "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {}-{}/{}\r\nConnection: close\r\n\r\n",
+                remaining.len(), split, server_payload.len() - 1, server_payload.len()
+            );
+            stream.write_all(header.as_bytes()).unwrap();
+            stream.write_all(remaining).unwrap();
+        });
+
+        let url = format!("http://{address}/runtime.zip");
+        let mut progress = Vec::new();
+        download_archive_with_expected(
+            &url,
+            &partial,
+            payload.len() as u64,
+            &expected_hash,
+            &mut |done, total| progress.push((done, total)),
+        ).unwrap();
+        server.join().unwrap();
+
+        assert_eq!(fs::read(&partial).unwrap(), payload);
+        assert!(progress.first().is_some_and(|(done, total)| *done == split as u64 && *total == payload.len() as u64));
+        assert_eq!(progress.last(), Some(&(payload.len() as u64, payload.len() as u64)));
+        let _ = fs::remove_dir_all(temp);
+    }
+
     fn release_constants_are_consistent() {
         assert_eq!(ARCHIVE_ASSET, "26.3.3.zip");
         assert_eq!(ARCHIVE_SIZE, 895_192_012);
