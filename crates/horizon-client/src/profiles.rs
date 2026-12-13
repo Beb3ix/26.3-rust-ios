@@ -145,6 +145,14 @@ impl ProfileStore {
         self.game_path(id, "horizon-mods")
     }
 
+    pub fn resource_packs_dir(&self, id: &str) -> Result<PathBuf, String> {
+        self.game_path(id, "resourcepacks")
+    }
+
+    pub fn shader_packs_dir(&self, id: &str) -> Result<PathBuf, String> {
+        self.game_path(id, "shaderpacks")
+    }
+
     pub fn list(&self) -> Result<Vec<InstanceProfile>, String> {
         let dir = self.profiles_dir();
         if !dir.exists() { return Ok(Vec::new()); }
@@ -456,6 +464,9 @@ mod tests {
         assert_eq!(store.options_path(&profile.id).unwrap(), root.join("options.txt"));
         assert_eq!(store.saves_dir(&profile.id).unwrap(), root.join("saves"));
         assert_eq!(store.mods_dir(&profile.id).unwrap(), root.join("horizon-mods"));
+        assert_eq!(store.resource_packs_dir(&profile.id).unwrap(), root.join("resourcepacks"));
+        assert_eq!(store.shader_packs_dir(&profile.id).unwrap(), root.join("shaderpacks"));
+        assert_ne!(store.resource_packs_dir(&profile.id).unwrap(), store.resource_packs_dir("other").unwrap_or_default());
         assert!(store.game_path(&profile.id, "../selected-instance").is_err());
         assert!(store.game_path(&profile.id, "auth.json").is_err());
         assert!(store.game_dir("missing-profile").is_err());
