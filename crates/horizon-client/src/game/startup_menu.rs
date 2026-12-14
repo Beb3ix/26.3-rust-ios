@@ -2075,7 +2075,12 @@ impl Loading {
             atlas,
             play_label,
             left + (content_width - HudBatch::text_width(atlas, play_label)) / 2.0,
-            play_y + if height < 500.0 { 20.0 } else { play_height * 0.59 },
+            play_y
+                + if height < 500.0 {
+                    20.0
+                } else {
+                    play_height * 0.59
+                },
             horizon_client::hud::rgba(255, 255, 255, 255),
             true,
         );
