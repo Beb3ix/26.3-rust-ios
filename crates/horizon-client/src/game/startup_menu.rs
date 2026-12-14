@@ -39,7 +39,7 @@ enum ResourceInstallMessage {
 /// Keep launcher actions clear of the persistent bottom navigation bar.
 fn launcher_home_button_layout(height: f32) -> (f32, f32, f32) {
     if height < 500.0 {
-        let builds_y = (height - 58.0 - 12.0 - 48.0).max(264.0);
+        let builds_y = (height - 12.0 - 48.0).max(264.0);
         let play_height = 48.0;
         let play_y = builds_y - 12.0 - play_height;
         (play_y, play_height, builds_y)
@@ -50,15 +50,15 @@ fn launcher_home_button_layout(height: f32) -> (f32, f32, f32) {
 }
 
 fn launcher_build_actions_y(height: f32) -> f32 {
-    height - 58.0 - 52.0 - 12.0
+    height - 52.0 - 12.0
 }
 
 fn launcher_mod_detail_button_y(height: f32) -> f32 {
-    height - 58.0 - 42.0 - 12.0
+    height - 42.0 - 12.0
 }
 
 fn launcher_mod_folder_button_y(height: f32) -> f32 {
-    height - 90.0
+    height - 38.0
 }
 
 fn launcher_mod_detail_visible_lines(height: f32) -> usize {
@@ -145,6 +145,8 @@ pub(super) struct StartupMenu {
     selected_profile: Option<String>,
     profiles_open: bool,
     launcher_page: LauncherPage,
+    /// Whether the Pojav-style navigation drawer is open.
+    launcher_sidebar_open: bool,
     /// First profile shown in the scrollable list.
     profile_scroll: usize,
     /// Active inline rename editor for the selected profile.
@@ -1700,6 +1702,35 @@ impl Loading {
             }
             return;
         }
+        let menu_button_x = width - 52.0;
+        if self.menu.cursor.0 >= menu_button_x
+            && self.menu.cursor.0 <= width
+            && self.menu.cursor.1 >= 8.0
+            && self.menu.cursor.1 <= 50.0
+        {
+            self.menu.launcher_sidebar_open = !self.menu.launcher_sidebar_open;
+            return;
+        }
+        if self.menu.launcher_sidebar_open {
+            let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
+            if self.menu.cursor.0 <= drawer_width
+                && (98.0..98.0 + 5.0 * 54.0).contains(&self.menu.cursor.1)
+            {
+                let index = ((self.menu.cursor.1 - 98.0) / 54.0).floor() as usize;
+                self.menu.launcher_page = match index {
+                    0 => LauncherPage::Home,
+                    1 => LauncherPage::Builds,
+                    2 => LauncherPage::Mods,
+                    3 => LauncherPage::Account,
+                    _ => LauncherPage::Settings,
+                };
+                if self.menu.launcher_page == LauncherPage::Mods {
+                    self.menu.local_mods_profile = None;
+                }
+            }
+            self.menu.launcher_sidebar_open = false;
+            return;
+        }
         if self.menu.launcher_page == LauncherPage::Mods {
             let folder_button_y = launcher_mod_folder_button_y(height);
             if self.menu.cursor.1 >= folder_button_y
@@ -1762,7 +1793,7 @@ impl Loading {
             let list_top = 112.0;
             let row_height = 72.0;
             let row_gap = 8.0;
-            let visible = ((height - 232.0).max(0.0) / (row_height + row_gap)).floor() as usize;
+            let visible = ((height - 174.0).max(0.0) / (row_height + row_gap)).floor() as usize;
             let row = ((self.menu.cursor.1 - list_top) / (row_height + row_gap)).floor() as usize;
             let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
             let index = self.menu.local_mod_scroll.min(max_scroll) + row;
@@ -1795,7 +1826,7 @@ impl Loading {
         let card_height = 54.0;
         let card_gap = 10.0;
         if self.menu.launcher_page == LauncherPage::Builds && self.menu.cursor.1 >= list_top {
-            let visible = ((height - 245.0).max(0.0) / (card_height + card_gap)).floor() as usize;
+            let visible = ((height - 187.0).max(0.0) / (card_height + card_gap)).floor() as usize;
             let row = ((self.menu.cursor.1 - list_top) / (card_height + card_gap)).floor() as usize;
             let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
             let index = self.menu.profile_scroll.min(max_scroll) + row;
@@ -1828,23 +1859,6 @@ impl Loading {
                 }
                 return;
             }
-        }
-        let nav_y = height - 58.0;
-        if self.menu.cursor.1 >= nav_y {
-            let tab = (self.menu.cursor.0 / (width / 5.0)).floor() as usize;
-            let page = match tab {
-                0 => LauncherPage::Home,
-                1 => LauncherPage::Builds,
-                2 => LauncherPage::Mods,
-                3 => LauncherPage::Account,
-                _ => LauncherPage::Settings,
-            };
-            if page == LauncherPage::Mods {
-                // Re-scan when the player returns after adding packages in Files.
-                self.menu.local_mods_profile = None;
-            }
-            self.menu.launcher_page = page;
-            return;
         }
         if self.menu.launcher_page == LauncherPage::Account {
             let content_width = (width - 40.0).clamp(280.0, 560.0);
@@ -2020,6 +2034,74 @@ impl Loading {
     fn draw_launcher_navigation(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
+        // Pojav's split-view navigation is adapted here as an in-engine drawer:
+        // the launcher remains in Horizon's Rust/wgpu surface.
+        let button_x = width - 52.0;
+        batch.fill(
+            atlas,
+            button_x,
+            8.0,
+            44.0,
+            42.0,
+            horizon_client::hud::rgba(27, 34, 47, 255),
+        );
+        for line in 0..3 {
+            batch.fill(
+                atlas,
+                button_x + 12.0,
+                19.0 + line as f32 * 9.0,
+                20.0,
+                2.0,
+                horizon_client::hud::rgba(235, 240, 248, 255),
+            );
+        }
+
+        if !self.menu.launcher_sidebar_open {
+            return;
+        }
+
+        let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
+        batch.fill(
+            atlas,
+            0.0,
+            0.0,
+            width,
+            height,
+            horizon_client::hud::rgba(0, 0, 0, 155),
+        );
+        batch.fill(
+            atlas,
+            0.0,
+            0.0,
+            drawer_width,
+            height,
+            horizon_client::hud::rgba(18, 24, 35, 255),
+        );
+        batch.text(
+            atlas,
+            "HORIZON",
+            20.0,
+            42.0,
+            horizon_client::hud::rgba(245, 247, 252, 255),
+            true,
+        );
+        batch.text(
+            atlas,
+            "MINECRAFT LAUNCHER",
+            20.0,
+            64.0,
+            horizon_client::hud::rgba(145, 158, 178, 255),
+            false,
+        );
+        batch.fill(
+            atlas,
+            16.0,
+            82.0,
+            drawer_width - 32.0,
+            1.0,
+            horizon_client::hud::rgba(65, 77, 96, 255),
+        );
+
         let labels = ["Главная", "Сборки", "Моды", "Аккаунт", "Настройки"];
         let selected = match self.menu.launcher_page {
             LauncherPage::Home => 0,
@@ -2028,40 +2110,37 @@ impl Loading {
             LauncherPage::Account => 3,
             LauncherPage::Settings => 4,
         };
-        let bar_y = height - 58.0;
-        batch.fill(
-            atlas,
-            0.0,
-            bar_y,
-            width,
-            58.0,
-            horizon_client::hud::rgba(18, 24, 35, 255),
-        );
         for (index, label) in labels.iter().enumerate() {
-            let x = index as f32 * width / 5.0;
-            let item_width = width / 5.0;
+            let y = 98.0 + index as f32 * 54.0;
             if index == selected {
                 batch.fill(
                     atlas,
-                    x + 5.0,
-                    bar_y + 5.0,
-                    item_width - 10.0,
-                    48.0,
+                    10.0,
+                    y,
+                    drawer_width - 20.0,
+                    46.0,
                     horizon_client::hud::rgba(39, 68, 105, 255),
                 );
+                batch.fill(
+                    atlas,
+                    10.0,
+                    y + 7.0,
+                    3.0,
+                    32.0,
+                    horizon_client::hud::rgba(92, 170, 255, 255),
+                );
             }
-            let text_width = HudBatch::text_width(atlas, label);
             batch.text(
                 atlas,
                 label,
-                x + (item_width - text_width) / 2.0,
-                bar_y + 30.0,
+                28.0,
+                y + 28.0,
                 if index == selected {
                     horizon_client::hud::rgba(130, 195, 255, 255)
                 } else {
-                    horizon_client::hud::rgba(185, 194, 208, 255)
+                    horizon_client::hud::rgba(215, 222, 233, 255)
                 },
-                true,
+                index == selected,
             );
         }
     }
