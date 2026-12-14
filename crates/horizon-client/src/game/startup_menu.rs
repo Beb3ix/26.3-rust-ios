@@ -2379,15 +2379,18 @@ impl Loading {
                     }
                 }
                 if let Some(name) = &self.menu.profile_name_edit {
+                    // Keep the account-page editor identical to the profile-page
+                    // dialog: profile_name_dialog_click uses these exact bounds for
+                    // the Cancel and Save hit targets on touch devices.
                     let dialog_width = (content_width - 24.0).max(240.0);
                     let dialog_x = (width - dialog_width) / 2.0;
-                    let dialog_y = (height - 150.0) / 2.0;
+                    let dialog_y = (height - 156.0) / 2.0;
                     batch.fill(
                         atlas,
                         dialog_x,
                         dialog_y,
                         dialog_width,
-                        112.0,
+                        156.0,
                         horizon_client::hud::rgba(20, 27, 39, 250),
                     );
                     batch.text(
@@ -2420,20 +2423,57 @@ impl Loading {
                             atlas,
                             &error,
                             dialog_x + 14.0,
-                            dialog_y + 104.0,
+                            dialog_y + 82.0,
                             horizon_client::hud::rgba(255, 125, 125, 255),
                             false,
                         );
                     } else {
                         batch.text(
                             atlas,
-                            "1–16 символов · Enter — сохранить · Esc — отменить",
+                            "1–16 символов",
                             dialog_x + 14.0,
-                            dialog_y + 88.0,
+                            dialog_y + 82.0,
                             horizon_client::hud::rgba(155, 166, 184, 255),
                             false,
                         );
                     }
+
+                    let button_y = dialog_y + 112.0;
+                    let button_width = (dialog_width - 32.0) / 2.0;
+                    let cancel_x = dialog_x + 12.0;
+                    let save_x = cancel_x + button_width + 8.0;
+                    batch.fill(
+                        atlas,
+                        cancel_x,
+                        button_y,
+                        button_width,
+                        32.0,
+                        horizon_client::hud::rgba(65, 77, 96, 255),
+                    );
+                    batch.text(
+                        atlas,
+                        "ОТМЕНА",
+                        cancel_x + (button_width - HudBatch::text_width(atlas, "ОТМЕНА")) / 2.0,
+                        button_y + 21.0,
+                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        true,
+                    );
+                    batch.fill(
+                        atlas,
+                        save_x,
+                        button_y,
+                        button_width,
+                        32.0,
+                        horizon_client::hud::rgba(47, 132, 91, 255),
+                    );
+                    batch.text(
+                        atlas,
+                        "СОХРАНИТЬ",
+                        save_x + (button_width - HudBatch::text_width(atlas, "СОХРАНИТЬ")) / 2.0,
+                        button_y + 21.0,
+                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        true,
+                    );
                 }
             }
             LauncherPage::Settings => {
