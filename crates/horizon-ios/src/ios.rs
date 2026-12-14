@@ -1,7 +1,6 @@
 //! The calls themselves. UIKit's are main-thread only: each takes the main thread's marker and does
 //! nothing without it (the game calls them from its event loop, on the main thread).
 use horizon_client_input::gamepad::{Button, GlyphStyle, PadState};
-use objc2::rc::Retained;
 use objc2::mutability::InteriorMutable;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
