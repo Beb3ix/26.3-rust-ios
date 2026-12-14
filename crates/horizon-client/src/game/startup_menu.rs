@@ -2999,7 +2999,12 @@ impl Loading {
             horizon_client::hud::rgba(245, 247, 252, 255),
             true,
         );
-        let enabled_mods = self.menu.local_mods.iter().filter(|item| item.enabled).count();
+        let enabled_mods = self
+            .menu
+            .local_mods
+            .iter()
+            .filter(|item| item.enabled)
+            .count();
         let mod_summary = format!(
             "{} пакетов · {} включено",
             self.menu.local_mods.len(),
@@ -3040,7 +3045,10 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &format!("СБОРКА: {}", profile.name.chars().take(34).collect::<String>()),
+                &format!(
+                    "СБОРКА: {}",
+                    profile.name.chars().take(34).collect::<String>()
+                ),
                 left + 10.0,
                 96.0,
                 horizon_client::hud::rgba(195, 210, 230, 255),
@@ -3379,7 +3387,10 @@ impl Loading {
         );
         batch.text(
             atlas,
-            &format!("{} профилей · отдельные настройки и моды", self.menu.profiles.len()),
+            &format!(
+                "{} профилей · отдельные настройки и моды",
+                self.menu.profiles.len()
+            ),
             28.0,
             66.0,
             horizon_client::hud::rgba(155, 166, 184, 255),
