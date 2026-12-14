@@ -15957,8 +15957,7 @@ fn ensure_ios_runtime_resources_with_progress(
     // The Minecraft title and game resource loader needs the prepared atlas.
     // The standalone iOS launcher uses an embedded atlas and does not need it.
     let complete = |path: &std::path::Path| {
-        path.join("horizon-resources.json").is_file()
-            && path.join("block-behaviours.json").is_file()
+        horizon_client::runtime_archive::validate_resource_root(path).is_ok()
     };
     let data_dir = root
         .parent()
