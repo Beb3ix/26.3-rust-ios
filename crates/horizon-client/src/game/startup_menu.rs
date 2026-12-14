@@ -1827,9 +1827,23 @@ impl Loading {
                 return;
             }
         }
+        if self.menu.launcher_page == LauncherPage::Builds
+            && (58.0..=100.0).contains(&self.menu.cursor.1)
+            && self.menu.cursor.0 >= left + content_width - 104.0
+            && self.menu.cursor.0 <= left + content_width - 60.0
+        {
+            self.menu.profile_name_mode = ProfileNameMode::Create;
+            self.menu.profile_name_edit =
+                Some(format!("Сборка {}", self.menu.profiles.len() + 1));
+            self.menu.profile_error = None;
+            if let Some(window) = &self.window {
+                window.set_ime_allowed(true);
+            }
+            return;
+        }
         let list_top = 112.0;
-        let card_height = 54.0;
-        let card_gap = 10.0;
+        let card_height = 64.0;
+        let card_gap = 8.0;
         if self.menu.launcher_page == LauncherPage::Builds && self.menu.cursor.1 >= list_top {
             let visible = ((height - 187.0).max(0.0) / (card_height + card_gap)).floor() as usize;
             let row = ((self.menu.cursor.1 - list_top) / (card_height + card_gap)).floor() as usize;
@@ -1989,15 +2003,7 @@ impl Loading {
         {
             let segment = ((self.menu.cursor.0 - left).max(0.0) / content_width).min(0.999);
             let selected_id = self.menu.selected_profile.clone();
-            if segment < 0.20 {
-                self.menu.profile_name_mode = ProfileNameMode::Create;
-                self.menu.profile_name_edit =
-                    Some(format!("Сборка {}", self.menu.profiles.len() + 1));
-                self.menu.profile_error = None;
-                if let Some(window) = &self.window {
-                    window.set_ime_allowed(true);
-                }
-            } else if segment < 0.40 {
+            if segment < 0.25 {
                 if self.menu.selected_profile.is_some() {
                     self.menu.profile_name_mode = ProfileNameMode::Duplicate;
                     self.menu.profile_name_edit =
@@ -2007,7 +2013,7 @@ impl Loading {
                         window.set_ime_allowed(true);
                     }
                 }
-            } else if segment < 0.60 {
+            } else if segment < 0.50 {
                 if let Some(id) = selected_id {
                     if let Some(profile) = self.menu.profiles.iter().find(|p| p.id == id) {
                         self.menu.profile_name_mode = ProfileNameMode::Rename;
@@ -2018,7 +2024,7 @@ impl Loading {
                         }
                     }
                 }
-            } else if segment < 0.80 {
+            } else if segment < 0.75 {
                 if let Some(id) = selected_id {
                     self.menu.pending_delete_profile = Some(id);
                     self.menu.profile_error = None;
@@ -3183,8 +3189,8 @@ impl Loading {
         );
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
-        let card_height = 54.0;
-        let card_gap = 10.0;
+        let card_height = 64.0;
+        let card_gap = 8.0;
         let list_top = 112.0;
         let visible = ((height - 245.0).max(0.0) / (card_height + card_gap)).floor() as usize;
         let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
@@ -3271,93 +3277,56 @@ impl Loading {
                 false,
             );
         }
-        let actions_y = launcher_build_actions_y(height);
-        let action_width = content_width / 5.0 - 5.0;
-        let action_gap = 6.0;
+        // Pojav keeps profile creation in the navigation/header area; the
+        // remaining actions operate on the selected profile.
+        let create_x = left + content_width - 104.0;
         batch.fill(
             atlas,
-            left,
-            actions_y,
-            action_width,
-            52.0,
+            create_x,
+            58.0,
+            44.0,
+            42.0,
             horizon_client::hud::rgba(35, 91, 145, 255),
         );
         batch.text(
             atlas,
-            "+ Создать",
-            left + 7.0,
-            actions_y + 20.0,
+            "+",
+            create_x + 16.0,
+            87.0,
             horizon_client::hud::rgba(255, 255, 255, 255),
             true,
-        );
-        let clone_x = left + action_width + action_gap;
-        batch.fill(
-            atlas,
-            clone_x,
-            actions_y,
-            action_width,
-            52.0,
-            horizon_client::hud::rgba(65, 77, 96, 255),
         );
         batch.text(
             atlas,
-            "Копия",
-            clone_x + 10.0,
-            actions_y + 20.0,
-            horizon_client::hud::rgba(255, 255, 255, 255),
+            "СОЗДАТЬ",
+            create_x + 48.0,
+            84.0,
+            horizon_client::hud::rgba(190, 211, 238, 255),
             true,
         );
-        let rename_x = left + (action_width + action_gap) * 2.0;
-        batch.fill(
-            atlas,
-            rename_x,
-            actions_y,
-            action_width,
-            52.0,
-            horizon_client::hud::rgba(79, 91, 117, 255),
-        );
-        batch.text(
-            atlas,
-            "Имя",
-            rename_x + 10.0,
-            actions_y + 20.0,
-            horizon_client::hud::rgba(255, 255, 255, 255),
-            true,
-        );
-        let delete_x = left + (action_width + action_gap) * 3.0;
-        batch.fill(
-            atlas,
-            delete_x,
-            actions_y,
-            action_width,
-            52.0,
-            horizon_client::hud::rgba(116, 54, 60, 255),
-        );
-        batch.text(
-            atlas,
-            "Удалить",
-            delete_x + 7.0,
-            actions_y + 20.0,
-            horizon_client::hud::rgba(255, 255, 255, 255),
-            true,
-        );
-        let continue_x = left + (action_width + action_gap) * 4.0;
-        batch.fill(
-            atlas,
-            continue_x,
-            actions_y,
-            action_width,
-            52.0,
-            horizon_client::hud::rgba(47, 132, 91, 255),
-        );
-        batch.text(
-            atlas,
-            "Играть",
-            continue_x + 10.0,
-            actions_y + 20.0,
-            horizon_client::hud::rgba(255, 255, 255, 255),
-            true,
-        );
+
+        let actions_y = launcher_build_actions_y(height);
+        let action_gap = 8.0;
+        let action_width = (content_width - action_gap * 3.0) / 4.0;
+        let actions = [
+            ("Копия", horizon_client::hud::rgba(65, 77, 96, 255)),
+            ("Имя", horizon_client::hud::rgba(79, 91, 117, 255)),
+            ("Удалить", horizon_client::hud::rgba(116, 54, 60, 255)),
+            ("Играть", horizon_client::hud::rgba(47, 132, 91, 255)),
+        ];
+        for (index, (label, color)) in actions.iter().enumerate() {
+            let x = left + index as f32 * (action_width + action_gap);
+            batch.fill(atlas, x, actions_y, action_width, 52.0, *color);
+            let text_width = HudBatch::text_width(atlas, label);
+            batch.text(
+                atlas,
+                label,
+                x + (action_width - text_width) / 2.0,
+                actions_y + 30.0,
+                horizon_client::hud::rgba(255, 255, 255, 255),
+                true,
+            );
+        }
         if let Some(id) = &self.menu.pending_delete_profile {
             let profile_name = self
                 .menu
