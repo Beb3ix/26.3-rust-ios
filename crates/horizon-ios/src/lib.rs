@@ -82,9 +82,7 @@ pub fn alert(
 
 /// Present the system Files picker for a single document. The app copies the selected item
 /// into its sandbox before returning the URL, so callers do not retain external file access.
-pub fn pick_hmod(
-    view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>,
-) -> bool {
+pub fn pick_hmod(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) -> bool {
     #[cfg(target_os = "ios")]
     return ios::pick_hmod(view_controller);
     #[cfg(not(target_os = "ios"))]
