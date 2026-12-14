@@ -1,0 +1,46 @@
+# PojavLauncher iOS UI port
+
+This document tracks the direct-source UI port requested for Horizon. It is not a plan to copy Pojav's game/runtime implementation.
+
+## Upstream source and license
+
+- Upstream: https://github.com/PojavLauncherTeam/PojavLauncher_iOS
+- Pinned source revision reviewed for this port: `1eeab5c1ee6f80991e09cc411054419374852cff`
+- Upstream license: GNU General Public License v3.0 (GPL-3.0-only).
+- The upstream `LICENSE` file and copyright notices must accompany any copied or adapted source files.
+- Any distributed combined work containing adapted GPL-covered code must be reviewed and distributed in compliance with GPL-3.0. The repository's existing MIT notice must not be used to relicense those files.
+
+## UI source files reviewed
+
+| Pojav source | UI behavior to port | Horizon destination |
+|---|---|---|
+| `Natives/LauncherMenuViewController.m` | Main menu, account shortcut, navigation items and status area | Native launcher navigation and header |
+| `Natives/LauncherSplitViewController.m` | Adaptive sidebar / detail layout for portrait and landscape | Responsive launcher shell |
+| `Natives/LauncherProfilesViewController.m` | Grouped profile list, instance settings rows, create action, selection and deletion | Builds screen |
+| `Natives/LauncherProfileEditorViewController.m` | Profile editor sections, pickers and editable fields | Build editor |
+| `Natives/LauncherPreferencesViewController.m` and `Natives/PLPrefTableViewController.m` | Grouped settings, switches, selection rows and detail pages | Settings screens |
+| `Natives/AccountListViewController.m` | Account list and account selection UX | Account screen |
+
+## Porting boundary
+
+Pojav's screens are Objective-C/UIKit view controllers. Horizon's current launcher is drawn by the Rust/wgpu HUD and its state is owned by `crates/horizon-client/src/game/startup_menu.rs`. The UIKit controllers cannot be dropped into the Rust renderer unchanged: they depend on Pojav-specific Objective-C classes, preferences, profile models, Java runtime management and application navigation.
+
+The port therefore reuses/adapts only the UI implementation patterns and self-contained presentation code where technically compatible. Horizon's own `ProfileStore`, Microsoft/offline authentication, `.hmod` manager, resource installer and Rust game runtime remain the source of truth. No Java/JNI/JIT/LWJGL/Forge/Fabric/Quilt runtime or Pojav profile model is to be introduced.
+
+## Visual and interaction targets
+
+1. Pojav-style adaptive navigation: sidebar on wide layouts, compact navigation on iPhone portrait.
+2. Native-feeling header with Horizon branding and account entry.
+3. Grouped build list with selected state, version subtitle, create/edit/delete actions.
+4. Dedicated build editor with grouped sections and selection controls.
+5. Grouped settings rows, switches, pickers and detail pages.
+6. Account list / account state presentation.
+7. Keep Horizon's dark palette and restrained blue/teal accents; replace Pojav branding and assets.
+
+## Implementation and verification
+
+- Preserve all current Horizon actions and profile-scoped storage.
+- Do not copy Pojav runtime, authentication, downloader or Java integration.
+- Mark every copied/adapted source file with its upstream path, copyright notice and GPL-3.0 license header.
+- Add the complete upstream GPL-3.0 license text before adding any copied source files.
+- Build and run the iOS target after each UI integration stage; a Rust-only host test is not a substitute for an iPhone layout check.
