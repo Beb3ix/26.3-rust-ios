@@ -149,6 +149,8 @@ pub(super) struct StartupMenu {
     profile_error: Option<String>,
     pending_delete_profile: Option<String>,
     pending_mod_toggle: Option<String>,
+    /// A second explicit tap is required before deleting an installed local package.
+    pending_mod_delete: Option<String>,
     mod_details_scroll: usize,
     local_mods: Vec<horizon_client::mod_list::LocalMod>,
     local_mods_profile: Option<String>,
@@ -166,6 +168,7 @@ impl StartupMenu {
     fn refresh_local_mods(&mut self, settings: &Settings) {
         let Some(id) = self.selected_profile.clone() else {
             self.pending_mod_toggle = None;
+            self.pending_mod_delete = None;
             self.local_mods.clear();
             self.local_mods_profile = None;
             self.local_mod_scroll = 0;
@@ -183,6 +186,7 @@ impl StartupMenu {
         self.local_mods_profile = Some(id);
         self.local_mod_scroll = 0;
         self.pending_mod_toggle = None;
+        self.pending_mod_delete = None;
         self.mod_details_scroll = 0;
     }
 
@@ -1173,6 +1177,11 @@ impl Loading {
                     && event.physical_key == PhysicalKey::Code(KeyCode::Escape)
                 {
                     self.menu.pending_delete_profile = None;
+                } else if self.menu.pending_mod_delete.is_some()
+                    && event.physical_key == PhysicalKey::Code(KeyCode::Escape)
+                {
+                    self.menu.pending_mod_delete = None;
+                    self.menu.profile_error = None;
                 } else if self.menu.pending_mod_toggle.is_some()
                     && event.physical_key == PhysicalKey::Code(KeyCode::Escape)
                 {
@@ -1537,9 +1546,15 @@ impl Loading {
         if let Some(id) = self.menu.pending_mod_toggle.clone() {
             let button_y = launcher_mod_detail_button_y(height);
             if (button_y..=button_y + 42.0).contains(&self.menu.cursor.1) {
-                let button_gap = 12.0;
-                let button_width = (content_width - button_gap) / 2.0;
-                if (left..=left + button_width).contains(&self.menu.cursor.0) {
+                let button_gap = 8.0;
+                let button_width = (content_width - 2.0 * button_gap) / 3.0;
+                let toggle_range = left..=left + button_width;
+                let delete_left = left + button_width + button_gap;
+                let delete_range = delete_left..=delete_left + button_width;
+                let back_left = left + 2.0 * (button_width + button_gap);
+                let back_range = back_left..=left + content_width;
+
+                if toggle_range.contains(&self.menu.cursor.0) {
                     let previous = self
                         .menu
                         .local_mods
@@ -1585,17 +1600,62 @@ impl Loading {
                                 item.id.as_deref() == Some(id.as_str()) && item.problem.is_none()
                             })
                             .and_then(|item| item.id.clone());
+                        self.menu.pending_mod_delete = None;
                         self.menu.mod_details_scroll = 0;
                         self.menu.profile_error = Some(
                             "Пакет изменился после проверки. Проверьте обновлённые сведения."
                                 .into(),
                         );
                     }
-                } else if (left + button_width + button_gap..=left + content_width)
-                    .contains(&self.menu.cursor.0)
-                {
+                } else if delete_range.contains(&self.menu.cursor.0) {
+                    if self.menu.pending_mod_delete.as_deref() == Some(id.as_str()) {
+                        let file_name = self
+                            .menu
+                            .local_mods
+                            .iter()
+                            .find(|item| item.id.as_deref() == Some(id.as_str()))
+                            .map(|item| item.file_name.clone());
+                        let result = self
+                            .menu
+                            .profile_store
+                            .as_ref()
+                            .and_then(|store| {
+                                self.menu
+                                    .selected_profile
+                                    .as_deref()
+                                    .and_then(|profile| store.mods_dir(profile).ok())
+                            })
+                            .zip(file_name)
+                            .map(|(dir, file_name)| {
+                                horizon_client::mod_list::remove_local(&dir, &file_name, &id)
+                            });
+                        match result {
+                            Some(Ok(())) => {
+                                self.settings.mods.enabled.remove(&id);
+                                self.settings.mods.disabled.remove(&id);
+                                self.settings.mods.keys.remove(&id);
+                                if let Ok(game_dir) = self.menu.selected_game_dir() {
+                                    self.settings.save(&game_dir.join("options.txt"));
+                                }
+                                self.menu.refresh_local_mods(&self.settings);
+                                self.menu.profile_error = Some("Мод удалён из этой сборки.".into());
+                            }
+                            Some(Err(error)) => self.menu.profile_error = Some(error),
+                            None => {
+                                self.menu.profile_error =
+                                    Some("Не удалось определить файл выбранного мода.".into());
+                            }
+                        }
+                    } else {
+                        self.menu.pending_mod_delete = Some(id.clone());
+                        self.menu.profile_error =
+                            Some("Нажмите «УДАЛИТЬ?» ещё раз для подтверждения.".into());
+                    }
+                } else if back_range.contains(&self.menu.cursor.0) {
                     self.menu.pending_mod_toggle = None;
+                    self.menu.pending_mod_delete = None;
                     self.menu.mod_details_scroll = 0;
+                    self.menu.profile_error = None;
                 }
             }
             return;
@@ -2686,45 +2746,46 @@ impl Loading {
                 );
             }
             let button_y = launcher_mod_detail_button_y(height);
-            let button_gap = 12.0;
-            let button_width = (content_width - button_gap) / 2.0;
-            batch.fill(
-                atlas,
+            let button_gap = 8.0;
+            let button_width = (content_width - 2.0 * button_gap) / 3.0;
+            let delete_confirm = self.menu.pending_mod_delete.as_deref() == Some(id);
+            let button_x = [
                 left,
-                button_y,
-                button_width,
-                42.0,
-                horizon_client::hud::rgba(39, 68, 105, 255),
-            );
-            batch.fill(
-                atlas,
                 left + button_width + button_gap,
-                button_y,
-                button_width,
-                42.0,
+                left + 2.0 * (button_width + button_gap),
+            ];
+            let fills = [
+                horizon_client::hud::rgba(39, 68, 105, 255),
+                if delete_confirm {
+                    horizon_client::hud::rgba(145, 54, 54, 255)
+                } else {
+                    horizon_client::hud::rgba(88, 48, 52, 255)
+                },
                 horizon_client::hud::rgba(42, 48, 61, 255),
-            );
-            let action = if item.enabled {
-                "ОТКЛЮЧИТЬ"
-            } else {
-                "ВКЛЮЧИТЬ"
-            };
-            batch.text(
-                atlas,
-                action,
-                left + 12.0,
-                button_y + 25.0,
-                horizon_client::hud::rgba(245, 247, 252, 255),
-                true,
-            );
-            batch.text(
-                atlas,
-                "НАЗАД",
-                left + button_width + button_gap + 12.0,
-                button_y + 25.0,
-                horizon_client::hud::rgba(205, 214, 228, 255),
-                true,
-            );
+            ];
+            for index in 0..3 {
+                batch.fill(atlas, button_x[index], button_y, button_width, 42.0, fills[index]);
+            }
+            let action = if item.enabled { "ВЫКЛ." } else { "ВКЛ." };
+            for (index, label, color) in [
+                (0, action, horizon_client::hud::rgba(245, 247, 252, 255)),
+                (1, if delete_confirm { "УДАЛИТЬ?" } else { "УДАЛИТЬ" }, horizon_client::hud::rgba(255, 225, 225, 255)),
+                (2, "НАЗАД", horizon_client::hud::rgba(205, 214, 228, 255)),
+            ] {
+                let text_x = button_x[index]
+                    + (button_width - HudBatch::text_width(atlas, label)) / 2.0;
+                batch.text(atlas, label, text_x, button_y + 25.0, color, true);
+            }
+            if delete_confirm {
+                batch.text(
+                    atlas,
+                    "Повторное нажатие удалит пакет из этой сборки.",
+                    left,
+                    button_y - 10.0,
+                    horizon_client::hud::rgba(255, 170, 170, 255),
+                    false,
+                );
+            }
             return;
         }
         let list_top = 112.0;
