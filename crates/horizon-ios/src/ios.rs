@@ -2,11 +2,11 @@
 //! nothing without it (the game calls them from its event loop, on the main thread).
 use horizon_client_input::gamepad::{Button, GlyphStyle, PadState};
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, ProtocolObject};
-use objc2::{ClassType, MainThreadOnly, define_class, msg_send};
-use objc2_foundation::{
-    MainThreadMarker, NSArray, NSDictionary, NSObject, NSObjectProtocol, NSString, NSURL,
-};
+use objc2::mutability::InteriorMutable;
+use objc2::rc::Retained;
+use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
+use objc2::{ClassType, DeclaredClass, declare_class, msg_send_id};
+use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSString, NSURL};
 use objc2_game_controller::{
     GCController, GCControllerButtonInput, GCControllerDirectionPad, GCDevice,
 };
@@ -48,25 +48,31 @@ thread_local! {
     static DOCUMENT_PICKER_RESULT: RefCell<Option<super::DocumentPickerResult>> = const { RefCell::new(None) };
 }
 
-define_class!(
-    // SAFETY:
-    // - NSObject has no subclassing requirements.
-    // - This delegate is only used on the main thread.
-    #[unsafe(super(NSObject))]
-    #[thread_kind = MainThreadOnly]
+declare_class!(
     struct HmodPickerDelegate;
+
+    unsafe impl ClassType for HmodPickerDelegate {
+        type Super = NSObject;
+        type Mutability = InteriorMutable;
+        const NAME: &'static str = "HorizonHmodPickerDelegate";
+    }
+
+    impl DeclaredClass for HmodPickerDelegate {
+        type Ivars = ();
+    }
 
     unsafe impl NSObjectProtocol for HmodPickerDelegate {}
 
     unsafe impl UIDocumentPickerDelegate for HmodPickerDelegate {
-        #[unsafe(method(documentPicker:didPickDocumentsAtURLs:))]
+        #[method(documentPicker:didPickDocumentsAtURLs:)]
         fn documentPicker_didPickDocumentsAtURLs(
             &self,
             _controller: &UIDocumentPickerViewController,
             urls: &NSArray<NSURL>,
         ) {
-            let path = unsafe { urls.firstObject() }
-                .and_then(|url| unsafe { url.path() })
+            let path = urls
+                .firstObject()
+                .and_then(|url| url.path())
                 .map(|path| std::path::PathBuf::from(path.to_string()));
             DOCUMENT_PICKER_RESULT.with_borrow_mut(|result| {
                 *result = Some(match path {
@@ -78,7 +84,7 @@ define_class!(
             });
         }
 
-        #[unsafe(method(documentPickerWasCancelled:))]
+        #[method(documentPickerWasCancelled:)]
         fn documentPickerWasCancelled(&self, _controller: &UIDocumentPickerViewController) {
             DOCUMENT_PICKER_RESULT.with_borrow_mut(|result| {
                 *result = Some(super::DocumentPickerResult::Cancelled);
@@ -89,9 +95,9 @@ define_class!(
 
 impl HmodPickerDelegate {
     fn new(mtm: MainThreadMarker) -> Retained<Self> {
-        let this = Self::alloc(mtm);
+        let this = mtm.alloc().set_ivars(());
         // SAFETY: NSObject's init is the designated initializer for this delegate.
-        unsafe { msg_send![super(this), init] }
+        unsafe { msg_send_id![super(this), init] }
     }
 }
 
@@ -102,11 +108,11 @@ pub fn pick_hmod(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) -
     };
     // SAFETY: winit supplies the live root view controller for the active iOS window.
     let view_controller: &UIViewController = unsafe { view_controller.cast().as_ref() };
-    let allowed_types = NSArray::from_retained_slice(&[NSString::from_str("public.data")]);
+    let allowed_types = NSArray::from_id_slice(&[NSString::from_str("public.data")]);
     // Import mode gives the app a sandboxed copy, avoiding long-lived security-scoped URLs.
     let picker = unsafe {
         UIDocumentPickerViewController::initWithDocumentTypes_inMode(
-            UIDocumentPickerViewController::alloc(mtm),
+            mtm.alloc(),
             &allowed_types,
             UIDocumentPickerMode::Import,
         )
