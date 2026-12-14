@@ -6,8 +6,8 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     sync::{
-        atomic::{AtomicU64, Ordering},
         Mutex, MutexGuard, TryLockError,
+        atomic::{AtomicU64, Ordering},
     },
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -19,8 +19,7 @@ const ARCHIVE_ASSET: &str = "26.3.3.zip";
 const ARCHIVE_URL: &str =
     "https://github.com/Beb3ix/26.3-rust-ios/releases/download/runtime-26.3/26.3.3.zip";
 const ARCHIVE_SIZE: u64 = 895_192_012;
-const ARCHIVE_SHA256: &str =
-    "472e8a9c0be17ffc1deb37181890feb76b342078f442a146a48558634ac394b2";
+const ARCHIVE_SHA256: &str = "472e8a9c0be17ffc1deb37181890feb76b342078f442a146a48558634ac394b2";
 const MAX_ARCHIVE: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_EXPANDED: u64 = 12 * 1024 * 1024 * 1024;
 const MAX_ENTRIES: usize = 50_000;
@@ -48,9 +47,7 @@ fn try_acquire_install_lock(lock: &Mutex<()>) -> Result<MutexGuard<'_, ()>, Stri
 /// Downloads the pinned resource archive, verifies its exact size and SHA-256,
 /// safely extracts it, locates horizon-resources.json, then atomically publishes
 /// that directory as <data directory>/resources.
-pub fn install_pinned_github_release_resources(
-    data_dir: impl AsRef<Path>,
-) -> Result<u64, String> {
+pub fn install_pinned_github_release_resources(data_dir: impl AsRef<Path>) -> Result<u64, String> {
     install_pinned_github_release_resources_with_progress(data_dir, |_, _| {})
 }
 
@@ -107,10 +104,14 @@ where
                 .map_err(|e| format!("Резервирование старых ресурсов: {e}"))?;
         }
         if let Err(error) = fs::rename(&publish, &target) {
-            if had_old { let _ = fs::rename(&backup, &target); }
+            if had_old {
+                let _ = fs::rename(&backup, &target);
+            }
             return Err(format!("Установка папки resources: {error}"));
         }
-        if had_old { let _ = fs::remove_dir_all(&backup); }
+        if had_old {
+            let _ = fs::remove_dir_all(&backup);
+        }
         Ok(ARCHIVE_SIZE)
     })();
 
@@ -161,20 +162,24 @@ where
     };
 
     if existing > expected_size {
-        fs::remove_file(zip_path).map_err(|e| format!("Удаление повреждённого частичного архива: {e}"))?;
+        fs::remove_file(zip_path)
+            .map_err(|e| format!("Удаление повреждённого частичного архива: {e}"))?;
         existing = 0;
     }
 
     let mut hash = Sha256::new();
     if existing > 0 {
-        let mut partial = File::open(zip_path)
-            .map_err(|e| format!("Открытие частичного архива: {e}"))?;
+        let mut partial =
+            File::open(zip_path).map_err(|e| format!("Открытие частичного архива: {e}"))?;
         let mut buffer = [0u8; 128 * 1024];
         let mut read_total = 0u64;
         loop {
-            let count = partial.read(&mut buffer)
+            let count = partial
+                .read(&mut buffer)
                 .map_err(|e| format!("Проверка частичного архива: {e}"))?;
-            if count == 0 { break; }
+            if count == 0 {
+                break;
+            }
             read_total = read_total.saturating_add(count as u64);
             hash.update(&buffer[..count]);
         }
@@ -202,10 +207,13 @@ where
     if existing > 0 {
         request = request.set("Range", &range_header);
     }
-    let response = request.call().map_err(|e| format!("Загрузка архива: {e}"))?;
+    let response = request
+        .call()
+        .map_err(|e| format!("Загрузка архива: {e}"))?;
     let status = response.status();
     let append = if existing > 0 && status == 206 {
-        let content_range = response.header("Content-Range")
+        let content_range = response
+            .header("Content-Range")
             .ok_or("Сервер не сообщил Content-Range для продолжения загрузки.")?;
         if !is_expected_content_range(content_range, existing, expected_size) {
             return Err("Сервер вернул некорректный диапазон при продолжении загрузки.".into());
@@ -217,12 +225,17 @@ where
         hash = Sha256::new();
         false
     } else {
-        return Err(format!("Сервер вернул HTTP {status} вместо полного файла или диапазона."));
+        return Err(format!(
+            "Сервер вернул HTTP {status} вместо полного файла или диапазона."
+        ));
     };
 
     let expected_response = expected_size - existing;
     if let Some(length) = response.header("Content-Length")
-        && length.parse::<u64>().ok().is_some_and(|length| length != expected_response)
+        && length
+            .parse::<u64>()
+            .ok()
+            .is_some_and(|length| length != expected_response)
     {
         return Err("Размер ответа HTTP не совпадает с ожидаемым остатком архива.".into());
     }
@@ -239,23 +252,31 @@ where
     let mut last_reported = total;
     let mut buffer = [0u8; 128 * 1024];
     loop {
-        let count = input.read(&mut buffer)
+        let count = input
+            .read(&mut buffer)
             .map_err(|e| format!("Загрузка прервана; частичный архив сохранён: {e}"))?;
-        if count == 0 { break; }
+        if count == 0 {
+            break;
+        }
         total = total.saturating_add(count as u64);
         if total > expected_size {
             return Err("Загруженный архив больше ожидаемого.".into());
         }
         hash.update(&buffer[..count]);
-        output.write_all(&buffer[..count])
+        output
+            .write_all(&buffer[..count])
             .map_err(|e| format!("Запись частичного архива: {e}"))?;
         if total.saturating_sub(last_reported) >= 1024 * 1024 {
-            output.sync_data().map_err(|e| format!("Сохранение прогресса загрузки: {e}"))?;
+            output
+                .sync_data()
+                .map_err(|e| format!("Сохранение прогресса загрузки: {e}"))?;
             on_progress(total, expected_size);
             last_reported = total;
         }
     }
-    output.sync_all().map_err(|e| format!("Сохранение архива: {e}"))?;
+    output
+        .sync_all()
+        .map_err(|e| format!("Сохранение архива: {e}"))?;
     drop(output);
 
     on_progress(total, expected_size);
@@ -276,7 +297,8 @@ where
 fn is_expected_content_range(value: &str, start: u64, total: u64) -> bool {
     let prefix = format!("bytes {start}-");
     let suffix = format!("/{total}");
-    value.strip_prefix(&prefix)
+    value
+        .strip_prefix(&prefix)
         .and_then(|value| value.strip_suffix(&suffix))
         .and_then(|value| value.parse::<u64>().ok())
         == total.checked_sub(1)
@@ -285,17 +307,24 @@ fn is_expected_content_range(value: &str, start: u64, total: u64) -> bool {
 /// Find the one prepared-resource root inside the extracted archive.
 fn find_resource_root(stage: &Path) -> Result<PathBuf, String> {
     fn visit(dir: &Path, depth: usize, found: &mut Vec<PathBuf>) -> Result<(), String> {
-        if depth > MAX_MARKER_DEPTH { return Ok(()); }
+        if depth > MAX_MARKER_DEPTH {
+            return Ok(());
+        }
         let marker = dir.join("horizon-resources.json");
         if marker.is_file() {
             found.push(dir.to_path_buf());
             return Ok(());
         }
-        for entry in fs::read_dir(dir).map_err(|e| format!("Чтение распакованного архива: {e}"))? {
+        for entry in fs::read_dir(dir).map_err(|e| format!("Чтение распакованного архива: {e}"))?
+        {
             let entry = entry.map_err(|e| e.to_string())?;
             let kind = entry.file_type().map_err(|e| e.to_string())?;
-            if kind.is_symlink() { return Err("В архиве обнаружена символическая ссылка.".into()); }
-            if kind.is_dir() { visit(&entry.path(), depth + 1, found)?; }
+            if kind.is_symlink() {
+                return Err("В архиве обнаружена символическая ссылка.".into());
+            }
+            if kind.is_dir() {
+                visit(&entry.path(), depth + 1, found)?;
+            }
         }
         Ok(())
     }
@@ -318,9 +347,16 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
     let mut expanded = 0u64;
     let mut buffer = [0u8; 64 * 1024];
     for index in 0..archive.len() {
-        let mut entry = archive.by_index(index).map_err(|e| format!("Чтение ZIP: {e}"))?;
-        let relative = entry.enclosed_name().ok_or("В ZIP найден небезопасный путь.")?.to_path_buf();
-        if relative.as_os_str().is_empty() { return Err("Пустой путь в ZIP.".into()); }
+        let mut entry = archive
+            .by_index(index)
+            .map_err(|e| format!("Чтение ZIP: {e}"))?;
+        let relative = entry
+            .enclosed_name()
+            .ok_or("В ZIP найден небезопасный путь.")?
+            .to_path_buf();
+        if relative.as_os_str().is_empty() {
+            return Err("Пустой путь в ZIP.".into());
+        }
         let normalized = relative
             .components()
             .map(|component| component.as_os_str().to_string_lossy().to_lowercase())
@@ -344,7 +380,9 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
             }
         }
         expanded = expanded.saturating_add(entry.size());
-        if expanded > MAX_EXPANDED { return Err("Распакованный архив превышает лимит 12 ГБ.".into()); }
+        if expanded > MAX_EXPANDED {
+            return Err("Распакованный архив превышает лимит 12 ГБ.".into());
+        }
         let path = destination.join(relative);
         if entry.is_dir() {
             fs::create_dir_all(&path).map_err(|e| format!("Создание папки: {e}"))?;
@@ -352,18 +390,33 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
         }
         fs::create_dir_all(path.parent().ok_or("У файла ZIP нет родительской папки.")?)
             .map_err(|e| format!("Создание папки файла: {e}"))?;
-        let mut output = OpenOptions::new().write(true).create_new(true).open(&path)
+        let mut output = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
             .map_err(|e| format!("Создание файла {}: {e}", path.display()))?;
         let mut copied = 0u64;
         loop {
-            let count = entry.read(&mut buffer).map_err(|e| format!("Распаковка ZIP: {e}"))?;
-            if count == 0 { break; }
+            let count = entry
+                .read(&mut buffer)
+                .map_err(|e| format!("Распаковка ZIP: {e}"))?;
+            if count == 0 {
+                break;
+            }
             copied = copied.saturating_add(count as u64);
-            if copied > entry.size() { return Err("Файл в ZIP превышает заявленный размер.".into()); }
-            output.write_all(&buffer[..count]).map_err(|e| format!("Запись распакованного файла: {e}"))?;
+            if copied > entry.size() {
+                return Err("Файл в ZIP превышает заявленный размер.".into());
+            }
+            output
+                .write_all(&buffer[..count])
+                .map_err(|e| format!("Запись распакованного файла: {e}"))?;
         }
-        if copied != entry.size() { return Err("Размер распакованного файла не совпадает.".into()); }
-        output.sync_all().map_err(|e| format!("Сохранение распакованного файла: {e}"))?;
+        if copied != entry.size() {
+            return Err("Размер распакованного файла не совпадает.".into());
+        }
+        output
+            .sync_all()
+            .map_err(|e| format!("Сохранение распакованного файла: {e}"))?;
     }
     Ok(())
 }
@@ -377,7 +430,11 @@ mod tests {
         let lock = Mutex::new(());
         let first = try_acquire_install_lock(&lock).unwrap();
         let second = try_acquire_install_lock(&lock);
-        assert!(second.unwrap_err().contains("Установка ресурсов уже выполняется"));
+        assert!(
+            second
+                .unwrap_err()
+                .contains("Установка ресурсов уже выполняется")
+        );
         drop(first);
         assert!(try_acquire_install_lock(&lock).is_ok());
     }
@@ -404,11 +461,18 @@ mod tests {
                 request.push(byte[0]);
             }
             let request = String::from_utf8_lossy(&request);
-            assert!(request.lines().any(|line| line.eq_ignore_ascii_case(&format!("Range: bytes={split}-"))));
+            assert!(
+                request
+                    .lines()
+                    .any(|line| line.eq_ignore_ascii_case(&format!("Range: bytes={split}-")))
+            );
             let remaining = &server_payload[split..];
             let header = format!(
                 "HTTP/1.1 206 Partial Content\r\nContent-Length: {}\r\nContent-Range: bytes {}-{}/{}\r\nConnection: close\r\n\r\n",
-                remaining.len(), split, server_payload.len() - 1, server_payload.len()
+                remaining.len(),
+                split,
+                server_payload.len() - 1,
+                server_payload.len()
             );
             stream.write_all(header.as_bytes()).unwrap();
             stream.write_all(remaining).unwrap();
@@ -422,12 +486,20 @@ mod tests {
             payload.len() as u64,
             &expected_hash,
             &mut |done, total| progress.push((done, total)),
-        ).unwrap();
+        )
+        .unwrap();
         server.join().unwrap();
 
         assert_eq!(fs::read(&partial).unwrap(), payload);
-        assert!(progress.first().is_some_and(|(done, total)| *done == split as u64 && *total == payload.len() as u64));
-        assert_eq!(progress.last(), Some(&(payload.len() as u64, payload.len() as u64)));
+        assert!(
+            progress.first().is_some_and(
+                |(done, total)| *done == split as u64 && *total == payload.len() as u64
+            )
+        );
+        assert_eq!(
+            progress.last(),
+            Some(&(payload.len() as u64, payload.len() as u64))
+        );
         let _ = fs::remove_dir_all(temp);
     }
 
@@ -453,7 +525,11 @@ mod tests {
                 request.push(byte[0]);
             }
             let request = String::from_utf8_lossy(&request);
-            assert!(request.lines().any(|line| line.eq_ignore_ascii_case("Range: bytes=11-")));
+            assert!(
+                request
+                    .lines()
+                    .any(|line| line.eq_ignore_ascii_case("Range: bytes=11-"))
+            );
             let header = format!(
                 "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 server_payload.len()
@@ -469,7 +545,8 @@ mod tests {
             payload.len() as u64,
             &expected_hash,
             &mut |_, _| {},
-        ).unwrap();
+        )
+        .unwrap();
         server.join().unwrap();
 
         assert_eq!(fs::read(&partial).unwrap(), payload);
@@ -492,7 +569,10 @@ mod tests {
     }
     #[test]
     fn marker_must_be_present() {
-        let temp = std::env::temp_dir().join(format!("horizon-marker-test-{}", NEXT.fetch_add(1, Ordering::Relaxed)));
+        let temp = std::env::temp_dir().join(format!(
+            "horizon-marker-test-{}",
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         fs::create_dir_all(&temp).unwrap();
         assert!(find_resource_root(&temp).is_err());
         let _ = fs::remove_dir_all(temp);
@@ -509,7 +589,9 @@ mod tests {
         {
             let file = File::create(&archive_path).unwrap();
             let mut writer = zip::ZipWriter::new(file);
-            writer.start_file("../escape.txt", zip::write::SimpleFileOptions::default()).unwrap();
+            writer
+                .start_file("../escape.txt", zip::write::SimpleFileOptions::default())
+                .unwrap();
             writer.write_all(b"escape").unwrap();
             writer.finish().unwrap();
         }
@@ -547,7 +629,10 @@ mod tests {
 
     #[test]
     fn finds_nested_resource_directory() {
-        let temp = std::env::temp_dir().join(format!("horizon-marker-test-{}", NEXT.fetch_add(1, Ordering::Relaxed)));
+        let temp = std::env::temp_dir().join(format!(
+            "horizon-marker-test-{}",
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
         let nested = temp.join("wrapper").join("resources");
         fs::create_dir_all(&nested).unwrap();
         fs::write(nested.join("horizon-resources.json"), "{}").unwrap();
@@ -583,7 +668,7 @@ mod tests {
         let archive = temp.join("unsafe.zip");
         let stage = temp.join("stage");
         fs::create_dir(&stage).unwrap();
-        write_test_zip(&archive, &[( "../outside.txt", b"nope" )]);
+        write_test_zip(&archive, &[("../outside.txt", b"nope")]);
 
         let error = extract_safely(&archive, &stage).unwrap_err();
         assert!(error.contains("небезопасный путь"));
@@ -599,7 +684,11 @@ mod tests {
             fs::create_dir_all(&dir).unwrap();
             fs::write(dir.join("horizon-resources.json"), "{}").unwrap();
         }
-        assert!(find_resource_root(&temp).unwrap_err().contains("несколько наборов"));
+        assert!(
+            find_resource_root(&temp)
+                .unwrap_err()
+                .contains("несколько наборов")
+        );
         let _ = fs::remove_dir_all(temp);
     }
 }
