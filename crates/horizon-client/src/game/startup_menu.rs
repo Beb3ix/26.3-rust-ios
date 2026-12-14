@@ -1534,6 +1534,7 @@ impl Loading {
             && self.menu.pending_mod_delete.is_none()
             && self.menu.profile_name_edit.is_none()
         {
+            let menu_button_x = width - 52.0;
             if self.menu.cursor.0 >= menu_button_x
                 && self.menu.cursor.0 <= width
                 && self.menu.cursor.1 >= 8.0
