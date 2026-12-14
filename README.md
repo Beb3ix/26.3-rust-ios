@@ -73,9 +73,10 @@ For project updates and contact: [t.me/tadcode](https://t.me/tadcode).
 - An iPhone or iPad running iOS 15 or later (arm64 with Metal; device compatibility still needs runtime verification).
 - A way to sideload apps: Feather, Signulous, AltStore, SideStore or similar, with your own
   signing certificate. The IPA is unsigned.
-- An internet connection for the first launch. The app downloads the pinned Minecraft 26.3
-  resource archive automatically; allow roughly 900 MB for the download plus additional space
-  for extraction. The download can resume after an interrupted connection.
+- An internet connection the first time you press **Play** after selecting or creating a
+  build. The app downloads the pinned Minecraft 26.3 resource archive at that point; allow roughly
+  900 MB for the download plus additional space for extraction. The download can resume after an
+  interrupted connection.
 
 ## Install
 
@@ -90,24 +91,25 @@ The IPA is **unsigned for App Store distribution**. Sign it with your own suppor
 
 ## Setting up the resources
 
-On the first launch, Horizon Launcher iOS checks the shared app Documents folder for the
-Minecraft 26.3 resource set. If it is missing, the launcher automatically downloads the pinned
-`26.3.3.zip` archive from this repository's `runtime-26.3` release.
+You do not need to copy game files from a computer. The app opens directly into its launcher,
+without requiring Minecraft resources to be present.
 
-- The loading screen displays download progress while the archive is being retrieved and installed.
-- The archive is checked against its pinned size and SHA-256 before extraction.
-- If the connection drops or iOS closes the app, the next launch resumes the partial download when
-  the server supports HTTP Range requests.
-- Extraction rejects unsafe paths, links, duplicate paths and archives that exceed configured
-  size limits. The prepared `resources` folder is published only after validation.
-- The installed resources are stored locally in the app's shared Documents folder. They are not
-  downloaded again when both required resource markers are present.
+1. Open **Builds** and create a build, or select an existing one.
+2. Return to **Home** and press **Play**.
+3. On the first Play, Horizon downloads and installs the pinned `26.3.3.zip` resource archive
+   from this repository's `runtime-26.3` release. The launcher stays visible and shows download
+   progress while this happens.
+
+The archive is checked against its pinned size and SHA-256 before extraction. Interrupted downloads
+can resume when the server supports HTTP Range requests. Extraction rejects unsafe paths, links,
+duplicate paths and archives that exceed configured size limits. The prepared `resources` folder
+is published only after validation.
 
 The first download is about 895 MB, and extraction needs additional free storage. Use a stable
-connection and keep enough free space available. If installation fails, the launcher shows an
-error; launch it again to retry or resume. If the launcher is already open, use **Settings → Install
-Minecraft 26.3 resources** to retry manually. Worlds, settings and mods remain in their selected
-profile folders.
+connection and keep enough free space available. If installation fails, the launcher remains open;
+check the connection and tap **Play** again to retry or resume. You can also use
+**Settings → Install Minecraft 26.3 resources** to start the installer manually. Worlds, settings
+and mods remain in their selected profile folders.
 
 ## Controls
 
