@@ -1715,7 +1715,10 @@ impl Loading {
                     } else {
                         self.menu.profile_error = None;
                         #[cfg(target_os = "ios")]
-                        self.start_game_resources()?;
+                        if let Err(error) = self.start_game_resources() {
+                            self.menu.resource_install_status =
+                                Some(format!("Не удалось начать загрузку ресурсов: {error}"));
+                        }
                         #[cfg(not(target_os = "ios"))]
                         {
                             self.menu.profiles_open = false;
