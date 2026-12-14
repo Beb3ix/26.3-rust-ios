@@ -28,7 +28,9 @@ pub struct ModSelection {
     pub enabled: bool,
 }
 
-const fn enabled_by_default() -> bool { true }
+const fn enabled_by_default() -> bool {
+    true
+}
 
 /// The complete user-facing configuration for one isolated game instance.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,7 +48,10 @@ pub struct InstanceProfile {
 impl InstanceProfile {
     pub fn validate(&self) -> Result<(), String> {
         if self.schema_version != PROFILE_SCHEMA_VERSION {
-            return Err(format!("Unsupported profile schema {} (expected {}).", self.schema_version, PROFILE_SCHEMA_VERSION));
+            return Err(format!(
+                "Unsupported profile schema {} (expected {}).",
+                self.schema_version, PROFILE_SCHEMA_VERSION
+            ));
         }
         validate_id(&self.id)?;
         let name = self.name.trim();
@@ -54,7 +59,11 @@ impl InstanceProfile {
             return Err("Profile name must contain 1–48 characters.".into());
         }
         if !SUPPORTED_MINECRAFT_VERSIONS.contains(&self.minecraft_version.as_str()) {
-            return Err(format!("Minecraft {} is not supported by this iOS client. Available: {}.", self.minecraft_version, SUPPORTED_MINECRAFT_VERSIONS.join(", ")));
+            return Err(format!(
+                "Minecraft {} is not supported by this iOS client. Available: {}.",
+                self.minecraft_version,
+                SUPPORTED_MINECRAFT_VERSIONS.join(", ")
+            ));
         }
         if self.runtime_id != CURRENT_RUNTIME_ID {
             return Err(format!("Unknown client runtime: {}.", self.runtime_id));
@@ -71,20 +80,29 @@ impl InstanceProfile {
 /// Filesystem-backed profile repository. root is the app's game-data home
 /// (Documents on iOS); profile folders live below instances/<id>/.
 #[derive(Clone, Debug)]
-pub struct ProfileStore { root: PathBuf }
+pub struct ProfileStore {
+    root: PathBuf,
+}
 
 impl ProfileStore {
-    pub fn new(root: impl Into<PathBuf>) -> Self { Self { root: root.into() } }
+    pub fn new(root: impl Into<PathBuf>) -> Self {
+        Self { root: root.into() }
+    }
 
-    pub fn profiles_dir(&self) -> PathBuf { self.root.join(PROFILES_DIR) }
+    pub fn profiles_dir(&self) -> PathBuf {
+        self.root.join(PROFILES_DIR)
+    }
 
     pub fn selected_id(&self) -> Result<Option<String>, String> {
         let path = self.root.join("selected-instance");
-        if !path.is_file() { return Ok(None); }
-        let id = fs::read_to_string(&path)
-            .map_err(|e| format!("{}: {e}", path.display()))?;
+        if !path.is_file() {
+            return Ok(None);
+        }
+        let id = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let id = id.trim();
-        if id.is_empty() { return Ok(None); }
+        if id.is_empty() {
+            return Ok(None);
+        }
         validate_id(id)?;
         if self.profile_dir(id)?.join("profile.json").is_file() {
             Ok(Some(id.to_owned()))
@@ -95,8 +113,7 @@ impl ProfileStore {
 
     pub fn select(&self, id: &str) -> Result<(), String> {
         self.get(id)?;
-        fs::create_dir_all(&self.root)
-            .map_err(|e| format!("{}: {e}", self.root.display()))?;
+        fs::create_dir_all(&self.root).map_err(|e| format!("{}: {e}", self.root.display()))?;
         let path = self.root.join("selected-instance");
         let temp = self.root.join("selected-instance.tmp");
         fs::write(&temp, id).map_err(|e| format!("{}: {e}", temp.display()))?;
@@ -123,9 +140,19 @@ impl ProfileStore {
     /// or file name, not an arbitrary path supplied by a mod or UI.
     pub fn game_path(&self, id: &str, name: &str) -> Result<PathBuf, String> {
         const ALLOWED: &[&str] = &[
-            "options.txt", "saves", "mods", "horizon-mods", "resourcepacks", "shaderpacks",
-            "config", "assets", "screenshots", "logs", "crash-reports",
-            ".horizon-cache", "horizon-player.txt",
+            "options.txt",
+            "saves",
+            "mods",
+            "horizon-mods",
+            "resourcepacks",
+            "shaderpacks",
+            "config",
+            "assets",
+            "screenshots",
+            "logs",
+            "crash-reports",
+            ".horizon-cache",
+            "horizon-player.txt",
         ];
         if !ALLOWED.contains(&name) {
             return Err(format!("Unsupported profile data path: {name}"));
@@ -155,29 +182,43 @@ impl ProfileStore {
 
     pub fn list(&self) -> Result<Vec<InstanceProfile>, String> {
         let dir = self.profiles_dir();
-        if !dir.exists() { return Ok(Vec::new()); }
+        if !dir.exists() {
+            return Ok(Vec::new());
+        }
         let entries = fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let mut profiles = Vec::new();
         for entry in entries {
             let entry = entry.map_err(|e| format!("{}: {e}", dir.display()))?;
-            if !entry.file_type().map_err(|e| e.to_string())?.is_dir() { continue; }
+            if !entry.file_type().map_err(|e| e.to_string())?.is_dir() {
+                continue;
+            }
             let path = entry.path().join("profile.json");
-            if !path.is_file() { continue; }
+            if !path.is_file() {
+                continue;
+            }
             let raw = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            let profile: InstanceProfile = serde_json::from_str(&raw).map_err(|e| format!("{}: {e}", path.display()))?;
+            let profile: InstanceProfile =
+                serde_json::from_str(&raw).map_err(|e| format!("{}: {e}", path.display()))?;
             profile.validate()?;
             profiles.push(profile);
         }
-        profiles.sort_by(|a, b| a.created_at_unix_ms.cmp(&b.created_at_unix_ms).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
+        profiles.sort_by(|a, b| {
+            a.created_at_unix_ms
+                .cmp(&b.created_at_unix_ms)
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        });
         Ok(profiles)
     }
 
     pub fn get(&self, id: &str) -> Result<InstanceProfile, String> {
         let path = self.profile_dir(id)?.join("profile.json");
         let raw = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let profile: InstanceProfile = serde_json::from_str(&raw).map_err(|e| format!("{}: {e}", path.display()))?;
+        let profile: InstanceProfile =
+            serde_json::from_str(&raw).map_err(|e| format!("{}: {e}", path.display()))?;
         profile.validate()?;
-        if profile.id != id { return Err("Profile ID does not match its directory.".into()); }
+        if profile.id != id {
+            return Err("Profile ID does not match its directory.".into());
+        }
         Ok(profile)
     }
 
@@ -187,7 +228,10 @@ impl ProfileStore {
             return Err("Profile name must contain 1–48 characters.".into());
         }
         if !SUPPORTED_MINECRAFT_VERSIONS.contains(&minecraft_version) {
-            return Err(format!("Minecraft {minecraft_version} is not supported. Available: {}.", SUPPORTED_MINECRAFT_VERSIONS.join(", ")));
+            return Err(format!(
+                "Minecraft {minecraft_version} is not supported. Available: {}.",
+                SUPPORTED_MINECRAFT_VERSIONS.join(", ")
+            ));
         }
         let id = unique_id(name);
         let profile = InstanceProfile {
@@ -276,7 +320,9 @@ impl ProfileStore {
     pub fn update(&self, profile: &InstanceProfile) -> Result<(), String> {
         profile.validate()?;
         let dir = self.profile_dir(&profile.id)?;
-        if !dir.is_dir() { return Err(format!("Profile {} does not exist.", profile.id)); }
+        if !dir.is_dir() {
+            return Err(format!("Profile {} does not exist.", profile.id));
+        }
         write_profile(&dir, profile)
     }
 
@@ -303,10 +349,11 @@ impl ProfileStore {
             return Err("Refusing to delete through an unsafe profiles directory.".into());
         }
         let dir = self.profile_dir(id)?;
-        let metadata = fs::symlink_metadata(&dir)
-            .map_err(|e| format!("{}: {e}", dir.display()))?;
+        let metadata = fs::symlink_metadata(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         if metadata.file_type().is_symlink() || !metadata.is_dir() {
-            return Err("Refusing to delete a profile directory that is not a regular directory.".into());
+            return Err(
+                "Refusing to delete a profile directory that is not a regular directory.".into(),
+            );
         }
         let metadata_path = dir.join("profile.json");
         let profile_metadata = fs::symlink_metadata(&metadata_path)
@@ -322,7 +369,9 @@ impl ProfileStore {
 
         let selected = self.selected_id()?;
         let replacement = if selected.as_deref() == Some(id) {
-            let next = profiles.iter().find(|profile| profile.id != id)
+            let next = profiles
+                .iter()
+                .find(|profile| profile.id != id)
                 .ok_or_else(|| "Не найдена сборка для замены.".to_owned())?;
             self.select(&next.id)?;
             Some(next.id.clone())
@@ -334,9 +383,16 @@ impl ProfileStore {
         Ok(replacement)
     }
 
-    pub fn set_minecraft_version(&self, id: &str, version: &str) -> Result<InstanceProfile, String> {
+    pub fn set_minecraft_version(
+        &self,
+        id: &str,
+        version: &str,
+    ) -> Result<InstanceProfile, String> {
         if !SUPPORTED_MINECRAFT_VERSIONS.contains(&version) {
-            return Err(format!("Minecraft {version} is not supported. Available: {}.", SUPPORTED_MINECRAFT_VERSIONS.join(", ")));
+            return Err(format!(
+                "Minecraft {version} is not supported. Available: {}.",
+                SUPPORTED_MINECRAFT_VERSIONS.join(", ")
+            ));
         }
         let mut profile = self.get(id)?;
         profile.minecraft_version = version.to_owned();
@@ -347,7 +403,10 @@ impl ProfileStore {
     pub fn add_mod(&self, id: &str, item: ModSelection) -> Result<InstanceProfile, String> {
         let mut profile = self.get(id)?;
         if profile.mods.iter().any(|m| m.project_id == item.project_id) {
-            return Err(format!("Mod {} is already in this profile.", item.project_id));
+            return Err(format!(
+                "Mod {} is already in this profile.",
+                item.project_id
+            ));
         }
         profile.mods.push(item);
         self.update(&profile)?;
@@ -358,7 +417,9 @@ impl ProfileStore {
         let mut profile = self.get(id)?;
         let before = profile.mods.len();
         profile.mods.retain(|m| m.project_id != project_id);
-        if profile.mods.len() == before { return Err(format!("Mod {project_id} is not in this profile.")); }
+        if profile.mods.len() == before {
+            return Err(format!("Mod {project_id} is not in this profile."));
+        }
         self.update(&profile)?;
         Ok(profile)
     }
@@ -389,9 +450,11 @@ fn copy_legacy_dir(source: &Path, target: &Path) -> Result<(), String> {
 }
 
 fn create_profile_dirs(dir: &Path) -> Result<(), String> {
-    fs::create_dir_all(dir.join("horizon-mods")).map_err(|e| format!("{}: {e}", dir.join("horizon-mods").display()))?;
+    fs::create_dir_all(dir.join("horizon-mods"))
+        .map_err(|e| format!("{}: {e}", dir.join("horizon-mods").display()))?;
     for child in ["saves", "resourcepacks", "shaderpacks", "config"] {
-        fs::create_dir_all(dir.join(child)).map_err(|e| format!("{}: {e}", dir.join(child).display()))?;
+        fs::create_dir_all(dir.join(child))
+            .map_err(|e| format!("{}: {e}", dir.join(child).display()))?;
     }
     Ok(())
 }
@@ -405,41 +468,63 @@ fn write_profile(dir: &Path, profile: &InstanceProfile) -> Result<(), String> {
 }
 
 fn validate_id(id: &str) -> Result<(), String> {
-    if id.is_empty() || id.len() > 96 || !id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-') {
+    if id.is_empty()
+        || id.len() > 96
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    {
         return Err("Invalid profile ID.".into());
     }
     Ok(())
 }
 
 fn unique_id(name: &str) -> String {
-    let slug: String = name.to_ascii_lowercase().chars()
+    let slug: String = name
+        .to_ascii_lowercase()
+        .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect::<String>().split('-').filter(|part| !part.is_empty()).collect::<Vec<_>>().join("-");
+        .collect::<String>()
+        .split('-')
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join("-");
     let slug = if slug.is_empty() { "profile" } else { &slug };
     let serial = NEXT_ID.fetch_add(1, Ordering::Relaxed);
     format!("{slug}-{}-{serial}", now_ms())
 }
 
 fn now_ms() -> u128 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis()
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::{fs, time::{SystemTime, UNIX_EPOCH}};
+    use std::{
+        fs,
+        time::{SystemTime, UNIX_EPOCH},
+    };
 
     struct TestDir(PathBuf);
     impl TestDir {
         fn new() -> Self {
-            let nonce = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos();
+            let nonce = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default()
+                .as_nanos();
             let path = std::env::temp_dir().join(format!("horizon-profiles-{nonce}"));
             fs::create_dir_all(&path).unwrap();
             Self(path)
         }
     }
     impl Drop for TestDir {
-        fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
     }
 
     #[test]
@@ -449,7 +534,13 @@ mod tests {
         let profile = store.create("Survival", "26.3").unwrap();
         assert_eq!(profile.minecraft_version, "26.3");
         assert_eq!(store.get(&profile.id).unwrap(), profile);
-        for dir in ["horizon-mods", "saves", "resourcepacks", "shaderpacks", "config"] {
+        for dir in [
+            "horizon-mods",
+            "saves",
+            "resourcepacks",
+            "shaderpacks",
+            "config",
+        ] {
             assert!(store.profile_dir(&profile.id).unwrap().join(dir).is_dir());
         }
         assert_eq!(store.list().unwrap(), vec![profile]);
@@ -468,12 +559,33 @@ mod tests {
         let temp = TestDir::new();
         let store = ProfileStore::new(&temp.0);
         let original = store.create("Original", "26.3").unwrap();
-        let with_mod = store.add_mod(&original.id, ModSelection { project_id: "coords-hud".into(), version_id: "1.0.0".into(), enabled: true }).unwrap();
+        let with_mod = store
+            .add_mod(
+                &original.id,
+                ModSelection {
+                    project_id: "coords-hud".into(),
+                    version_id: "1.0.0".into(),
+                    enabled: true,
+                },
+            )
+            .unwrap();
         let duplicate = store.duplicate(&with_mod.id, "Copy").unwrap();
         assert_ne!(original.id, duplicate.id);
         assert_eq!(duplicate.mods, with_mod.mods);
-        assert!(store.profile_dir(&duplicate.id).unwrap().join("saves").is_dir());
-        assert!(!store.profile_dir(&duplicate.id).unwrap().join("saves/world").exists());
+        assert!(
+            store
+                .profile_dir(&duplicate.id)
+                .unwrap()
+                .join("saves")
+                .is_dir()
+        );
+        assert!(
+            !store
+                .profile_dir(&duplicate.id)
+                .unwrap()
+                .join("saves/world")
+                .exists()
+        );
     }
 
     #[test]
@@ -482,7 +594,16 @@ mod tests {
         let store = ProfileStore::new(&temp.0);
         let first = store.create("First", "26.3").unwrap();
         let second = store.create("Second", "26.3").unwrap();
-        store.add_mod(&first.id, ModSelection { project_id: "coords-hud".into(), version_id: "1.0.0".into(), enabled: true }).unwrap();
+        store
+            .add_mod(
+                &first.id,
+                ModSelection {
+                    project_id: "coords-hud".into(),
+                    version_id: "1.0.0".into(),
+                    enabled: true,
+                },
+            )
+            .unwrap();
         assert_eq!(store.get(&first.id).unwrap().mods.len(), 1);
         assert!(store.get(&second.id).unwrap().mods.is_empty());
     }
@@ -522,14 +643,36 @@ mod tests {
         let profile = store.create("Isolated", "26.3").unwrap();
         let other = store.create("Other", "26.3").unwrap();
         let root = store.game_dir(&profile.id).unwrap();
-        assert_eq!(store.options_path(&profile.id).unwrap(), root.join("options.txt"));
+        assert_eq!(
+            store.options_path(&profile.id).unwrap(),
+            root.join("options.txt")
+        );
         assert_eq!(store.saves_dir(&profile.id).unwrap(), root.join("saves"));
-        assert_eq!(store.mods_dir(&profile.id).unwrap(), root.join("horizon-mods"));
-        assert_eq!(store.resource_packs_dir(&profile.id).unwrap(), root.join("resourcepacks"));
-        assert_eq!(store.shader_packs_dir(&profile.id).unwrap(), root.join("shaderpacks"));
-        assert_ne!(store.resource_packs_dir(&profile.id).unwrap(), store.resource_packs_dir(&other.id).unwrap());
-        assert_ne!(store.shader_packs_dir(&profile.id).unwrap(), store.shader_packs_dir(&other.id).unwrap());
-        assert!(store.game_path(&profile.id, "../selected-instance").is_err());
+        assert_eq!(
+            store.mods_dir(&profile.id).unwrap(),
+            root.join("horizon-mods")
+        );
+        assert_eq!(
+            store.resource_packs_dir(&profile.id).unwrap(),
+            root.join("resourcepacks")
+        );
+        assert_eq!(
+            store.shader_packs_dir(&profile.id).unwrap(),
+            root.join("shaderpacks")
+        );
+        assert_ne!(
+            store.resource_packs_dir(&profile.id).unwrap(),
+            store.resource_packs_dir(&other.id).unwrap()
+        );
+        assert_ne!(
+            store.shader_packs_dir(&profile.id).unwrap(),
+            store.shader_packs_dir(&other.id).unwrap()
+        );
+        assert!(
+            store
+                .game_path(&profile.id, "../selected-instance")
+                .is_err()
+        );
         assert!(store.game_path(&profile.id, "auth.json").is_err());
         assert!(store.game_dir("missing-profile").is_err());
     }
@@ -540,14 +683,21 @@ mod tests {
         let store = ProfileStore::new(&temp.0);
         let profile = store.create("Before", "26.3").unwrap();
         store.select(&profile.id).unwrap();
-        fs::write(store.saves_dir(&profile.id).unwrap().join("keep.txt"), "world data").unwrap();
+        fs::write(
+            store.saves_dir(&profile.id).unwrap().join("keep.txt"),
+            "world data",
+        )
+        .unwrap();
 
         let renamed = store.rename(&profile.id, "After").unwrap();
         assert_eq!(renamed.id, profile.id);
         assert_eq!(renamed.name, "After");
         assert_eq!(store.selected_id().unwrap(), Some(profile.id.clone()));
         assert_eq!(store.get(&profile.id).unwrap().name, "After");
-        assert_eq!(fs::read_to_string(store.saves_dir(&profile.id).unwrap().join("keep.txt")).unwrap(), "world data");
+        assert_eq!(
+            fs::read_to_string(store.saves_dir(&profile.id).unwrap().join("keep.txt")).unwrap(),
+            "world data"
+        );
         assert!(store.rename(&profile.id, "   ").is_err());
         assert!(store.rename(&profile.id, &"x".repeat(49)).is_err());
     }
@@ -570,18 +720,39 @@ mod tests {
         assert!(copied.contains(&"horizon-player.txt".to_owned()));
         assert!(copied.contains(&"saves".to_owned()));
         assert!(copied.contains(&"horizon-mods".to_owned()));
-        assert_eq!(fs::read_to_string(target.join("options.txt")).unwrap(), "lang:ru_ru");
-        assert_eq!(fs::read_to_string(target.join("horizon-player.txt")).unwrap(), "name:OldPlayer42\n");
-        assert_eq!(fs::read_to_string(target.join("saves/OldWorld/level.dat")).unwrap(), "legacy world");
-        assert_eq!(fs::read_to_string(target.join("horizon-mods/example.hmod")).unwrap(), "legacy mod");
-        assert_eq!(fs::read_to_string(temp.0.join("options.txt")).unwrap(), "lang:ru_ru");
+        assert_eq!(
+            fs::read_to_string(target.join("options.txt")).unwrap(),
+            "lang:ru_ru"
+        );
+        assert_eq!(
+            fs::read_to_string(target.join("horizon-player.txt")).unwrap(),
+            "name:OldPlayer42\n"
+        );
+        assert_eq!(
+            fs::read_to_string(target.join("saves/OldWorld/level.dat")).unwrap(),
+            "legacy world"
+        );
+        assert_eq!(
+            fs::read_to_string(target.join("horizon-mods/example.hmod")).unwrap(),
+            "legacy mod"
+        );
+        assert_eq!(
+            fs::read_to_string(temp.0.join("options.txt")).unwrap(),
+            "lang:ru_ru"
+        );
 
         fs::write(target.join("options.txt"), "lang:en_us").unwrap();
         fs::write(temp.0.join("options.txt"), "lang:de_de").unwrap();
         let second = store.migrate_legacy_data(&profile.id).unwrap();
         assert!(!second.contains(&"options.txt".to_owned()));
-        assert_eq!(fs::read_to_string(target.join("options.txt")).unwrap(), "lang:en_us");
-        assert_eq!(fs::read_to_string(temp.0.join("options.txt")).unwrap(), "lang:de_de");
+        assert_eq!(
+            fs::read_to_string(target.join("options.txt")).unwrap(),
+            "lang:en_us"
+        );
+        assert_eq!(
+            fs::read_to_string(temp.0.join("options.txt")).unwrap(),
+            "lang:de_de"
+        );
     }
 
     #[test]
