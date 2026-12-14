@@ -316,7 +316,10 @@ impl ProfileStore {
             let target = target_root.join(name);
             match fs::symlink_metadata(&source) {
                 Ok(metadata) if metadata.file_type().is_symlink() => {
-                    return Err(format!("Refusing to migrate symbolic link {}.", source.display()));
+                    return Err(format!(
+                        "Refusing to migrate symbolic link {}.",
+                        source.display()
+                    ));
                 }
                 Ok(metadata) if metadata.is_file() => {
                     match fs::symlink_metadata(&target) {
@@ -340,12 +343,18 @@ impl ProfileStore {
             let target = target_root.join(name);
             match fs::symlink_metadata(&source) {
                 Ok(metadata) if metadata.file_type().is_symlink() => {
-                    return Err(format!("Refusing to migrate symbolic link {}.", source.display()));
+                    return Err(format!(
+                        "Refusing to migrate symbolic link {}.",
+                        source.display()
+                    ));
                 }
                 Ok(metadata) if metadata.is_dir() => {
                     match fs::symlink_metadata(&target) {
                         Ok(existing) if existing.file_type().is_symlink() || !existing.is_dir() => {
-                            return Err(format!("Refusing to copy into unsafe destination {}.", target.display()));
+                            return Err(format!(
+                                "Refusing to copy into unsafe destination {}.",
+                                target.display()
+                            ));
                         }
                         Ok(_) if !directory_is_empty(&target)? => continue,
                         Ok(_) => {}
@@ -479,10 +488,13 @@ fn directory_is_empty(path: &Path) -> Result<bool, String> {
 /// Copy regular files and directories only; do not follow symbolic links
 /// from the legacy game directory into arbitrary locations.
 fn copy_legacy_file(source: &Path, target: &Path) -> Result<(), String> {
-    let metadata = fs::symlink_metadata(source)
-        .map_err(|e| format!("{}: {e}", source.display()))?;
+    let metadata =
+        fs::symlink_metadata(source).map_err(|e| format!("{}: {e}", source.display()))?;
     if metadata.file_type().is_symlink() || !metadata.is_file() {
-        return Err(format!("Refusing to copy a non-regular file {}.", source.display()));
+        return Err(format!(
+            "Refusing to copy a non-regular file {}.",
+            source.display()
+        ));
     }
     let mut input = fs::File::open(source).map_err(|e| format!("{}: {e}", source.display()))?;
     let mut output = fs::OpenOptions::new()
@@ -492,20 +504,30 @@ fn copy_legacy_file(source: &Path, target: &Path) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", target.display()))?;
     if let Err(error) = std::io::copy(&mut input, &mut output) {
         let _ = fs::remove_file(target);
-        return Err(format!("{} -> {}: {error}", source.display(), target.display()));
+        return Err(format!(
+            "{} -> {}: {error}",
+            source.display(),
+            target.display()
+        ));
     }
     Ok(())
 }
 
 fn copy_legacy_dir(source: &Path, target: &Path) -> Result<(), String> {
-    let source_metadata = fs::symlink_metadata(source)
-        .map_err(|e| format!("{}: {e}", source.display()))?;
+    let source_metadata =
+        fs::symlink_metadata(source).map_err(|e| format!("{}: {e}", source.display()))?;
     if source_metadata.file_type().is_symlink() || !source_metadata.is_dir() {
-        return Err(format!("Refusing to copy unsafe source directory {}.", source.display()));
+        return Err(format!(
+            "Refusing to copy unsafe source directory {}.",
+            source.display()
+        ));
     }
     match fs::symlink_metadata(target) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
-            return Err(format!("Refusing to copy into unsafe destination {}.", target.display()));
+            return Err(format!(
+                                "Refusing to copy into unsafe destination {}.",
+                                target.display()
+                            ));
         }
         Ok(_) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -519,13 +541,19 @@ fn copy_legacy_dir(source: &Path, target: &Path) -> Result<(), String> {
         let from = entry.path();
         let to = target.join(entry.file_name());
         if kind.is_symlink() {
-            return Err(format!("Refusing to migrate symbolic link {}.", from.display()));
+            return Err(format!(
+                "Refusing to migrate symbolic link {}.",
+                from.display()
+            ));
         } else if kind.is_dir() {
             copy_legacy_dir(&from, &to)?;
         } else if kind.is_file() {
             copy_legacy_file(&from, &to)?;
         } else {
-            return Err(format!("Refusing to migrate special file {}.", from.display()));
+            return Err(format!(
+                "Refusing to migrate special file {}.",
+                from.display()
+            ));
         }
     }
     Ok(())
@@ -890,7 +918,10 @@ mod tests {
         // A legacy source directory link must not cause migration to read outside the app root.
         symlink(&outside, temp.0.join("saves")).unwrap();
         assert!(store.migrate_legacy_data(&profile.id).is_err());
-        assert_eq!(fs::read_to_string(outside.join("keep.txt")).unwrap(), "untouched");
+        assert_eq!(
+            fs::read_to_string(outside.join("keep.txt")).unwrap(),
+            "untouched"
+        );
         fs::remove_file(temp.0.join("saves")).unwrap();
 
         // A profile destination link must not cause migration to write outside the profile.
@@ -900,7 +931,10 @@ mod tests {
         fs::write(temp.0.join("saves/World/level.dat"), "legacy").unwrap();
         assert!(store.migrate_legacy_data(&profile.id).is_err());
         assert!(!outside.join("World/level.dat").exists());
-        assert_eq!(fs::read_to_string(outside.join("keep.txt")).unwrap(), "untouched");
+        assert_eq!(
+            fs::read_to_string(outside.join("keep.txt")).unwrap(),
+            "untouched"
+        );
     }
 
     #[test]
