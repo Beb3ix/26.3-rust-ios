@@ -57,6 +57,10 @@ fn launcher_mod_detail_button_y(height: f32) -> f32 {
     height - 58.0 - 42.0 - 12.0
 }
 
+fn launcher_mod_folder_button_y(height: f32) -> f32 {
+    height - 90.0
+}
+
 fn launcher_mod_detail_visible_lines(height: f32) -> usize {
     let list_top = 142.0;
     let bottom = launcher_mod_detail_button_y(height) - 24.0;
@@ -1659,6 +1663,34 @@ impl Loading {
             return;
         }
         if self.menu.launcher_page == LauncherPage::Mods {
+            let folder_button_y = launcher_mod_folder_button_y(height);
+            if self.menu.cursor.1 >= folder_button_y
+                && self.menu.cursor.1 <= folder_button_y + 26.0
+                && self.menu.cursor.0 >= left
+                && self.menu.cursor.0 <= left + content_width
+            {
+                if let (Some(store), Some(profile)) = (
+                    self.menu.profile_store.as_ref(),
+                    self.menu.selected_profile.as_deref(),
+                ) {
+                    match store.mods_dir(profile) {
+                        Ok(dir) => match std::fs::create_dir_all(&dir) {
+                            Ok(()) => {
+                                packs::open_folder(&dir);
+                                // Rescan when the player returns from Files.
+                                self.menu.local_mods_profile = None;
+                                self.menu.profile_error = None;
+                            }
+                            Err(error) => {
+                                self.menu.profile_error =
+                                    Some(format!("Не удалось открыть папку модов: {error}"));
+                            }
+                        },
+                        Err(error) => self.menu.profile_error = Some(error),
+                    }
+                }
+                return;
+            }
             let list_top = 112.0;
             let row_height = 72.0;
             let row_gap = 8.0;
@@ -2920,13 +2952,23 @@ impl Loading {
                 false,
             );
         }
+        let folder_button_y = launcher_mod_folder_button_y(height);
+        batch.fill(
+            atlas,
+            left,
+            folder_button_y,
+            content_width,
+            26.0,
+            horizon_client::hud::rgba(39, 68, 105, 255),
+        );
+        let folder_label = "ОТКРЫТЬ ПАПКУ МОДОВ";
         batch.text(
             atlas,
-            "Добавляйте .hmod в папку horizon-mods выбранной сборки.",
-            left,
-            height - 78.0,
-            horizon_client::hud::rgba(125, 138, 158, 255),
-            false,
+            folder_label,
+            left + (content_width - HudBatch::text_width(atlas, folder_label)) / 2.0,
+            folder_button_y + 18.0,
+            horizon_client::hud::rgba(255, 255, 255, 255),
+            true,
         );
     }
 
@@ -3446,6 +3488,9 @@ mod tests {
 
             let mod_detail_button_y = launcher_mod_detail_button_y(height);
             assert!(mod_detail_button_y + 42.0 <= navigation_top - 12.0);
+            let mod_folder_button_y = launcher_mod_folder_button_y(height);
+            assert!(mod_folder_button_y >= mod_detail_button_y + 42.0);
+            assert!(mod_folder_button_y + 26.0 <= navigation_top - 6.0);
             assert_eq!(
                 launcher_mod_detail_visible_lines(height),
                 ((mod_detail_button_y - 24.0 - 142.0).max(0.0) / 12.0).floor() as usize
