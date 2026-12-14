@@ -296,7 +296,7 @@ pub fn import_local(source: &Path, dir: &Path) -> Result<String, String> {
     if source_meta.file_type().is_symlink() || !source_meta.is_file() {
         return Err("The selected mod must be a regular .hmod file, not a link or folder.".into());
     }
-    if !source.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("hmod")) {
+    if !source.extension().is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("hmod")) {
         return Err("Only .hmod packages can be imported.".into());
     }
     let file_name = source
