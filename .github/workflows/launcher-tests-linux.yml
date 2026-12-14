@@ -3,6 +3,7 @@ name: Launcher regression tests (Linux)
 on:
   push:
     branches:
+      - main
       - launcher-redesign
       - fix/launcher-resource-installer-race
     paths:
