@@ -1885,7 +1885,7 @@ impl Loading {
             if self.menu.cursor.0 < left || self.menu.cursor.0 > left + content_width {
                 return;
             }
-            if (142.0..=186.0).contains(&self.menu.cursor.1) {
+            if (144.0..=178.0).contains(&self.menu.cursor.1) {
                 let current = self
                     .menu
                     .selected_game_path(horizon_client::offline_name::FILE)
@@ -2492,7 +2492,7 @@ impl Loading {
                     launcher_account_layout(height);
                 batch.text(
                     atlas,
-                    "MICROSOFT ACCOUNT",
+                    "АККАУНТЫ",
                     left,
                     52.0,
                     horizon_client::hud::rgba(245, 247, 252, 255),
