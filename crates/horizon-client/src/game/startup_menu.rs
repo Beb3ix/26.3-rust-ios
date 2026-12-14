@@ -509,6 +509,28 @@ impl StartupMenu {
     }
 }
 
+/// Loads only the self-contained launcher UI. On iOS this is the first stage:
+/// opening the app must not download or require Minecraft's game resources.
+#[cfg(target_os = "ios")]
+pub(super) fn spawn_launcher_loader(
+    vanilla_root: &std::path::Path,
+) -> Result<(Receiver<LoaderMsg>, JoinHandle<()>)> {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let vanilla_root = vanilla_root.to_path_buf();
+    let handle = std::thread::Builder::new()
+        .name("launcher-ui-loader".into())
+        .spawn(move || match super::UiResources::load_launcher() {
+            Ok(gui) => {
+                let _ = sender.send(LoaderMsg::Ui(gui, vanilla_root));
+                let _ = sender.send(LoaderMsg::MenuReady);
+            }
+            Err(error) => {
+                let _ = sender.send(LoaderMsg::Done(Err(error.to_string())));
+            }
+        })?;
+    Ok((receiver, handle))
+}
+
 /// Each generation has its own channel and progress. Pack changes wait for the
 /// old tail before starting another generation, including cache/global writes.
 pub(super) fn spawn_loader(
@@ -529,71 +551,116 @@ pub(super) fn spawn_loader(
         .name("resource-loader".into())
         .spawn(move || {
             let mut pack_error = None;
+            // This worker is started only after the player presses Play in the
+            // launcher. Keep the already-visible launcher UI on screen while the
+            // first-run archive is downloaded and verified.
             #[cfg(target_os = "ios")]
-            let install_result = super::UiResources::load_launcher()
-                .map(|gui| {
-                    // Show the self-contained launcher immediately. The large
-                    // Minecraft archive is installed only after its UI is live.
-                    let _ = sender.send(LoaderMsg::Ui(gui, vanilla_root.clone()));
-                })
-                .and_then(|()| {
-                    super::ensure_ios_runtime_resources_with_progress(
-                        &vanilla_root,
-                        Some(&progress),
-                    )
-                })
-                .map_err(|error| error.to_string());
-            #[cfg(not(target_os = "ios"))]
-            let install_result: std::result::Result<(), String> = Ok(());
-            // On iOS this worker installs the large first-run archive before loading
-            // resources. The event loop and loading window are already running, so
-            // the main thread remains responsive throughout download and extraction.
-            let result = install_result.and_then(|()| {
-                let root = packs::startup_root_at(
-                    &vanilla_root,
-                    &settings.resource_packs,
-                    &[],
-                    &game_dir,
-                )
-                .unwrap_or_else(|error| {
-                    pack_error = Some(error.to_string());
-                    vanilla_root.clone()
-                });
-                let root = mods::content_root_at(
-                    &root,
-                    &settings.mods.enabled,
-                    &dev_mods,
-                    &game_dir,
-                );
-                load_resources(
-                    root,
-                    &vanilla_root,
-                    &settings,
-                    started,
-                    true,
-                    &progress,
-                    &mut |gui, root| {
-                        let _ = sender.send(LoaderMsg::Ui(gui, root.to_path_buf()));
-                    },
-                )
-                .map(|mut loaded| {
-                    loaded.pack_error = loaded.pack_error.or(pack_error);
-                    loaded
-                })
-                .map_err(|error| error.to_string())
+            if let Err(error) = super::ensure_ios_runtime_resources_with_progress(
+                &vanilla_root,
+                Some(&progress),
+            ) {
+                let _ = sender.send(LoaderMsg::InstallFailed(error.to_string()));
+                return;
+            }
+
+            let root = packs::startup_root_at(
+                &vanilla_root,
+                &settings.resource_packs,
+                &[],
+                &game_dir,
+            )
+            .unwrap_or_else(|error| {
+                pack_error = Some(error.to_string());
+                vanilla_root.clone()
             });
+            let root = mods::content_root_at(
+                &root,
+                &settings.mods.enabled,
+                &dev_mods,
+                &game_dir,
+            );
+            let result = load_resources(
+                root,
+                &vanilla_root,
+                &settings,
+                started,
+                true,
+                &progress,
+                &mut |gui, root| {
+                    let _ = sender.send(LoaderMsg::Ui(gui, root.to_path_buf()));
+                },
+            )
+            .map(|mut loaded| {
+                loaded.pack_error = loaded.pack_error.or(pack_error);
+                loaded
+            })
+            .map_err(|error| error.to_string());
             let _ = sender.send(LoaderMsg::Done(result));
         })?;
     Ok((receiver, handle))
 }
 
 impl Loading {
+    /// Start the core game-resource stage only after an explicit Play action.
+    /// The launcher remains visible and usable until the game data is ready.
+    pub(super) fn start_game_resources(&mut self) -> Result<()> {
+        if self.game_loading_started {
+            return Ok(());
+        }
+        if self.menu.selected_profile.is_none() {
+            self.menu.resource_install_status = Some("Сначала создайте или выберите сборку.".into());
+            return Ok(());
+        }
+        let options = self.options.as_ref().ok_or("launcher options are unavailable")?;
+        let game_dir = self.menu.selected_game_dir()?;
+        self.progress = Progress::new();
+        let (receiver, handle) = spawn_loader(
+            options,
+            &self.settings,
+            &self.vanilla_root,
+            &game_dir,
+            self.started,
+            &self.progress,
+        )?;
+        self.receiver = receiver;
+        self.handle = Some(handle);
+        self.menu_ready = false;
+        self.game_loading_started = true;
+        self.menu.resource_install_status = Some("Подготовка игровых ресурсов…".into());
+        Ok(())
+    }
+
     pub(super) fn poll_menu_resources(&mut self) -> Result<()> {
+        // The lightweight launcher stage has finished. There is deliberately no
+        // core loader to poll until the player presses Play.
+        if self.menu_ready && !self.game_loading_started {
+            return self.restart_menu_resources();
+        }
         if self.loaded.is_none() {
             loop {
                 match self.receiver.try_recv() {
                     Ok(LoaderMsg::Ui(gui, root)) => self.set_ui(gui, root),
+                    Ok(LoaderMsg::MenuReady) => {
+                        self.menu_ready = true;
+                        if let Some(handle) = self.handle.take() {
+                            handle.join().map_err(|_| "launcher UI loader panicked")?;
+                        }
+                        break;
+                    }
+                    Ok(LoaderMsg::InstallFailed(error)) => {
+                        self.menu_ready = true;
+                        self.game_loading_started = false;
+                        self.menu.profiles_open = true;
+                        self.menu.launcher_page = LauncherPage::Home;
+                        self.menu.resource_install_status =
+                            Some(format!("Не удалось загрузить ресурсы: {error}"));
+                        if let Some(handle) = self.handle.take() {
+                            handle.join().map_err(|_| "resource installer panicked")?;
+                        }
+                        break;
+                    }
                     Ok(LoaderMsg::Done(result)) => {
+                        self.menu_ready = false;
                         self.loaded = Some(result);
                         break;
                     }
@@ -1425,9 +1492,11 @@ impl Loading {
                 {
                     if self.menu.resource_install.is_some() || self.menu.resource_restart_required {
                         self.menu.resource_install_status = Some(if self.menu.resource_restart_required { "Перезапустите приложение.".into() } else { "Дождитесь завершения установки ресурсов.".into() });
+                    } else if self.game_loading_started {
+                        self.menu.resource_install_status = Some("Подождите, игровые ресурсы загружаются.".into());
                     } else {
-                        self.menu.profiles_open = false;
                         self.menu.profile_error = None;
+                        self.start_game_resources()?;
                     }
                 } else if self.menu.cursor.1 >= builds_y && self.menu.cursor.1 <= builds_y + 48.0 {
                     self.menu.launcher_page = LauncherPage::Builds;
@@ -1545,6 +1614,12 @@ impl Loading {
             batch.fill(atlas, left, 222.0,
                 content_width * self.progress.fraction().clamp(0.0, 1.0), 5.0,
                 horizon_client::hud::rgba(72, 164, 119, 255));
+        }
+        if let Some(status) = self.menu.resource_install_status.as_deref()
+            && height >= 500.0
+        {
+            batch.text(atlas, &status.chars().take(68).collect::<String>(), left, 246.0,
+                horizon_client::hud::rgba(130, 195, 255, 255), false);
         }
         let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
         batch.fill(atlas, left, play_y, content_width, play_height, horizon_client::hud::rgba(47, 132, 91, 255));
@@ -1978,6 +2053,8 @@ mod tests {
             receiver,
             loaded: None,
             handle: None,
+            menu_ready: false,
+            game_loading_started: false,
             shown: false,
             menu: StartupMenu::default(),
             error: None,
