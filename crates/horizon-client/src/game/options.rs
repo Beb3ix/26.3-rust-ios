@@ -100,10 +100,11 @@ impl Game<'_> {
         self.keys.clear();
         self.screen = Screen::Options;
         self.options_from_title = from_title;
+        let root = self.options.resources.clone();
+        let vanilla_root = self.vanilla_root();
         let ui = &mut self.ui.options;
         ui.open_at(!from_title && self.title.is_none(), page);
-        let root = self.options.resources.clone();
-        ui.languages = lang::available(&[&self.vanilla_root(), &root]);
+        ui.languages = lang::available(&[&vanilla_root, &root]);
         self.refresh_pack_lists();
     }
     pub(super) fn draw_options(&mut self, batch: &mut HudBatch) {
