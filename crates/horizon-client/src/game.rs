@@ -15796,9 +15796,9 @@ impl App {
                     ui_view_controller(window),
                     "Horizon can't load its resources",
                     &format!(
-                        "{error}\n\nCopy the prepared resources folder (\".local/horizon-client/26.3\" \
-                         in your computer's Horizon install) into Files › On My iPhone › Horizon, \
-                         name it \"resources\", then close and reopen Horizon."
+                        "{error}\n\nCheck your internet connection and available storage, then \
+                         reopen the launcher and press Play again. The installer verifies the \
+                         archive and can resume an interrupted download."
                     ),
                 );
                 return;
