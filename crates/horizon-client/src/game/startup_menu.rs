@@ -89,12 +89,24 @@ fn local_mod_detail_lines(
         item.description.trim()
     };
     lines.extend(atlas.font.split(&Text::literal(description), width));
-    lines.extend(atlas.font.split(&Text::literal("Запрашиваемые разрешения:"), width));
+    lines.extend(
+        atlas
+            .font
+            .split(&Text::literal("Запрашиваемые разрешения:"), width),
+    );
     if item.capabilities.is_empty() {
-        lines.extend(atlas.font.split(&Text::literal("Нет дополнительных разрешений."), width));
+        lines.extend(
+            atlas
+                .font
+                .split(&Text::literal("Нет дополнительных разрешений."), width),
+        );
     } else {
         for capability in &item.capabilities {
-            lines.extend(atlas.font.split(&Text::literal(format!("- {capability}")), width));
+            lines.extend(
+                atlas
+                    .font
+                    .split(&Text::literal(format!("- {capability}")), width),
+            );
         }
     }
     lines
@@ -155,7 +167,9 @@ impl StartupMenu {
             self.local_mod_scroll = 0;
             return;
         };
-        self.local_mods = self.profile_store.as_ref()
+        self.local_mods = self
+            .profile_store
+            .as_ref()
             .and_then(|store| store.mods_dir(&id).ok())
             .map(|dir| {
                 let _ = std::fs::create_dir_all(&dir);
@@ -178,13 +192,15 @@ impl StartupMenu {
             return;
         }
         if self.resource_restart_required {
-            self.resource_install_status = Some("Ресурсы уже установлены. Перезапустите приложение.".into());
+            self.resource_install_status =
+                Some("Ресурсы уже установлены. Перезапустите приложение.".into());
             return;
         }
         if self.resources_root.join("horizon-resources.json").is_file()
             && self.resources_root.join("block-behaviours.json").is_file()
         {
-            self.resource_install_status = Some("Игровые ресурсы Minecraft 26.3 уже установлены.".into());
+            self.resource_install_status =
+                Some("Игровые ресурсы Minecraft 26.3 уже установлены.".into());
             return;
         }
         // self.root is the shared Documents/resources path. Do not use
@@ -192,7 +208,8 @@ impl StartupMenu {
         let resources_parent = match self.resources_root.parent() {
             Some(path) => path.to_path_buf(),
             None => {
-                self.resource_install_status = Some("Не удалось определить общую папку ресурсов.".into());
+                self.resource_install_status =
+                    Some("Не удалось определить общую папку ресурсов.".into());
                 return;
             }
         };
@@ -225,12 +242,15 @@ impl StartupMenu {
                 match receiver.try_recv() {
                     Ok(ResourceInstallMessage::Progress { downloaded, total }) => {
                         if total > 0 && downloaded >= total {
-                            self.resource_install_status = Some(
-                                "Архив загружен · проверка SHA-256 и распаковка…".into(),
-                            );
+                            self.resource_install_status =
+                                Some("Архив загружен · проверка SHA-256 и распаковка…".into());
                         } else {
                             let mib = 1024.0 * 1024.0;
-                            let percent = if total == 0 { 0.0 } else { downloaded as f64 * 100.0 / total as f64 };
+                            let percent = if total == 0 {
+                                0.0
+                            } else {
+                                downloaded as f64 * 100.0 / total as f64
+                            };
                             self.resource_install_status = Some(format!(
                                 "Загрузка ресурсов: {percent:.1}% · {:.0}/{:.0} МБ",
                                 downloaded as f64 / mib,
@@ -272,7 +292,10 @@ impl StartupMenu {
             Some(PendingWorldEntry::Server {
                 address: address.clone(),
                 // Filled from the selected profile after its ID is resolved below.
-                name: options.player_name.clone().unwrap_or_else(|| "Player".into()),
+                name: options
+                    .player_name
+                    .clone()
+                    .unwrap_or_else(|| "Player".into()),
                 cookies: None,
             })
         } else {
@@ -297,15 +320,20 @@ impl StartupMenu {
         let store = ProfileStore::new(profile_root);
         let mut profiles = store.list().map_err(std::io::Error::other)?;
         if profiles.is_empty() {
-            let profile = store.create("Моя сборка", "26.3").map_err(std::io::Error::other)?;
+            let profile = store
+                .create("Моя сборка", "26.3")
+                .map_err(std::io::Error::other)?;
             // First launch after the profile migration: preserve the old global
             // game data by copying it into the initial profile. The old files
             // remain untouched in Documents, alongside shared resources.
-            store.migrate_legacy_data(&profile.id).map_err(std::io::Error::other)?;
+            store
+                .migrate_legacy_data(&profile.id)
+                .map_err(std::io::Error::other)?;
             profiles.push(profile);
         }
         let selected = store
-            .selected_id().map_err(std::io::Error::other)?
+            .selected_id()
+            .map_err(std::io::Error::other)?
             .filter(|id| profiles.iter().any(|profile| &profile.id == id))
             .or_else(|| profiles.first().map(|profile| profile.id.clone()));
         if let Some(id) = &selected {
@@ -350,7 +378,10 @@ impl StartupMenu {
     }
 
     fn selected_game_path(&self, name: &str) -> Option<PathBuf> {
-        let (store, id) = (self.profile_store.as_ref()?, self.selected_profile.as_deref()?);
+        let (store, id) = (
+            self.profile_store.as_ref()?,
+            self.selected_profile.as_deref()?,
+        );
         store.game_path(id, name).ok()
     }
 
@@ -418,8 +449,10 @@ impl StartupMenu {
                 create: None,
             },
             Action::Create {
-                folder,                name,
-                seed,                creative,
+                folder,
+                name,
+                seed,
+                creative,
                 options,
             } => PendingWorldEntry::Local {
                 folder,
@@ -555,30 +588,20 @@ pub(super) fn spawn_loader(
             // launcher. Keep the already-visible launcher UI on screen while the
             // first-run archive is downloaded and verified.
             #[cfg(target_os = "ios")]
-            if let Err(error) = super::ensure_ios_runtime_resources_with_progress(
-                &vanilla_root,
-                Some(&progress),
-            ) {
+            if let Err(error) =
+                super::ensure_ios_runtime_resources_with_progress(&vanilla_root, Some(&progress))
+            {
                 let _ = sender.send(LoaderMsg::InstallFailed(error.to_string()));
                 return;
             }
 
-            let root = packs::startup_root_at(
-                &vanilla_root,
-                &settings.resource_packs,
-                &[],
-                &game_dir,
-            )
-            .unwrap_or_else(|error| {
-                pack_error = Some(error.to_string());
-                vanilla_root.clone()
-            });
-            let root = mods::content_root_at(
-                &root,
-                &settings.mods.enabled,
-                &dev_mods,
-                &game_dir,
-            );
+            let root =
+                packs::startup_root_at(&vanilla_root, &settings.resource_packs, &[], &game_dir)
+                    .unwrap_or_else(|error| {
+                        pack_error = Some(error.to_string());
+                        vanilla_root.clone()
+                    });
+            let root = mods::content_root_at(&root, &settings.mods.enabled, &dev_mods, &game_dir);
             let result = load_resources(
                 root,
                 &vanilla_root,
@@ -608,10 +631,14 @@ impl Loading {
             return Ok(());
         }
         if self.menu.selected_profile.is_none() {
-            self.menu.resource_install_status = Some("Сначала создайте или выберите сборку.".into());
+            self.menu.resource_install_status =
+                Some("Сначала создайте или выберите сборку.".into());
             return Ok(());
         }
-        let options = self.options.as_ref().ok_or("launcher options are unavailable")?;
+        let options = self
+            .options
+            .as_ref()
+            .ok_or("launcher options are unavailable")?;
         let game_dir = self.menu.selected_game_dir()?;
         self.progress = Progress::new();
         let (receiver, handle) = spawn_loader(
@@ -677,7 +704,9 @@ impl Loading {
         self.restart_menu_resources()
     }
     pub(super) fn apply_menu_settings(&mut self) {
-        if let Some(renderer) = &mut self.renderer {            renderer.gamma = self.settings.gamma;            renderer.set_present_mode(self.settings.vsync, self.settings.horizon.present_mode);
+        if let Some(renderer) = &mut self.renderer {
+            renderer.gamma = self.settings.gamma;
+            renderer.set_present_mode(self.settings.vsync, self.settings.horizon.present_mode);
         }
         horizon_client::hud::GUI_SCALE.store(self.settings.gui_scale, Ordering::Relaxed);
         if let Some(gui) = &mut self.gui {
@@ -724,7 +753,10 @@ impl Loading {
                 horizon_client::options_file::V::Str(title.last_server.clone()),
             );
         }
-        let path = self.menu.selected_game_path("options.txt").unwrap_or_else(Game::options_path);
+        let path = self
+            .menu
+            .selected_game_path("options.txt")
+            .unwrap_or_else(Game::options_path);
         self.settings.save(&path);
     }
 
@@ -763,26 +795,37 @@ impl Loading {
                     self.menu.reload_packs = true;
                 }
                 Event::OpenPackFolder => {
-                    let dir = self.menu.selected_game_path("resourcepacks").unwrap_or_else(packs::packs_dir);
+                    let dir = self
+                        .menu
+                        .selected_game_path("resourcepacks")
+                        .unwrap_or_else(packs::packs_dir);
                     let _ = std::fs::create_dir_all(&dir);
                     packs::open_folder(&dir);
                 }
                 Event::OpenModFolder => {
-                    let dir = self.menu.selected_game_path(horizon_client::mod_list::DIR)
-                        .unwrap_or_else(|| Game::options_path().with_file_name(horizon_client::mod_list::DIR));
+                    let dir = self
+                        .menu
+                        .selected_game_path(horizon_client::mod_list::DIR)
+                        .unwrap_or_else(|| {
+                            Game::options_path().with_file_name(horizon_client::mod_list::DIR)
+                        });
                     let _ = std::fs::create_dir_all(&dir);
                     packs::open_folder(&dir);
                 }
                 // The account screen needs the game: its options open once it has loaded.
                 Event::Account => {}
                 Event::ListShaderPacks => {
-                    let dir = self.menu.selected_game_path(horizon_client::shader_pack_list::DIR)
+                    let dir = self
+                        .menu
+                        .selected_game_path(horizon_client::shader_pack_list::DIR)
                         .unwrap_or_else(Game::shader_packs_dir);
                     self.settings.shader_packs = horizon_client::shader_pack_list::scan(&dir);
                 }
                 Event::ShaderPack => self.save_menu_settings(),
                 Event::OpenShaderPackFolder => {
-                    let dir = self.menu.selected_game_path(horizon_client::shader_pack_list::DIR)
+                    let dir = self
+                        .menu
+                        .selected_game_path(horizon_client::shader_pack_list::DIR)
                         .unwrap_or_else(Game::shader_packs_dir);
                     let _ = std::fs::create_dir_all(&dir);
                     packs::open_folder(&dir);
@@ -835,12 +878,15 @@ impl Loading {
             Action::Language => self.open_menu_options(Page::Language),
             action => {
                 let game_dir = self.menu.selected_game_dir().unwrap_or_default();
-                let name = self.options.as_ref()
+                let name = self
+                    .options
+                    .as_ref()
                     .map_or_else(|| "Player".into(), |o| o.player_name_in(&game_dir));
                 self.menu.queue_entry(action, name);
             }
         }
-        self.save_menu_address();    }
+        self.save_menu_address();
+    }
     pub(super) fn menu_event(
         &mut self,
         event_loop: &ActiveEventLoop,
@@ -1001,38 +1047,72 @@ impl Loading {
                     );
                 } else if self.menu.profiles_open && self.menu.launcher_page == LauncherPage::Mods {
                     if let Some(id) = self.menu.pending_mod_toggle.as_deref() {
-                        if let Some(item) = self.menu.local_mods.iter().find(|item| item.id.as_deref() == Some(id)) {
+                        if let Some(item) = self
+                            .menu
+                            .local_mods
+                            .iter()
+                            .find(|item| item.id.as_deref() == Some(id))
+                        {
                             let content_width = (batch.width - 40.0).clamp(280.0, 560.0);
-                            let lines = local_mod_detail_lines(item, &self.gui.as_ref().unwrap().atlas, content_width - 24.0);
+                            let lines = local_mod_detail_lines(
+                                item,
+                                &self.gui.as_ref().unwrap().atlas,
+                                content_width - 24.0,
+                            );
                             let visible = launcher_mod_detail_visible_lines(batch.height);
                             let max_scroll = lines.len().saturating_sub(visible.max(1));
                             if amount > 0.0 {
-                                self.menu.mod_details_scroll = self.menu.mod_details_scroll.saturating_sub(amount.ceil() as usize);
+                                self.menu.mod_details_scroll = self
+                                    .menu
+                                    .mod_details_scroll
+                                    .saturating_sub(amount.ceil() as usize);
                             } else if amount < 0.0 {
-                                self.menu.mod_details_scroll = self.menu.mod_details_scroll.saturating_add((-amount).ceil() as usize).min(max_scroll);
+                                self.menu.mod_details_scroll = self
+                                    .menu
+                                    .mod_details_scroll
+                                    .saturating_add((-amount).ceil() as usize)
+                                    .min(max_scroll);
                             }
                         }
                     } else {
                         let row_height = 72.0;
                         let row_gap = 8.0;
-                        let visible = ((batch.height - 232.0).max(0.0) / (row_height + row_gap)).floor() as usize;
+                        let visible = ((batch.height - 232.0).max(0.0) / (row_height + row_gap))
+                            .floor() as usize;
                         let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
                         if amount > 0.0 {
-                            self.menu.local_mod_scroll = self.menu.local_mod_scroll.saturating_sub(amount.ceil() as usize);
+                            self.menu.local_mod_scroll = self
+                                .menu
+                                .local_mod_scroll
+                                .saturating_sub(amount.ceil() as usize);
                         } else if amount < 0.0 {
-                            self.menu.local_mod_scroll = self.menu.local_mod_scroll.saturating_add((-amount).ceil() as usize).min(max_scroll);
+                            self.menu.local_mod_scroll = self
+                                .menu
+                                .local_mod_scroll
+                                .saturating_add((-amount).ceil() as usize)
+                                .min(max_scroll);
                         }
                     }
-                } else if self.menu.profiles_open && self.menu.launcher_page == LauncherPage::Builds {
+                } else if self.menu.profiles_open && self.menu.launcher_page == LauncherPage::Builds
+                {
                     let card_height = 54.0;
                     let card_gap = 10.0;
-                    let visible = ((batch.height - 245.0).max(0.0) / (card_height + card_gap)).floor() as usize;
+                    let visible = ((batch.height - 245.0).max(0.0) / (card_height + card_gap))
+                        .floor() as usize;
                     let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
                     if amount > 0.0 {
-                        self.menu.profile_scroll = self.menu.profile_scroll.saturating_sub(amount.ceil() as usize);
+                        self.menu.profile_scroll = self
+                            .menu
+                            .profile_scroll
+                            .saturating_sub(amount.ceil() as usize);
                     } else if amount < 0.0 {
-                        self.menu.profile_scroll = self.menu.profile_scroll.saturating_add((-amount).ceil() as usize).min(max_scroll);
-                    }                } else if let Some(title) = &mut self.menu.title {
+                        self.menu.profile_scroll = self
+                            .menu
+                            .profile_scroll
+                            .saturating_add((-amount).ceil() as usize)
+                            .min(max_scroll);
+                    }
+                } else if let Some(title) = &mut self.menu.title {
                     title.scroll_worlds(amount, self.menu.cursor, (batch.width, batch.height));
                 }
             }
@@ -1040,9 +1120,15 @@ impl Loading {
                 if self.menu.profiles_open && self.menu.profile_name_edit.is_some() =>
             {
                 if let Some(name) = &mut self.menu.profile_name_edit {
-                    let limit = if self.menu.profile_name_mode == ProfileNameMode::OfflineName { 16 } else { 48 };
+                    let limit = if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
+                        16
+                    } else {
+                        48
+                    };
                     for character in text.chars().filter(|c| !c.is_control()) {
-                        if name.chars().count() < limit { name.push(character); }
+                        if name.chars().count() < limit {
+                            name.push(character);
+                        }
                     }
                 }
             }
@@ -1112,7 +1198,9 @@ impl Loading {
         self.poll_launcher_account();
         let Some(gui) = &self.gui else { return };
         if self.menu.options_open {
-            self.menu.options.draw(&self.settings, batch, &gui.atlas, self.menu.cursor);
+            self.menu
+                .options
+                .draw(&self.settings, batch, &gui.atlas, self.menu.cursor);
         } else if self.menu.profiles_open && self.menu.pending.is_none() {
             match self.menu.launcher_page {
                 LauncherPage::Home => self.draw_launcher_home(batch, &gui.atlas),
@@ -1154,18 +1242,29 @@ impl Loading {
 
     #[cfg(target_os = "ios")]
     fn poll_launcher_account(&mut self) {
-        let state = self.menu.account_sign_in.as_ref().map(horizon_account::SignIn::state);
-        let Some(horizon_account::SignInState::Done(result)) = state else { return };
+        let state = self
+            .menu
+            .account_sign_in
+            .as_ref()
+            .map(horizon_account::SignIn::state);
+        let Some(horizon_account::SignInState::Done(result)) = state else {
+            return;
+        };
         self.menu.account_sign_in = None;
         match result {
             Ok(saved) => {
-                let uuid = horizon_client::auth::parse_uuid(&saved.account.uuid).unwrap_or_default();
+                let uuid =
+                    horizon_client::auth::parse_uuid(&saved.account.uuid).unwrap_or_default();
                 let mut session = horizon_client::auth::AuthSession::new(
-                    &saved.account.name, uuid, saved.secrets.minecraft_token(),
+                    &saved.account.name,
+                    uuid,
+                    saved.secrets.minecraft_token(),
                 );
                 session.xuid = saved.secrets.xuid().map(str::to_owned);
                 horizon_client::auth::set_current(session);
-                let path = horizon_client::logging::data_dir().join("horizon").join("account.json");
+                let path = horizon_client::logging::data_dir()
+                    .join("horizon")
+                    .join("account.json");
                 self.menu.account_error = saved.save(&path).err();
             }
             Err(error) => self.menu.account_error = Some(error),
@@ -1176,18 +1275,28 @@ impl Loading {
         match event.physical_key {
             PhysicalKey::Code(KeyCode::Escape) => {
                 self.menu.profile_name_edit = None;
-                if let Some(window) = &self.window { window.set_ime_allowed(false); }
+                if let Some(window) = &self.window {
+                    window.set_ime_allowed(false);
+                }
             }
             PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
-                let Some(name) = self.menu.profile_name_edit.take() else { return };
+                let Some(name) = self.menu.profile_name_edit.take() else {
+                    return;
+                };
                 if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
                     let name = name.trim().to_owned();
                     if !horizon_client::offline_name::is_valid(&name) {
                         self.menu.profile_name_edit = Some(name);
-                        self.menu.profile_error = Some("Ник должен содержать 1–16 символов: латинские буквы, цифры или _.".into());
+                        self.menu.profile_error = Some(
+                            "Ник должен содержать 1–16 символов: латинские буквы, цифры или _."
+                                .into(),
+                        );
                         return;
                     }
-                    let Some(path) = self.menu.selected_game_path(horizon_client::offline_name::FILE) else {
+                    let Some(path) = self
+                        .menu
+                        .selected_game_path(horizon_client::offline_name::FILE)
+                    else {
                         self.menu.profile_name_edit = Some(name);
                         self.menu.profile_error = Some("Сначала выберите сборку.".into());
                         return;
@@ -1196,30 +1305,43 @@ impl Loading {
                         Ok(()) => self.menu.profile_error = None,
                         Err(error) => {
                             self.menu.profile_name_edit = Some(name);
-                            self.menu.profile_error = Some(format!("Не удалось сохранить ник: {error}"));
+                            self.menu.profile_error =
+                                Some(format!("Не удалось сохранить ник: {error}"));
                             return;
                         }
                     }
-                    if let Some(window) = &self.window { window.set_ime_allowed(false); }
+                    if let Some(window) = &self.window {
+                        window.set_ime_allowed(false);
+                    }
                     return;
                 }
                 let result = if let Some(store) = &self.menu.profile_store {
                     match self.menu.profile_name_mode {
-                        ProfileNameMode::Rename => self.menu.selected_profile.as_deref()
+                        ProfileNameMode::Rename => self
+                            .menu
+                            .selected_profile
+                            .as_deref()
                             .ok_or_else(|| "Сначала выберите сборку.".to_owned())
                             .and_then(|id| store.rename(id, &name)),
                         ProfileNameMode::Create => store.create(&name, "26.3"),
-                        ProfileNameMode::Duplicate => self.menu.selected_profile.as_deref()
+                        ProfileNameMode::Duplicate => self
+                            .menu
+                            .selected_profile
+                            .as_deref()
                             .ok_or_else(|| "Сначала выберите сборку.".to_owned())
                             .and_then(|id| store.duplicate(id, &name)),
-                        ProfileNameMode::OfflineName => Err("Неверный режим редактирования ника.".into()),
+                        ProfileNameMode::OfflineName => {
+                            Err("Неверный режим редактирования ника.".into())
+                        }
                     }
                 } else {
                     Err("Хранилище сборок недоступно.".to_owned())
                 };
                 match result {
                     Ok(profile) => {
-                        if let Some(existing) = self.menu.profiles.iter_mut().find(|p| p.id == profile.id) {
+                        if let Some(existing) =
+                            self.menu.profiles.iter_mut().find(|p| p.id == profile.id)
+                        {
                             *existing = profile.clone();
                         } else {
                             self.menu.profiles.push(profile.clone());
@@ -1229,7 +1351,8 @@ impl Loading {
                                 self.menu.profile_error = Some(error);
                             } else {
                                 self.menu.selected_profile = Some(profile.id.clone());
-                                self.settings = store.options_path(&profile.id)
+                                self.settings = store
+                                    .options_path(&profile.id)
                                     .map(|path| Settings::load(&path))
                                     .unwrap_or_default();
                                 self.menu.reload_packs = true;
@@ -1244,17 +1367,27 @@ impl Loading {
                     }
                 }
                 if self.menu.profile_name_edit.is_none() {
-                    if let Some(window) = &self.window { window.set_ime_allowed(false); }
+                    if let Some(window) = &self.window {
+                        window.set_ime_allowed(false);
+                    }
                 }
             }
             PhysicalKey::Code(KeyCode::Backspace) => {
-                if let Some(name) = &mut self.menu.profile_name_edit { name.pop(); }
+                if let Some(name) = &mut self.menu.profile_name_edit {
+                    name.pop();
+                }
             }
             _ => {
                 if let (Some(name), Some(text)) = (&mut self.menu.profile_name_edit, &event.text) {
-                    let limit = if self.menu.profile_name_mode == ProfileNameMode::OfflineName { 16 } else { 48 };
+                    let limit = if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
+                        16
+                    } else {
+                        48
+                    };
                     for character in text.chars().filter(|c| !c.is_control()) {
-                        if name.chars().count() < limit { name.push(character); }
+                        if name.chars().count() < limit {
+                            name.push(character);
+                        }
                     }
                 }
             }
@@ -1292,9 +1425,13 @@ impl Loading {
                         Err(error) => Some(format!("Не удалось обновить список сборок: {error}")),
                     };
                     self.menu.selected_profile = store.selected_id().ok().flatten();
-                    self.menu.profile_scroll = self.menu.profile_scroll.min(self.menu.profiles.len().saturating_sub(1));
+                    self.menu.profile_scroll = self
+                        .menu
+                        .profile_scroll
+                        .min(self.menu.profiles.len().saturating_sub(1));
                     if let Some(selected) = self.menu.selected_profile.as_deref() {
-                        self.settings = store.options_path(selected)
+                        self.settings = store
+                            .options_path(selected)
                             .map(|path| Settings::load(&path))
                             .unwrap_or_default();
                     } else {
@@ -1324,18 +1461,33 @@ impl Loading {
                 let button_gap = 12.0;
                 let button_width = (content_width - button_gap) / 2.0;
                 if (left..=left + button_width).contains(&self.menu.cursor.0) {
-                    let previous = self.menu.local_mods.iter()
+                    let previous = self
+                        .menu
+                        .local_mods
+                        .iter()
                         .find(|item| item.id.as_deref() == Some(id.as_str()))
                         .cloned();
-                    let fresh = self.menu.profile_store.as_ref()
-                        .and_then(|store| self.menu.selected_profile.as_deref()
-                            .and_then(|profile| store.mods_dir(profile).ok()))
-                        .map(|dir| horizon_client::mod_list::discover_local(&dir, &self.settings.mods))
+                    let fresh = self
+                        .menu
+                        .profile_store
+                        .as_ref()
+                        .and_then(|store| {
+                            self.menu
+                                .selected_profile
+                                .as_deref()
+                                .and_then(|profile| store.mods_dir(profile).ok())
+                        })
+                        .map(|dir| {
+                            horizon_client::mod_list::discover_local(&dir, &self.settings.mods)
+                        })
                         .unwrap_or_default();
-                    let current = fresh.iter()
+                    let current = fresh
+                        .iter()
                         .find(|item| item.id.as_deref() == Some(id.as_str()))
                         .cloned();
-                    if previous == current && current.as_ref().is_some_and(|item| item.problem.is_none()) {
+                    if previous == current
+                        && current.as_ref().is_some_and(|item| item.problem.is_none())
+                    {
                         if !self.settings.mods.enabled.remove(&id) {
                             self.settings.mods.enabled.insert(id);
                         }
@@ -1346,13 +1498,23 @@ impl Loading {
                         self.menu.profile_error = None;
                     } else {
                         self.menu.local_mods = fresh;
-                        self.menu.pending_mod_toggle = self.menu.local_mods.iter()
-                            .find(|item| item.id.as_deref() == Some(id.as_str()) && item.problem.is_none())
+                        self.menu.pending_mod_toggle = self
+                            .menu
+                            .local_mods
+                            .iter()
+                            .find(|item| {
+                                item.id.as_deref() == Some(id.as_str()) && item.problem.is_none()
+                            })
                             .and_then(|item| item.id.clone());
                         self.menu.mod_details_scroll = 0;
-                        self.menu.profile_error = Some("Пакет изменился после проверки. Проверьте обновлённые сведения.".into());
+                        self.menu.profile_error = Some(
+                            "Пакет изменился после проверки. Проверьте обновлённые сведения."
+                                .into(),
+                        );
                     }
-                } else if (left + button_width + button_gap..=left + content_width).contains(&self.menu.cursor.0) {
+                } else if (left + button_width + button_gap..=left + content_width)
+                    .contains(&self.menu.cursor.0)
+                {
                     self.menu.pending_mod_toggle = None;
                     self.menu.mod_details_scroll = 0;
                 }
@@ -1376,7 +1538,10 @@ impl Loading {
             {
                 let (mod_id, problem) = {
                     let item = &self.menu.local_mods[index];
-                    (item.id.clone().filter(|_| item.problem.is_none()), item.problem.clone())
+                    (
+                        item.id.clone().filter(|_| item.problem.is_none()),
+                        item.problem.clone(),
+                    )
                 };
                 if let Some(id) = mod_id {
                     self.menu.pending_mod_toggle = Some(id);
@@ -1407,8 +1572,12 @@ impl Loading {
                     match store.select(&id) {
                         Ok(()) => {
                             self.menu.selected_profile = Some(id.clone());
-                            self.settings = match self.menu.profile_store.as_ref()
-                                .and_then(|store| store.options_path(&id).ok()) {
+                            self.settings = match self
+                                .menu
+                                .profile_store
+                                .as_ref()
+                                .and_then(|store| store.options_path(&id).ok())
+                            {
                                 Some(path) => Settings::load(&path),
                                 None => Settings::default(),
                             };
@@ -1443,34 +1612,59 @@ impl Loading {
             let content_width = (width - 40.0).clamp(280.0, 560.0);
             let left = (width - content_width) / 2.0;
             let (_, _, _, account_button_y) = launcher_account_layout(height);
-            if self.menu.cursor.0 < left || self.menu.cursor.0 > left + content_width { return; }
+            if self.menu.cursor.0 < left || self.menu.cursor.0 > left + content_width {
+                return;
+            }
             if (142.0..=186.0).contains(&self.menu.cursor.1) {
-                let current = self.menu.selected_game_path(horizon_client::offline_name::FILE)
+                let current = self
+                    .menu
+                    .selected_game_path(horizon_client::offline_name::FILE)
                     .and_then(|path| std::fs::read_to_string(path).ok())
-                    .and_then(|text| text.lines().find_map(|line| line.strip_prefix("name:").map(str::to_owned)))
+                    .and_then(|text| {
+                        text.lines()
+                            .find_map(|line| line.strip_prefix("name:").map(str::to_owned))
+                    })
                     .filter(|name| horizon_client::offline_name::is_valid(name))
-                    .unwrap_or_else(|| horizon_client::offline_name::load_or_create(&self.menu.selected_game_dir().unwrap_or_default()));
+                    .unwrap_or_else(|| {
+                        horizon_client::offline_name::load_or_create(
+                            &self.menu.selected_game_dir().unwrap_or_default(),
+                        )
+                    });
                 self.menu.profile_name_mode = ProfileNameMode::OfflineName;
                 self.menu.profile_name_edit = Some(current);
                 self.menu.profile_error = None;
-                if let Some(window) = &self.window { window.set_ime_allowed(true); }
+                if let Some(window) = &self.window {
+                    window.set_ime_allowed(true);
+                }
             } else if (account_button_y..=account_button_y + 42.0).contains(&self.menu.cursor.1) {
                 if horizon_client::auth::current().is_some() {
                     horizon_client::auth::clear_current();
                     #[cfg(target_os = "ios")]
                     {
-                        let path = horizon_client::logging::data_dir().join("horizon").join("account.json");
+                        let path = horizon_client::logging::data_dir()
+                            .join("horizon")
+                            .join("account.json");
                         horizon_account::Saved::forget(&path);
                     }
                 } else {
                     #[cfg(target_os = "ios")]
                     {
-                        match self.menu.account_sign_in.as_ref().map(horizon_account::SignIn::state) {
+                        match self
+                            .menu
+                            .account_sign_in
+                            .as_ref()
+                            .map(horizon_account::SignIn::state)
+                        {
                             Some(horizon_account::SignInState::Code(code)) => {
-                                horizon_ios::open_url(&format!("{}?otc={}", code.verification_uri, code.user_code));
+                                horizon_ios::open_url(&format!(
+                                    "{}?otc={}",
+                                    code.verification_uri, code.user_code
+                                ));
                             }
                             Some(_) => {
-                                if let Some(sign_in) = self.menu.account_sign_in.take() { sign_in.cancel(); }
+                                if let Some(sign_in) = self.menu.account_sign_in.take() {
+                                    sign_in.cancel();
+                                }
                             }
                             None => {
                                 self.menu.account_error = None;
@@ -1487,13 +1681,20 @@ impl Loading {
             let left = (width - content_width) / 2.0;
             let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
             if self.menu.launcher_page == LauncherPage::Home {
-                if self.menu.cursor.1 >= play_y && self.menu.cursor.1 <= play_y + play_height
+                if self.menu.cursor.1 >= play_y
+                    && self.menu.cursor.1 <= play_y + play_height
                     && self.menu.selected_profile.is_some()
                 {
                     if self.menu.resource_install.is_some() || self.menu.resource_restart_required {
-                        self.menu.resource_install_status = Some(if self.menu.resource_restart_required { "Перезапустите приложение.".into() } else { "Дождитесь завершения установки ресурсов.".into() });
+                        self.menu.resource_install_status =
+                            Some(if self.menu.resource_restart_required {
+                                "Перезапустите приложение.".into()
+                            } else {
+                                "Дождитесь завершения установки ресурсов.".into()
+                            });
                     } else if self.game_loading_started {
-                        self.menu.resource_install_status = Some("Подождите, игровые ресурсы загружаются.".into());
+                        self.menu.resource_install_status =
+                            Some("Подождите, игровые ресурсы загружаются.".into());
                     } else {
                         self.menu.profile_error = None;
                         self.start_game_resources()?;
@@ -1502,7 +1703,8 @@ impl Loading {
                     self.menu.launcher_page = LauncherPage::Builds;
                 }
             } else if self.menu.launcher_page == LauncherPage::Settings
-                && self.menu.cursor.0 >= left && self.menu.cursor.0 <= left + content_width
+                && self.menu.cursor.0 >= left
+                && self.menu.cursor.0 <= left + content_width
             {
                 if self.menu.cursor.1 >= 174.0 && self.menu.cursor.1 <= 222.0 {
                     self.menu.options.open_at(false, Page::Main);
@@ -1524,15 +1726,21 @@ impl Loading {
             let selected_id = self.menu.selected_profile.clone();
             if segment < 0.20 {
                 self.menu.profile_name_mode = ProfileNameMode::Create;
-                self.menu.profile_name_edit = Some(format!("Сборка {}", self.menu.profiles.len() + 1));
+                self.menu.profile_name_edit =
+                    Some(format!("Сборка {}", self.menu.profiles.len() + 1));
                 self.menu.profile_error = None;
-                if let Some(window) = &self.window { window.set_ime_allowed(true); }
+                if let Some(window) = &self.window {
+                    window.set_ime_allowed(true);
+                }
             } else if segment < 0.40 {
                 if self.menu.selected_profile.is_some() {
                     self.menu.profile_name_mode = ProfileNameMode::Duplicate;
-                    self.menu.profile_name_edit = Some(format!("Копия {}", self.menu.profiles.len() + 1));
+                    self.menu.profile_name_edit =
+                        Some(format!("Копия {}", self.menu.profiles.len() + 1));
                     self.menu.profile_error = None;
-                    if let Some(window) = &self.window { window.set_ime_allowed(true); }
+                    if let Some(window) = &self.window {
+                        window.set_ime_allowed(true);
+                    }
                 }
             } else if segment < 0.60 {
                 if let Some(id) = selected_id {
@@ -1540,7 +1748,9 @@ impl Loading {
                         self.menu.profile_name_mode = ProfileNameMode::Rename;
                         self.menu.profile_name_edit = Some(profile.name.clone());
                         self.menu.profile_error = None;
-                        if let Some(window) = &self.window { window.set_ime_allowed(true); }
+                        if let Some(window) = &self.window {
+                            window.set_ime_allowed(true);
+                        }
                     }
                 }
             } else if segment < 0.80 {
@@ -1553,7 +1763,9 @@ impl Loading {
                 // the process CWD while it is loading could redirect its paths.
                 self.menu.profiles_open = false;
                 self.menu.profile_name_edit = None;
-                if let Some(window) = &self.window { window.set_ime_allowed(false); }
+                if let Some(window) = &self.window {
+                    window.set_ime_allowed(false);
+                }
                 self.menu.profile_error = None;
             }
         }
@@ -1571,16 +1783,40 @@ impl Loading {
             LauncherPage::Settings => 4,
         };
         let bar_y = height - 58.0;
-        batch.fill(atlas, 0.0, bar_y, width, 58.0, horizon_client::hud::rgba(18, 24, 35, 255));
+        batch.fill(
+            atlas,
+            0.0,
+            bar_y,
+            width,
+            58.0,
+            horizon_client::hud::rgba(18, 24, 35, 255),
+        );
         for (index, label) in labels.iter().enumerate() {
             let x = index as f32 * width / 5.0;
             let item_width = width / 5.0;
             if index == selected {
-                batch.fill(atlas, x + 5.0, bar_y + 5.0, item_width - 10.0, 48.0, horizon_client::hud::rgba(39, 68, 105, 255));
+                batch.fill(
+                    atlas,
+                    x + 5.0,
+                    bar_y + 5.0,
+                    item_width - 10.0,
+                    48.0,
+                    horizon_client::hud::rgba(39, 68, 105, 255),
+                );
             }
             let text_width = HudBatch::text_width(atlas, label);
-            batch.text(atlas, label, x + (item_width - text_width) / 2.0, bar_y + 30.0,
-                if index == selected { horizon_client::hud::rgba(130, 195, 255, 255) } else { horizon_client::hud::rgba(185, 194, 208, 255) }, true);
+            batch.text(
+                atlas,
+                label,
+                x + (item_width - text_width) / 2.0,
+                bar_y + 30.0,
+                if index == selected {
+                    horizon_client::hud::rgba(130, 195, 255, 255)
+                } else {
+                    horizon_client::hud::rgba(185, 194, 208, 255)
+                },
+                true,
+            );
         }
     }
 
@@ -1589,47 +1825,166 @@ impl Loading {
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
-        batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));
-        batch.text(atlas, "HORIZON", left, 48.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-        batch.text(atlas, "МОЙ ИГРОВОЙ ЛАУНЧЕР", left, 72.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
-        if let Some(profile) = self.menu.selected_profile.as_ref()
+        batch.fill(
+            atlas,
+            0.0,
+            0.0,
+            width,
+            height,
+            horizon_client::hud::rgba(12, 16, 24, 255),
+        );
+        batch.text(
+            atlas,
+            "HORIZON",
+            left,
+            48.0,
+            horizon_client::hud::rgba(245, 247, 252, 255),
+            true,
+        );
+        batch.text(
+            atlas,
+            "МОЙ ИГРОВОЙ ЛАУНЧЕР",
+            left,
+            72.0,
+            horizon_client::hud::rgba(155, 166, 184, 255),
+            false,
+        );
+        if let Some(profile) = self
+            .menu
+            .selected_profile
+            .as_ref()
             .and_then(|id| self.menu.profiles.iter().find(|p| &p.id == id))
         {
-            batch.fill(atlas, left, 112.0, content_width, 92.0, horizon_client::hud::rgba(27, 34, 47, 255));
-            batch.text(atlas, "ВЫБРАННАЯ СБОРКА", left + 14.0, 134.0, horizon_client::hud::rgba(130, 195, 255, 255), true);
-            batch.text(atlas, &profile.name, left + 14.0, 160.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-            let details = format!("Minecraft Java {} · {} модов", profile.minecraft_version, profile.mods.len());
-            batch.text(atlas, &details, left + 14.0, 184.0, horizon_client::hud::rgba(165, 177, 195, 255), false);
+            batch.fill(
+                atlas,
+                left,
+                112.0,
+                content_width,
+                92.0,
+                horizon_client::hud::rgba(27, 34, 47, 255),
+            );
+            batch.text(
+                atlas,
+                "ВЫБРАННАЯ СБОРКА",
+                left + 14.0,
+                134.0,
+                horizon_client::hud::rgba(130, 195, 255, 255),
+                true,
+            );
+            batch.text(
+                atlas,
+                &profile.name,
+                left + 14.0,
+                160.0,
+                horizon_client::hud::rgba(245, 247, 252, 255),
+                true,
+            );
+            let details = format!(
+                "Minecraft Java {} · {} модов",
+                profile.minecraft_version,
+                profile.mods.len()
+            );
+            batch.text(
+                atlas,
+                &details,
+                left + 14.0,
+                184.0,
+                horizon_client::hud::rgba(165, 177, 195, 255),
+                false,
+            );
         } else {
-            batch.text(atlas, "Сначала создайте сборку.", left, 140.0, horizon_client::hud::rgba(190, 198, 211, 255), false);
+            batch.text(
+                atlas,
+                "Сначала создайте сборку.",
+                left,
+                140.0,
+                horizon_client::hud::rgba(190, 198, 211, 255),
+                false,
+            );
         }
         // The first-run runtime archive is installed by the loader worker.
         // Keep its download progress visible on the launcher home screen while
         // the UI remains interactive.
-        if height >= 500.0 && self.progress.line() == "Загрузка игровых ресурсов" {
-            batch.text(atlas, "ЗАГРУЗКА ИГРОВЫХ РЕСУРСОВ", left, 212.0,
-                horizon_client::hud::rgba(130, 195, 255, 255), true);
-            batch.fill(atlas, left, 222.0, content_width, 5.0,
-                horizon_client::hud::rgba(39, 48, 64, 255));
-            batch.fill(atlas, left, 222.0,
-                content_width * self.progress.fraction().clamp(0.0, 1.0), 5.0,
-                horizon_client::hud::rgba(72, 164, 119, 255));
+        if height >= 500.0 && self.progress.line() == "Загрузка игровых ресурсов"
+        {
+            batch.text(
+                atlas,
+                "ЗАГРУЗКА ИГРОВЫХ РЕСУРСОВ",
+                left,
+                212.0,
+                horizon_client::hud::rgba(130, 195, 255, 255),
+                true,
+            );
+            batch.fill(
+                atlas,
+                left,
+                222.0,
+                content_width,
+                5.0,
+                horizon_client::hud::rgba(39, 48, 64, 255),
+            );
+            batch.fill(
+                atlas,
+                left,
+                222.0,
+                content_width * self.progress.fraction().clamp(0.0, 1.0),
+                5.0,
+                horizon_client::hud::rgba(72, 164, 119, 255),
+            );
         }
         if let Some(status) = self.menu.resource_install_status.as_deref()
             && height >= 500.0
         {
-            batch.text(atlas, &status.chars().take(68).collect::<String>(), left, 246.0,
-                horizon_client::hud::rgba(130, 195, 255, 255), false);
+            batch.text(
+                atlas,
+                &status.chars().take(68).collect::<String>(),
+                left,
+                246.0,
+                horizon_client::hud::rgba(130, 195, 255, 255),
+                false,
+            );
         }
         let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
-        batch.fill(atlas, left, play_y, content_width, play_height, horizon_client::hud::rgba(47, 132, 91, 255));
-        batch.text(atlas, "ИГРАТЬ", left + (content_width - HudBatch::text_width(atlas, "ИГРАТЬ")) / 2.0,
-            play_y + play_height * 0.59, horizon_client::hud::rgba(255, 255, 255, 255), true);
-        batch.fill(atlas, left, builds_y, content_width, 48.0, horizon_client::hud::rgba(39, 68, 105, 255));
-        batch.text(atlas, "УПРАВЛЕНИЕ СБОРКАМИ", left + (content_width - HudBatch::text_width(atlas, "УПРАВЛЕНИЕ СБОРКАМИ")) / 2.0,
-            builds_y + 29.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
-        batch.text(atlas, "Horizon Launcher iOS · Minecraft Java 26.3", left, height - 78.0,
-            horizon_client::hud::rgba(125, 138, 158, 255), false);
+        batch.fill(
+            atlas,
+            left,
+            play_y,
+            content_width,
+            play_height,
+            horizon_client::hud::rgba(47, 132, 91, 255),
+        );
+        batch.text(
+            atlas,
+            "ИГРАТЬ",
+            left + (content_width - HudBatch::text_width(atlas, "ИГРАТЬ")) / 2.0,
+            play_y + play_height * 0.59,
+            horizon_client::hud::rgba(255, 255, 255, 255),
+            true,
+        );
+        batch.fill(
+            atlas,
+            left,
+            builds_y,
+            content_width,
+            48.0,
+            horizon_client::hud::rgba(39, 68, 105, 255),
+        );
+        batch.text(
+            atlas,
+            "УПРАВЛЕНИЕ СБОРКАМИ",
+            left + (content_width - HudBatch::text_width(atlas, "УПРАВЛЕНИЕ СБОРКАМИ")) / 2.0,
+            builds_y + 29.0,
+            horizon_client::hud::rgba(255, 255, 255, 255),
+            true,
+        );
+        batch.text(
+            atlas,
+            "Horizon Launcher iOS · Minecraft Java 26.3",
+            left,
+            height - 78.0,
+            horizon_client::hud::rgba(125, 138, 158, 255),
+            false,
+        );
     }
 
     fn draw_launcher_info(&self, batch: &mut HudBatch, atlas: &HudAtlas, page: LauncherPage) {
@@ -1637,103 +1992,370 @@ impl Loading {
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
-        batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));
+        batch.fill(
+            atlas,
+            0.0,
+            0.0,
+            width,
+            height,
+            horizon_client::hud::rgba(12, 16, 24, 255),
+        );
         match page {
             LauncherPage::Mods => self.draw_launcher_mods(batch, atlas),
             LauncherPage::Account => {
-                let (ms_heading_y, ms_description_y, ms_code_y, account_button_y) = launcher_account_layout(height);
-                batch.text(atlas, "MICROSOFT ACCOUNT", left, 52.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-                let offline_name = self.menu.selected_game_path(horizon_client::offline_name::FILE)
+                let (ms_heading_y, ms_description_y, ms_code_y, account_button_y) =
+                    launcher_account_layout(height);
+                batch.text(
+                    atlas,
+                    "MICROSOFT ACCOUNT",
+                    left,
+                    52.0,
+                    horizon_client::hud::rgba(245, 247, 252, 255),
+                    true,
+                );
+                let offline_name = self
+                    .menu
+                    .selected_game_path(horizon_client::offline_name::FILE)
                     .and_then(|path| std::fs::read_to_string(path).ok())
-                    .and_then(|text| text.lines().find_map(|line| line.strip_prefix("name:").map(str::to_owned)))
+                    .and_then(|text| {
+                        text.lines()
+                            .find_map(|line| line.strip_prefix("name:").map(str::to_owned))
+                    })
                     .filter(|name| horizon_client::offline_name::is_valid(name))
                     .unwrap_or_else(|| "Player".to_owned());
-                batch.text(atlas, "ОФЛАЙН-АККАУНТ", left, 96.0, horizon_client::hud::rgba(130, 195, 255, 255), true);
-                batch.text(atlas, &format!("Игровой ник: {offline_name}"), left, 124.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-                batch.fill(atlas, left, 142.0, content_width, 44.0, horizon_client::hud::rgba(39, 68, 105, 255));
-                batch.text(atlas, "ИЗМЕНИТЬ ОФЛАЙН-НИК", left + 14.0, 169.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+                batch.text(
+                    atlas,
+                    "ОФЛАЙН-АККАУНТ",
+                    left,
+                    96.0,
+                    horizon_client::hud::rgba(130, 195, 255, 255),
+                    true,
+                );
+                batch.text(
+                    atlas,
+                    &format!("Игровой ник: {offline_name}"),
+                    left,
+                    124.0,
+                    horizon_client::hud::rgba(245, 247, 252, 255),
+                    true,
+                );
+                batch.fill(
+                    atlas,
+                    left,
+                    142.0,
+                    content_width,
+                    44.0,
+                    horizon_client::hud::rgba(39, 68, 105, 255),
+                );
+                batch.text(
+                    atlas,
+                    "ИЗМЕНИТЬ ОФЛАЙН-НИК",
+                    left + 14.0,
+                    169.0,
+                    horizon_client::hud::rgba(255, 255, 255, 255),
+                    true,
+                );
                 if let Some(account) = horizon_client::auth::current() {
-                    batch.text(atlas, "MICROSOFT", left, ms_heading_y, horizon_client::hud::rgba(130, 195, 255, 255), true);
-                    batch.text(atlas, &format!("Подключён: {}", account.name), left, ms_description_y, horizon_client::hud::rgba(245, 247, 252, 255), true);
+                    batch.text(
+                        atlas,
+                        "MICROSOFT",
+                        left,
+                        ms_heading_y,
+                        horizon_client::hud::rgba(130, 195, 255, 255),
+                        true,
+                    );
+                    batch.text(
+                        atlas,
+                        &format!("Подключён: {}", account.name),
+                        left,
+                        ms_description_y,
+                        horizon_client::hud::rgba(245, 247, 252, 255),
+                        true,
+                    );
                     #[cfg(target_os = "ios")]
                     let account_error = self.menu.account_error.as_deref();
                     #[cfg(not(target_os = "ios"))]
                     let account_error: Option<&str> = None;
                     let hint = account_error.unwrap_or("Для серверов с online-mode=true.");
-                    batch.text(atlas, hint, left, ms_code_y, if account_error.is_some() {
-                        horizon_client::hud::rgba(255, 125, 125, 255)
-                    } else {
-                        horizon_client::hud::rgba(185, 194, 208, 255)
-                    }, false);
-                    batch.fill(atlas, left, account_button_y, content_width, 42.0, horizon_client::hud::rgba(100, 54, 60, 255));
-                    batch.text(atlas, "ВЫЙТИ ИЗ MICROSOFT", left + 14.0, account_button_y + 26.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+                    batch.text(
+                        atlas,
+                        hint,
+                        left,
+                        ms_code_y,
+                        if account_error.is_some() {
+                            horizon_client::hud::rgba(255, 125, 125, 255)
+                        } else {
+                            horizon_client::hud::rgba(185, 194, 208, 255)
+                        },
+                        false,
+                    );
+                    batch.fill(
+                        atlas,
+                        left,
+                        account_button_y,
+                        content_width,
+                        42.0,
+                        horizon_client::hud::rgba(100, 54, 60, 255),
+                    );
+                    batch.text(
+                        atlas,
+                        "ВЫЙТИ ИЗ MICROSOFT",
+                        left + 14.0,
+                        account_button_y + 26.0,
+                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        true,
+                    );
                 } else {
-                    batch.text(atlas, "MICROSOFT", left, ms_heading_y, horizon_client::hud::rgba(130, 195, 255, 255), true);
+                    batch.text(
+                        atlas,
+                        "MICROSOFT",
+                        left,
+                        ms_heading_y,
+                        horizon_client::hud::rgba(130, 195, 255, 255),
+                        true,
+                    );
                     #[cfg(target_os = "ios")]
                     {
-                        match self.menu.account_sign_in.as_ref().map(horizon_account::SignIn::state) {
+                        match self
+                            .menu
+                            .account_sign_in
+                            .as_ref()
+                            .map(horizon_account::SignIn::state)
+                        {
                             Some(horizon_account::SignInState::Starting) => {
-                                batch.text(atlas, "Запрашиваем код входа Microsoft…", left, ms_description_y, horizon_client::hud::rgba(185, 194, 208, 255), false);
-                                batch.fill(atlas, left, account_button_y, content_width, 42.0, horizon_client::hud::rgba(100, 54, 60, 255));
-                                batch.text(atlas, "ОТМЕНИТЬ ВХОД", left + 14.0, account_button_y + 26.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+                                batch.text(
+                                    atlas,
+                                    "Запрашиваем код входа Microsoft…",
+                                    left,
+                                    ms_description_y,
+                                    horizon_client::hud::rgba(185, 194, 208, 255),
+                                    false,
+                                );
+                                batch.fill(
+                                    atlas,
+                                    left,
+                                    account_button_y,
+                                    content_width,
+                                    42.0,
+                                    horizon_client::hud::rgba(100, 54, 60, 255),
+                                );
+                                batch.text(
+                                    atlas,
+                                    "ОТМЕНИТЬ ВХОД",
+                                    left + 14.0,
+                                    account_button_y + 26.0,
+                                    horizon_client::hud::rgba(255, 255, 255, 255),
+                                    true,
+                                );
                             }
                             Some(horizon_account::SignInState::Code(code)) => {
-                                batch.text(atlas, "Откройте microsoft.com/link и введите:", left, ms_description_y, horizon_client::hud::rgba(185, 194, 208, 255), false);
-                                batch.text(atlas, &code.user_code, left, ms_code_y, horizon_client::hud::rgba(130, 195, 255, 255), true);
-                                batch.fill(atlas, left, account_button_y, content_width, 42.0, horizon_client::hud::rgba(39, 105, 78, 255));
-                                batch.text(atlas, "ОТКРЫТЬ MICROSOFT.COM/LINK", left + 14.0, account_button_y + 26.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+                                batch.text(
+                                    atlas,
+                                    "Откройте microsoft.com/link и введите:",
+                                    left,
+                                    ms_description_y,
+                                    horizon_client::hud::rgba(185, 194, 208, 255),
+                                    false,
+                                );
+                                batch.text(
+                                    atlas,
+                                    &code.user_code,
+                                    left,
+                                    ms_code_y,
+                                    horizon_client::hud::rgba(130, 195, 255, 255),
+                                    true,
+                                );
+                                batch.fill(
+                                    atlas,
+                                    left,
+                                    account_button_y,
+                                    content_width,
+                                    42.0,
+                                    horizon_client::hud::rgba(39, 105, 78, 255),
+                                );
+                                batch.text(
+                                    atlas,
+                                    "ОТКРЫТЬ MICROSOFT.COM/LINK",
+                                    left + 14.0,
+                                    account_button_y + 26.0,
+                                    horizon_client::hud::rgba(255, 255, 255, 255),
+                                    true,
+                                );
                             }
                             _ => {
-                                let hint = self.menu.account_error.as_deref().unwrap_or("Войти для серверов с online-mode=true.");
-                                batch.text(atlas, hint, left, ms_description_y, if self.menu.account_error.is_some() {
-                                    horizon_client::hud::rgba(255, 125, 125, 255)
-                                } else {
-                                    horizon_client::hud::rgba(185, 194, 208, 255)
-                                }, false);
-                                batch.fill(atlas, left, account_button_y, content_width, 42.0, horizon_client::hud::rgba(39, 105, 78, 255));
-                                batch.text(atlas, "ВОЙТИ ЧЕРЕЗ MICROSOFT", left + 14.0, account_button_y + 26.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+                                let hint = self
+                                    .menu
+                                    .account_error
+                                    .as_deref()
+                                    .unwrap_or("Войти для серверов с online-mode=true.");
+                                batch.text(
+                                    atlas,
+                                    hint,
+                                    left,
+                                    ms_description_y,
+                                    if self.menu.account_error.is_some() {
+                                        horizon_client::hud::rgba(255, 125, 125, 255)
+                                    } else {
+                                        horizon_client::hud::rgba(185, 194, 208, 255)
+                                    },
+                                    false,
+                                );
+                                batch.fill(
+                                    atlas,
+                                    left,
+                                    account_button_y,
+                                    content_width,
+                                    42.0,
+                                    horizon_client::hud::rgba(39, 105, 78, 255),
+                                );
+                                batch.text(
+                                    atlas,
+                                    "ВОЙТИ ЧЕРЕЗ MICROSOFT",
+                                    left + 14.0,
+                                    account_button_y + 26.0,
+                                    horizon_client::hud::rgba(255, 255, 255, 255),
+                                    true,
+                                );
                             }
                         }
                     }
                     #[cfg(not(target_os = "ios"))]
                     {
-                        batch.text(atlas, "Microsoft-вход доступен в iOS-сборке.", left, ms_description_y, horizon_client::hud::rgba(185, 194, 208, 255), false);
+                        batch.text(
+                            atlas,
+                            "Microsoft-вход доступен в iOS-сборке.",
+                            left,
+                            ms_description_y,
+                            horizon_client::hud::rgba(185, 194, 208, 255),
+                            false,
+                        );
                     }
                 }
                 if let Some(name) = &self.menu.profile_name_edit {
                     let dialog_width = (content_width - 24.0).max(240.0);
                     let dialog_x = (width - dialog_width) / 2.0;
                     let dialog_y = (height - 150.0) / 2.0;
-                    batch.fill(atlas, dialog_x, dialog_y, dialog_width, 112.0, horizon_client::hud::rgba(20, 27, 39, 250));
-                    batch.text(atlas, "ИЗМЕНИТЬ ОФЛАЙН-НИК", dialog_x + 14.0, dialog_y + 20.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-                    batch.fill(atlas, dialog_x + 12.0, dialog_y + 34.0, dialog_width - 24.0, 30.0, horizon_client::hud::rgba(39, 49, 66, 255));
-                    batch.text(atlas, name, dialog_x + 20.0, dialog_y + 53.0, horizon_client::hud::rgba(255, 255, 255, 255), false);
+                    batch.fill(
+                        atlas,
+                        dialog_x,
+                        dialog_y,
+                        dialog_width,
+                        112.0,
+                        horizon_client::hud::rgba(20, 27, 39, 250),
+                    );
+                    batch.text(
+                        atlas,
+                        "ИЗМЕНИТЬ ОФЛАЙН-НИК",
+                        dialog_x + 14.0,
+                        dialog_y + 20.0,
+                        horizon_client::hud::rgba(245, 247, 252, 255),
+                        true,
+                    );
+                    batch.fill(
+                        atlas,
+                        dialog_x + 12.0,
+                        dialog_y + 34.0,
+                        dialog_width - 24.0,
+                        30.0,
+                        horizon_client::hud::rgba(39, 49, 66, 255),
+                    );
+                    batch.text(
+                        atlas,
+                        name,
+                        dialog_x + 20.0,
+                        dialog_y + 53.0,
+                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        false,
+                    );
                     if let Some(error) = &self.menu.profile_error {
                         let error = error.chars().take(48).collect::<String>();
-                        batch.text(atlas, &error, dialog_x + 14.0, dialog_y + 104.0,
-                            horizon_client::hud::rgba(255, 125, 125, 255), false);
+                        batch.text(
+                            atlas,
+                            &error,
+                            dialog_x + 14.0,
+                            dialog_y + 104.0,
+                            horizon_client::hud::rgba(255, 125, 125, 255),
+                            false,
+                        );
                     } else {
-                        batch.text(atlas, "1–16 символов · Enter — сохранить · Esc — отменить", dialog_x + 14.0, dialog_y + 88.0,
-                            horizon_client::hud::rgba(155, 166, 184, 255), false);
+                        batch.text(
+                            atlas,
+                            "1–16 символов · Enter — сохранить · Esc — отменить",
+                            dialog_x + 14.0,
+                            dialog_y + 88.0,
+                            horizon_client::hud::rgba(155, 166, 184, 255),
+                            false,
+                        );
                     }
                 }
             }
             LauncherPage::Settings => {
-                batch.text(atlas, "НАСТРОЙКИ", left, 52.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-                batch.text(atlas, "Параметры графики, управления и языка находятся", left, 112.0,
-                    horizon_client::hud::rgba(185, 194, 208, 255), false);
-                batch.text(atlas, "в стандартном меню настроек Minecraft.", left, 134.0,
-                    horizon_client::hud::rgba(185, 194, 208, 255), false);
-                batch.fill(atlas, left, 174.0, content_width, 48.0, horizon_client::hud::rgba(39, 68, 105, 255));
-                batch.text(atlas, "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT", left + 14.0, 203.0,
-                    horizon_client::hud::rgba(255, 255, 255, 255), true);
-                batch.fill(atlas, left, 236.0, content_width, 48.0, horizon_client::hud::rgba(39, 105, 78, 255));
-                batch.text(atlas, "УСТАНОВИТЬ РЕСУРСЫ MINECRAFT 26.3", left + 14.0, 265.0,
-                    horizon_client::hud::rgba(255, 255, 255, 255), true);
+                batch.text(
+                    atlas,
+                    "НАСТРОЙКИ",
+                    left,
+                    52.0,
+                    horizon_client::hud::rgba(245, 247, 252, 255),
+                    true,
+                );
+                batch.text(
+                    atlas,
+                    "Параметры графики, управления и языка находятся",
+                    left,
+                    112.0,
+                    horizon_client::hud::rgba(185, 194, 208, 255),
+                    false,
+                );
+                batch.text(
+                    atlas,
+                    "в стандартном меню настроек Minecraft.",
+                    left,
+                    134.0,
+                    horizon_client::hud::rgba(185, 194, 208, 255),
+                    false,
+                );
+                batch.fill(
+                    atlas,
+                    left,
+                    174.0,
+                    content_width,
+                    48.0,
+                    horizon_client::hud::rgba(39, 68, 105, 255),
+                );
+                batch.text(
+                    atlas,
+                    "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT",
+                    left + 14.0,
+                    203.0,
+                    horizon_client::hud::rgba(255, 255, 255, 255),
+                    true,
+                );
+                batch.fill(
+                    atlas,
+                    left,
+                    236.0,
+                    content_width,
+                    48.0,
+                    horizon_client::hud::rgba(39, 105, 78, 255),
+                );
+                batch.text(
+                    atlas,
+                    "УСТАНОВИТЬ РЕСУРСЫ MINECRAFT 26.3",
+                    left + 14.0,
+                    265.0,
+                    horizon_client::hud::rgba(255, 255, 255, 255),
+                    true,
+                );
                 if let Some(status) = &self.menu.resource_install_status {
                     let status = status.chars().take(68).collect::<String>();
-                    batch.text(atlas, &status, left, 306.0,
-                        horizon_client::hud::rgba(130, 195, 255, 255), false);
+                    batch.text(
+                        atlas,
+                        &status,
+                        left,
+                        306.0,
+                        horizon_client::hud::rgba(130, 195, 255, 255),
+                        false,
+                    );
                 }
             }
             _ => {}
@@ -1745,31 +2367,93 @@ impl Loading {
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
-        batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));
-        batch.text(atlas, "МОДЫ СБОРКИ", left, 42.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-        let Some(profile) = self.menu.selected_profile.as_ref()
+        batch.fill(
+            atlas,
+            0.0,
+            0.0,
+            width,
+            height,
+            horizon_client::hud::rgba(12, 16, 24, 255),
+        );
+        batch.text(
+            atlas,
+            "МОДЫ СБОРКИ",
+            left,
+            42.0,
+            horizon_client::hud::rgba(245, 247, 252, 255),
+            true,
+        );
+        let Some(profile) = self
+            .menu
+            .selected_profile
+            .as_ref()
             .and_then(|id| self.menu.profiles.iter().find(|profile| &profile.id == id))
         else {
-            batch.text(atlas, "Сначала выберите или создайте сборку.", left, 112.0,
-                horizon_client::hud::rgba(185, 194, 208, 255), false);
+            batch.text(
+                atlas,
+                "Сначала выберите или создайте сборку.",
+                left,
+                112.0,
+                horizon_client::hud::rgba(185, 194, 208, 255),
+                false,
+            );
             return;
         };
-        batch.text(atlas, &format!("Профиль: {}", profile.name), left, 68.0,
-            horizon_client::hud::rgba(155, 166, 184, 255), false);
-        batch.text(atlas, "Выберите пакет, чтобы сначала проверить его разрешения.", left, 90.0,
-            horizon_client::hud::rgba(155, 166, 184, 255), false);
+        batch.text(
+            atlas,
+            &format!("Профиль: {}", profile.name),
+            left,
+            68.0,
+            horizon_client::hud::rgba(155, 166, 184, 255),
+            false,
+        );
+        batch.text(
+            atlas,
+            "Выберите пакет, чтобы сначала проверить его разрешения.",
+            left,
+            90.0,
+            horizon_client::hud::rgba(155, 166, 184, 255),
+            false,
+        );
         if let Some(id) = self.menu.pending_mod_toggle.as_deref() {
-            let Some(item) = self.menu.local_mods.iter().find(|item| item.id.as_deref() == Some(id)) else {
-                batch.text(atlas, "Пакет больше не найден. Вернитесь к списку.", left, 128.0,
-                    horizon_client::hud::rgba(255, 145, 145, 255), false);
+            let Some(item) = self
+                .menu
+                .local_mods
+                .iter()
+                .find(|item| item.id.as_deref() == Some(id))
+            else {
+                batch.text(
+                    atlas,
+                    "Пакет больше не найден. Вернитесь к списку.",
+                    left,
+                    128.0,
+                    horizon_client::hud::rgba(255, 145, 145, 255),
+                    false,
+                );
                 return;
             };
-            let title = format!("{}  ·  {}", item.title, item.version.as_deref().unwrap_or("версия не указана"));
-            batch.text(atlas, &title.chars().take(52).collect::<String>(), left, 108.0,
-                horizon_client::hud::rgba(245, 247, 252, 255), true);
+            let title = format!(
+                "{}  ·  {}",
+                item.title,
+                item.version.as_deref().unwrap_or("версия не указана")
+            );
+            batch.text(
+                atlas,
+                &title.chars().take(52).collect::<String>(),
+                left,
+                108.0,
+                horizon_client::hud::rgba(245, 247, 252, 255),
+                true,
+            );
             if let Some(error) = &self.menu.profile_error {
-                batch.text(atlas, &error.chars().take(72).collect::<String>(), left, 124.0,
-                    horizon_client::hud::rgba(255, 145, 145, 255), false);
+                batch.text(
+                    atlas,
+                    &error.chars().take(72).collect::<String>(),
+                    left,
+                    124.0,
+                    horizon_client::hud::rgba(255, 145, 145, 255),
+                    false,
+                );
             }
             let detail_width = content_width - 24.0;
             let lines = local_mod_detail_lines(item, atlas, detail_width);
@@ -1781,26 +2465,65 @@ impl Loading {
             let max_scroll = lines.len().saturating_sub(visible.max(1));
             let scroll = self.menu.mod_details_scroll.min(max_scroll);
             for (index, line) in lines.iter().skip(scroll).take(visible.max(1)).enumerate() {
-                batch.text_styled(atlas, line, left + 12.0, list_top + index as f32 * line_height,
-                    horizon_client::hud::rgba(205, 214, 228, 255), false);
+                batch.text_styled(
+                    atlas,
+                    line,
+                    left + 12.0,
+                    list_top + index as f32 * line_height,
+                    horizon_client::hud::rgba(205, 214, 228, 255),
+                    false,
+                );
             }
             if lines.len() > visible.max(1) {
-                batch.text(atlas, &format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1),
-                    left + content_width - 120.0, bottom + 8.0,
-                    horizon_client::hud::rgba(125, 138, 158, 255), false);
+                batch.text(
+                    atlas,
+                    &format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1),
+                    left + content_width - 120.0,
+                    bottom + 8.0,
+                    horizon_client::hud::rgba(125, 138, 158, 255),
+                    false,
+                );
             }
             let button_y = launcher_mod_detail_button_y(height);
             let button_gap = 12.0;
             let button_width = (content_width - button_gap) / 2.0;
-            batch.fill(atlas, left, button_y, button_width, 42.0,
-                horizon_client::hud::rgba(39, 68, 105, 255));
-            batch.fill(atlas, left + button_width + button_gap, button_y, button_width, 42.0,
-                horizon_client::hud::rgba(42, 48, 61, 255));
-            let action = if item.enabled { "ОТКЛЮЧИТЬ" } else { "ВКЛЮЧИТЬ" };
-            batch.text(atlas, action, left + 12.0, button_y + 25.0,
-                horizon_client::hud::rgba(245, 247, 252, 255), true);
-            batch.text(atlas, "НАЗАД", left + button_width + button_gap + 12.0, button_y + 25.0,
-                horizon_client::hud::rgba(205, 214, 228, 255), true);
+            batch.fill(
+                atlas,
+                left,
+                button_y,
+                button_width,
+                42.0,
+                horizon_client::hud::rgba(39, 68, 105, 255),
+            );
+            batch.fill(
+                atlas,
+                left + button_width + button_gap,
+                button_y,
+                button_width,
+                42.0,
+                horizon_client::hud::rgba(42, 48, 61, 255),
+            );
+            let action = if item.enabled {
+                "ОТКЛЮЧИТЬ"
+            } else {
+                "ВКЛЮЧИТЬ"
+            };
+            batch.text(
+                atlas,
+                action,
+                left + 12.0,
+                button_y + 25.0,
+                horizon_client::hud::rgba(245, 247, 252, 255),
+                true,
+            );
+            batch.text(
+                atlas,
+                "НАЗАД",
+                left + button_width + button_gap + 12.0,
+                button_y + 25.0,
+                horizon_client::hud::rgba(205, 214, 228, 255),
+                true,
+            );
             return;
         }
         let list_top = 112.0;
@@ -1809,7 +2532,14 @@ impl Loading {
         let visible = ((height - 232.0).max(0.0) / (row_height + row_gap)).floor() as usize;
         let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
         let scroll = self.menu.local_mod_scroll.min(max_scroll);
-        for (index, item) in self.menu.local_mods.iter().skip(scroll).take(visible.max(1)).enumerate() {
+        for (index, item) in self
+            .menu
+            .local_mods
+            .iter()
+            .skip(scroll)
+            .take(visible.max(1))
+            .enumerate()
+        {
             let y = list_top + index as f32 * (row_height + row_gap);
             let fill = if item.problem.is_some() {
                 horizon_client::hud::rgba(48, 34, 39, 255)
@@ -1824,12 +2554,24 @@ impl Loading {
                 None => item.title.clone(),
             };
             let title = title.chars().take(38).collect::<String>();
-            batch.text(atlas, &title, left + 12.0, y + 20.0,
-                horizon_client::hud::rgba(245, 247, 252, 255), true);
+            batch.text(
+                atlas,
+                &title,
+                left + 12.0,
+                y + 20.0,
+                horizon_client::hud::rgba(245, 247, 252, 255),
+                true,
+            );
             let status = if let Some(problem) = &item.problem {
                 let error = problem.chars().take(46).collect::<String>();
-                batch.text(atlas, &error, left + 12.0, y + 48.0,
-                    horizon_client::hud::rgba(255, 145, 145, 255), false);
+                batch.text(
+                    atlas,
+                    &error,
+                    left + 12.0,
+                    y + 48.0,
+                    horizon_client::hud::rgba(255, 145, 145, 255),
+                    false,
+                );
                 "ОШИБКА"
             } else if item.enabled {
                 "ВКЛЮЧЁН"
@@ -1843,39 +2585,102 @@ impl Loading {
             } else {
                 horizon_client::hud::rgba(165, 177, 195, 255)
             };
-            batch.text(atlas, status, left + content_width - 88.0, y + 20.0, status_color, true);
+            batch.text(
+                atlas,
+                status,
+                left + content_width - 88.0,
+                y + 20.0,
+                status_color,
+                true,
+            );
             if item.problem.is_none() {
                 let detail = if item.capabilities.is_empty() {
                     format!("{} · без дополнительных разрешений", item.side)
                 } else {
-                    format!("{} · {} разрешений · нажмите для просмотра", item.side, item.capabilities.len())
+                    format!(
+                        "{} · {} разрешений · нажмите для просмотра",
+                        item.side,
+                        item.capabilities.len()
+                    )
                 };
-                batch.text(atlas, &detail.chars().take(56).collect::<String>(), left + 12.0, y + 48.0,
-                    horizon_client::hud::rgba(165, 177, 195, 255), false);
+                batch.text(
+                    atlas,
+                    &detail.chars().take(56).collect::<String>(),
+                    left + 12.0,
+                    y + 48.0,
+                    horizon_client::hud::rgba(165, 177, 195, 255),
+                    false,
+                );
             }
         }
         if self.menu.local_mods.is_empty() {
-            batch.text(atlas, "Нет установленных пакетов .hmod.", left + 12.0, list_top + 24.0,
-                horizon_client::hud::rgba(185, 194, 208, 255), false);
+            batch.text(
+                atlas,
+                "Нет установленных пакетов .hmod.",
+                left + 12.0,
+                list_top + 24.0,
+                horizon_client::hud::rgba(185, 194, 208, 255),
+                false,
+            );
         }
         if let Some(error) = &self.menu.profile_error {
-            batch.text(atlas, &error.chars().take(56).collect::<String>(), left, height - 104.0,
-                horizon_client::hud::rgba(255, 145, 145, 255), false);
+            batch.text(
+                atlas,
+                &error.chars().take(56).collect::<String>(),
+                left,
+                height - 104.0,
+                horizon_client::hud::rgba(255, 145, 145, 255),
+                false,
+            );
         }
         if self.menu.local_mods.len() > visible.max(1) {
             let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
-            batch.text(atlas, &hint, left + content_width - 112.0, height - 104.0,
-                horizon_client::hud::rgba(125, 138, 158, 255), false);
+            batch.text(
+                atlas,
+                &hint,
+                left + content_width - 112.0,
+                height - 104.0,
+                horizon_client::hud::rgba(125, 138, 158, 255),
+                false,
+            );
         }
-        batch.text(atlas, "Добавляйте .hmod в папку horizon-mods выбранной сборки.", left, height - 78.0,
-            horizon_client::hud::rgba(125, 138, 158, 255), false);
+        batch.text(
+            atlas,
+            "Добавляйте .hmod в папку horizon-mods выбранной сборки.",
+            left,
+            height - 78.0,
+            horizon_client::hud::rgba(125, 138, 158, 255),
+            false,
+        );
     }
 
     fn draw_profile_manager(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
-        batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(12, 16, 24, 255));        batch.text(atlas, "МОИ СБОРКИ", 28.0, 42.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-        batch.text(atlas, "Независимые профили Minecraft", 28.0, 66.0, horizon_client::hud::rgba(155, 166, 184, 255), false);
+        batch.fill(
+            atlas,
+            0.0,
+            0.0,
+            width,
+            height,
+            horizon_client::hud::rgba(12, 16, 24, 255),
+        );
+        batch.text(
+            atlas,
+            "МОИ СБОРКИ",
+            28.0,
+            42.0,
+            horizon_client::hud::rgba(245, 247, 252, 255),
+            true,
+        );
+        batch.text(
+            atlas,
+            "Независимые профили Minecraft",
+            28.0,
+            66.0,
+            horizon_client::hud::rgba(155, 166, 184, 255),
+            false,
+        );
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
         let card_height = 54.0;
@@ -1884,85 +2689,312 @@ impl Loading {
         let visible = ((height - 245.0).max(0.0) / (card_height + card_gap)).floor() as usize;
         let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
         let scroll = self.menu.profile_scroll.min(max_scroll);
-        for (index, profile) in self.menu.profiles.iter().skip(scroll).take(visible.max(1)).enumerate() {
+        for (index, profile) in self
+            .menu
+            .profiles
+            .iter()
+            .skip(scroll)
+            .take(visible.max(1))
+            .enumerate()
+        {
             let y = list_top + index as f32 * (card_height + card_gap);
-            let selected = self.menu.selected_profile.as_deref() == Some(&profile.id);            let fill = if selected {
+            let selected = self.menu.selected_profile.as_deref() == Some(&profile.id);
+            let fill = if selected {
                 horizon_client::hud::rgba(39, 68, 105, 255)
             } else {
                 horizon_client::hud::rgba(27, 34, 47, 255)
             };
             batch.fill(atlas, left, y, content_width, card_height, fill);
-            batch.fill(atlas, left, y, 3.0, card_height, if selected {
-                horizon_client::hud::rgba(92, 170, 255, 255)
-            } else {
-                horizon_client::hud::rgba(65, 77, 96, 255)
-            });
-            batch.text(atlas, &profile.name, left + 14.0, y + 10.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-            let detail = format!("Minecraft Java {}  ·  {} модов", profile.minecraft_version, profile.mods.len());
-            batch.text(atlas, &detail, left + 14.0, y + 31.0, horizon_client::hud::rgba(165, 177, 195, 255), false);
+            batch.fill(
+                atlas,
+                left,
+                y,
+                3.0,
+                card_height,
+                if selected {
+                    horizon_client::hud::rgba(92, 170, 255, 255)
+                } else {
+                    horizon_client::hud::rgba(65, 77, 96, 255)
+                },
+            );
+            batch.text(
+                atlas,
+                &profile.name,
+                left + 14.0,
+                y + 10.0,
+                horizon_client::hud::rgba(245, 247, 252, 255),
+                true,
+            );
+            let detail = format!(
+                "Minecraft Java {}  ·  {} модов",
+                profile.minecraft_version,
+                profile.mods.len()
+            );
+            batch.text(
+                atlas,
+                &detail,
+                left + 14.0,
+                y + 31.0,
+                horizon_client::hud::rgba(165, 177, 195, 255),
+                false,
+            );
             if selected {
-                batch.text(atlas, "ВЫБРАНА", left + content_width - 76.0, y + 10.0, horizon_client::hud::rgba(130, 195, 255, 255), false);
+                batch.text(
+                    atlas,
+                    "ВЫБРАНА",
+                    left + content_width - 76.0,
+                    y + 10.0,
+                    horizon_client::hud::rgba(130, 195, 255, 255),
+                    false,
+                );
             }
         }
         if self.menu.profiles.is_empty() {
-            batch.text(atlas, "Сборок пока нет", left + 12.0, list_top + 18.0, horizon_client::hud::rgba(190, 198, 211, 255), false);
+            batch.text(
+                atlas,
+                "Сборок пока нет",
+                left + 12.0,
+                list_top + 18.0,
+                horizon_client::hud::rgba(190, 198, 211, 255),
+                false,
+            );
         }
         if self.menu.profile_name_edit.is_none()
             && let Some(error) = &self.menu.profile_error
         {
-            batch.text(atlas, error, left, height - 132.0, horizon_client::hud::rgba(255, 125, 125, 255), false);
+            batch.text(
+                atlas,
+                error,
+                left,
+                height - 132.0,
+                horizon_client::hud::rgba(255, 125, 125, 255),
+                false,
+            );
         }
         let actions_y = launcher_build_actions_y(height);
         let action_width = content_width / 5.0 - 5.0;
         let action_gap = 6.0;
-        batch.fill(atlas, left, actions_y, action_width, 52.0, horizon_client::hud::rgba(35, 91, 145, 255));
-        batch.text(atlas, "+ Создать", left + 7.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        batch.fill(
+            atlas,
+            left,
+            actions_y,
+            action_width,
+            52.0,
+            horizon_client::hud::rgba(35, 91, 145, 255),
+        );
+        batch.text(
+            atlas,
+            "+ Создать",
+            left + 7.0,
+            actions_y + 20.0,
+            horizon_client::hud::rgba(255, 255, 255, 255),
+            true,
+        );
         let clone_x = left + action_width + action_gap;
-        batch.fill(atlas, clone_x, actions_y, action_width, 52.0, horizon_client::hud::rgba(65, 77, 96, 255));
-        batch.text(atlas, "Копия", clone_x + 10.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        batch.fill(
+            atlas,
+            clone_x,
+            actions_y,
+            action_width,
+            52.0,
+            horizon_client::hud::rgba(65, 77, 96, 255),
+        );
+        batch.text(
+            atlas,
+            "Копия",
+            clone_x + 10.0,
+            actions_y + 20.0,
+            horizon_client::hud::rgba(255, 255, 255, 255),
+            true,
+        );
         let rename_x = left + (action_width + action_gap) * 2.0;
-        batch.fill(atlas, rename_x, actions_y, action_width, 52.0, horizon_client::hud::rgba(79, 91, 117, 255));
-        batch.text(atlas, "Имя", rename_x + 10.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        batch.fill(
+            atlas,
+            rename_x,
+            actions_y,
+            action_width,
+            52.0,
+            horizon_client::hud::rgba(79, 91, 117, 255),
+        );
+        batch.text(
+            atlas,
+            "Имя",
+            rename_x + 10.0,
+            actions_y + 20.0,
+            horizon_client::hud::rgba(255, 255, 255, 255),
+            true,
+        );
         let delete_x = left + (action_width + action_gap) * 3.0;
-        batch.fill(atlas, delete_x, actions_y, action_width, 52.0, horizon_client::hud::rgba(116, 54, 60, 255));
-        batch.text(atlas, "Удалить", delete_x + 7.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        batch.fill(
+            atlas,
+            delete_x,
+            actions_y,
+            action_width,
+            52.0,
+            horizon_client::hud::rgba(116, 54, 60, 255),
+        );
+        batch.text(
+            atlas,
+            "Удалить",
+            delete_x + 7.0,
+            actions_y + 20.0,
+            horizon_client::hud::rgba(255, 255, 255, 255),
+            true,
+        );
         let continue_x = left + (action_width + action_gap) * 4.0;
-        batch.fill(atlas, continue_x, actions_y, action_width, 52.0, horizon_client::hud::rgba(47, 132, 91, 255));
-        batch.text(atlas, "Играть", continue_x + 10.0, actions_y + 20.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+        batch.fill(
+            atlas,
+            continue_x,
+            actions_y,
+            action_width,
+            52.0,
+            horizon_client::hud::rgba(47, 132, 91, 255),
+        );
+        batch.text(
+            atlas,
+            "Играть",
+            continue_x + 10.0,
+            actions_y + 20.0,
+            horizon_client::hud::rgba(255, 255, 255, 255),
+            true,
+        );
         if let Some(id) = &self.menu.pending_delete_profile {
-            let profile_name = self.menu.profiles.iter().find(|profile| &profile.id == id)
-                .map(|profile| profile.name.as_str()).unwrap_or("эта сборка");
-            batch.fill(atlas, 0.0, 0.0, width, height, horizon_client::hud::rgba(0, 0, 0, 190));
+            let profile_name = self
+                .menu
+                .profiles
+                .iter()
+                .find(|profile| &profile.id == id)
+                .map(|profile| profile.name.as_str())
+                .unwrap_or("эта сборка");
+            batch.fill(
+                atlas,
+                0.0,
+                0.0,
+                width,
+                height,
+                horizon_client::hud::rgba(0, 0, 0, 190),
+            );
             let dialog_width = (content_width - 24.0).max(260.0);
             let dialog_x = (width - dialog_width) / 2.0;
             let dialog_y = (height - 164.0) / 2.0;
-            batch.fill(atlas, dialog_x, dialog_y, dialog_width, 164.0, horizon_client::hud::rgba(20, 27, 39, 255));
-            batch.text(atlas, "УДАЛИТЬ СБОРКУ?", dialog_x + 14.0, dialog_y + 26.0, horizon_client::hud::rgba(255, 225, 225, 255), true);
-            batch.text(atlas, profile_name, dialog_x + 14.0, dialog_y + 54.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-            batch.text(atlas, "Миры, настройки и файлы этой сборки", dialog_x + 14.0, dialog_y + 78.0, horizon_client::hud::rgba(185, 194, 208, 255), false);
-            batch.text(atlas, "будут удалены без возможности восстановления.", dialog_x + 14.0, dialog_y + 98.0, horizon_client::hud::rgba(185, 194, 208, 255), false);
+            batch.fill(
+                atlas,
+                dialog_x,
+                dialog_y,
+                dialog_width,
+                164.0,
+                horizon_client::hud::rgba(20, 27, 39, 255),
+            );
+            batch.text(
+                atlas,
+                "УДАЛИТЬ СБОРКУ?",
+                dialog_x + 14.0,
+                dialog_y + 26.0,
+                horizon_client::hud::rgba(255, 225, 225, 255),
+                true,
+            );
+            batch.text(
+                atlas,
+                profile_name,
+                dialog_x + 14.0,
+                dialog_y + 54.0,
+                horizon_client::hud::rgba(245, 247, 252, 255),
+                true,
+            );
+            batch.text(
+                atlas,
+                "Миры, настройки и файлы этой сборки",
+                dialog_x + 14.0,
+                dialog_y + 78.0,
+                horizon_client::hud::rgba(185, 194, 208, 255),
+                false,
+            );
+            batch.text(
+                atlas,
+                "будут удалены без возможности восстановления.",
+                dialog_x + 14.0,
+                dialog_y + 98.0,
+                horizon_client::hud::rgba(185, 194, 208, 255),
+                false,
+            );
             let button_y = dialog_y + 116.0;
             let button_width = (dialog_width - 42.0) / 2.0;
-            batch.fill(atlas, dialog_x + 14.0, button_y, button_width, 36.0, horizon_client::hud::rgba(65, 77, 96, 255));
-            batch.text(atlas, "ОТМЕНА", dialog_x + 22.0, button_y + 23.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+            batch.fill(
+                atlas,
+                dialog_x + 14.0,
+                button_y,
+                button_width,
+                36.0,
+                horizon_client::hud::rgba(65, 77, 96, 255),
+            );
+            batch.text(
+                atlas,
+                "ОТМЕНА",
+                dialog_x + 22.0,
+                button_y + 23.0,
+                horizon_client::hud::rgba(255, 255, 255, 255),
+                true,
+            );
             let delete_button_x = dialog_x + 28.0 + button_width;
-            batch.fill(atlas, delete_button_x, button_y, button_width, 36.0, horizon_client::hud::rgba(145, 54, 60, 255));
-            batch.text(atlas, "УДАЛИТЬ", delete_button_x + 8.0, button_y + 23.0, horizon_client::hud::rgba(255, 255, 255, 255), true);
+            batch.fill(
+                atlas,
+                delete_button_x,
+                button_y,
+                button_width,
+                36.0,
+                horizon_client::hud::rgba(145, 54, 60, 255),
+            );
+            batch.text(
+                atlas,
+                "УДАЛИТЬ",
+                delete_button_x + 8.0,
+                button_y + 23.0,
+                horizon_client::hud::rgba(255, 255, 255, 255),
+                true,
+            );
         }
         if let Some(name) = &self.menu.profile_name_edit {
             let dialog_width = (content_width - 24.0).max(240.0);
             let dialog_x = (width - dialog_width) / 2.0;
             let dialog_y = (height - 150.0) / 2.0;
-            batch.fill(atlas, dialog_x, dialog_y, dialog_width, 112.0, horizon_client::hud::rgba(20, 27, 39, 250));
+            batch.fill(
+                atlas,
+                dialog_x,
+                dialog_y,
+                dialog_width,
+                112.0,
+                horizon_client::hud::rgba(20, 27, 39, 250),
+            );
             let heading = match self.menu.profile_name_mode {
                 ProfileNameMode::Rename => "ПЕРЕИМЕНОВАТЬ СБОРКУ",
                 ProfileNameMode::Create => "НОВАЯ СБОРКА",
                 ProfileNameMode::Duplicate => "КОПИЯ СБОРКИ",
                 ProfileNameMode::OfflineName => "ИЗМЕНИТЬ ОФЛАЙН-НИК",
             };
-            batch.text(atlas, heading, dialog_x + 14.0, dialog_y + 20.0, horizon_client::hud::rgba(245, 247, 252, 255), true);
-            batch.fill(atlas, dialog_x + 12.0, dialog_y + 34.0, dialog_width - 24.0, 30.0, horizon_client::hud::rgba(39, 49, 66, 255));
-            batch.text(atlas, name, dialog_x + 20.0, dialog_y + 53.0, horizon_client::hud::rgba(255, 255, 255, 255), false);
+            batch.text(
+                atlas,
+                heading,
+                dialog_x + 14.0,
+                dialog_y + 20.0,
+                horizon_client::hud::rgba(245, 247, 252, 255),
+                true,
+            );
+            batch.fill(
+                atlas,
+                dialog_x + 12.0,
+                dialog_y + 34.0,
+                dialog_width - 24.0,
+                30.0,
+                horizon_client::hud::rgba(39, 49, 66, 255),
+            );
+            batch.text(
+                atlas,
+                name,
+                dialog_x + 20.0,
+                dialog_y + 53.0,
+                horizon_client::hud::rgba(255, 255, 255, 255),
+                false,
+            );
             let hint = if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
                 "1–16 символов · Enter — сохранить · Esc — отменить"
             } else {
@@ -1970,19 +3002,45 @@ impl Loading {
             };
             if let Some(error) = &self.menu.profile_error {
                 let error = error.chars().take(48).collect::<String>();
-                batch.text(atlas, &error, dialog_x + 14.0, dialog_y + 104.0,
-                    horizon_client::hud::rgba(255, 125, 125, 255), false);
+                batch.text(
+                    atlas,
+                    &error,
+                    dialog_x + 14.0,
+                    dialog_y + 104.0,
+                    horizon_client::hud::rgba(255, 125, 125, 255),
+                    false,
+                );
             } else {
-                batch.text(atlas, hint, dialog_x + 14.0, dialog_y + 88.0,
-                    horizon_client::hud::rgba(155, 166, 184, 255), false);
+                batch.text(
+                    atlas,
+                    hint,
+                    dialog_x + 14.0,
+                    dialog_y + 88.0,
+                    horizon_client::hud::rgba(155, 166, 184, 255),
+                    false,
+                );
             }
         }
         if height >= 500.0 {
             if self.menu.profiles.len() > visible.max(1) {
                 let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
-                batch.text(atlas, &hint, left + content_width - 112.0, height - 28.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
+                batch.text(
+                    atlas,
+                    &hint,
+                    left + content_width - 112.0,
+                    height - 28.0,
+                    horizon_client::hud::rgba(125, 138, 158, 255),
+                    false,
+                );
             }
-            batch.text(atlas, "Миры и настройки выбранной сборки хранятся отдельно.", 28.0, height - 78.0, horizon_client::hud::rgba(125, 138, 158, 255), false);
+            batch.text(
+                atlas,
+                "Миры и настройки выбранной сборки хранятся отдельно.",
+                28.0,
+                height - 78.0,
+                horizon_client::hud::rgba(125, 138, 158, 255),
+                false,
+            );
         }
     }
 
@@ -2133,7 +3191,8 @@ mod tests {
             focus: 0,
             options: Default::default(),
         };
-        title.type_text("My world");        loading.set_ui(gui(&root), root);
+        title.type_text("My world");
+        loading.set_ui(gui(&root), root);
         let action = loading.menu.title.as_ref().unwrap().create_action();
         loading.menu.queue_entry(action, "Player".into());
         assert!(
@@ -2148,7 +3207,8 @@ mod tests {
             "queued entry draws loading progress"
         );
         release.send(()).unwrap();
-        worker.join().unwrap();        loading.poll_menu_resources().unwrap();
+        worker.join().unwrap();
+        loading.poll_menu_resources().unwrap();
         assert!(matches!(loading.loaded, Some(Err(ref error)) if error == "core failure"));
     }
 
