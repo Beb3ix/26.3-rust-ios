@@ -1003,9 +1003,7 @@ impl Loading {
                     // iOS software keyboard without discarding the text. A
                     // second tap can reopen it from the edit action.
                     if self.menu.profile_name_edit.is_some() {
-                        if let Some(window) = &self.window {
-                            window.set_ime_allowed(false);
-                        }
+                        self.profile_name_dialog_click();
                     } else {
                         self.profile_manager_click();
                     }
@@ -1290,104 +1288,9 @@ impl Loading {
 
     fn profile_name_key(&mut self, event: &KeyEvent) {
         match event.physical_key {
-            PhysicalKey::Code(KeyCode::Escape) => {
-                self.menu.profile_name_edit = None;
-                if let Some(window) = &self.window {
-                    window.set_ime_allowed(false);
-                }
-            }
+            PhysicalKey::Code(KeyCode::Escape) => self.cancel_profile_name_edit(),
             PhysicalKey::Code(KeyCode::Enter | KeyCode::NumpadEnter) => {
-                let Some(name) = self.menu.profile_name_edit.take() else {
-                    return;
-                };
-                if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
-                    let name = name.trim().to_owned();
-                    if !horizon_client::offline_name::is_valid(&name) {
-                        self.menu.profile_name_edit = Some(name);
-                        self.menu.profile_error = Some(
-                            "Ник должен содержать 1–16 символов: латинские буквы, цифры или _."
-                                .into(),
-                        );
-                        return;
-                    }
-                    let Some(path) = self
-                        .menu
-                        .selected_game_path(horizon_client::offline_name::FILE)
-                    else {
-                        self.menu.profile_name_edit = Some(name);
-                        self.menu.profile_error = Some("Сначала выберите сборку.".into());
-                        return;
-                    };
-                    match std::fs::write(path, format!("name:{name}\n")) {
-                        Ok(()) => self.menu.profile_error = None,
-                        Err(error) => {
-                            self.menu.profile_name_edit = Some(name);
-                            self.menu.profile_error =
-                                Some(format!("Не удалось сохранить ник: {error}"));
-                            return;
-                        }
-                    }
-                    if let Some(window) = &self.window {
-                        window.set_ime_allowed(false);
-                    }
-                    return;
-                }
-                let result = if let Some(store) = &self.menu.profile_store {
-                    match self.menu.profile_name_mode {
-                        ProfileNameMode::Rename => self
-                            .menu
-                            .selected_profile
-                            .as_deref()
-                            .ok_or_else(|| "Сначала выберите сборку.".to_owned())
-                            .and_then(|id| store.rename(id, &name)),
-                        ProfileNameMode::Create => store.create(&name, "26.3"),
-                        ProfileNameMode::Duplicate => self
-                            .menu
-                            .selected_profile
-                            .as_deref()
-                            .ok_or_else(|| "Сначала выберите сборку.".to_owned())
-                            .and_then(|id| store.duplicate(id, &name)),
-                        ProfileNameMode::OfflineName => {
-                            Err("Неверный режим редактирования ника.".into())
-                        }
-                    }
-                } else {
-                    Err("Хранилище сборок недоступно.".to_owned())
-                };
-                match result {
-                    Ok(profile) => {
-                        if let Some(existing) =
-                            self.menu.profiles.iter_mut().find(|p| p.id == profile.id)
-                        {
-                            *existing = profile.clone();
-                        } else {
-                            self.menu.profiles.push(profile.clone());
-                        }
-                        if let Some(store) = &self.menu.profile_store {
-                            if let Err(error) = store.select(&profile.id) {
-                                self.menu.profile_error = Some(error);
-                            } else {
-                                self.menu.selected_profile = Some(profile.id.clone());
-                                self.settings = store
-                                    .options_path(&profile.id)
-                                    .map(|path| Settings::load(&path))
-                                    .unwrap_or_default();
-                                self.menu.reload_packs = true;
-                                self.menu.profile_error = None;
-                                self.apply_menu_settings();
-                            }
-                        }
-                    }
-                    Err(error) => {
-                        self.menu.profile_name_edit = Some(name);
-                        self.menu.profile_error = Some(error);
-                    }
-                }
-                if self.menu.profile_name_edit.is_none() {
-                    if let Some(window) = &self.window {
-                        window.set_ime_allowed(false);
-                    }
-                }
+                self.save_profile_name_edit();
             }
             PhysicalKey::Code(KeyCode::Backspace) => {
                 if let Some(name) = &mut self.menu.profile_name_edit {
@@ -1407,6 +1310,147 @@ impl Loading {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    fn cancel_profile_name_edit(&mut self) {
+        self.menu.profile_name_edit = None;
+        self.menu.profile_error = None;
+        if let Some(window) = &self.window {
+            window.set_ime_allowed(false);
+        }
+    }
+
+    /// Save/cancel controls for the profile-name dialog. Tapping the input
+    /// reopens the iOS keyboard; tapping outside only dismisses the keyboard.
+    fn profile_name_dialog_click(&mut self) {
+        let batch = HudBatch::new(self.menu_size());
+        let width = batch.width;
+        let height = batch.height;
+        let content_width = (width - 40.0).clamp(280.0, 560.0);
+        let dialog_width = (content_width - 24.0).max(240.0);
+        let dialog_x = (width - dialog_width) / 2.0;
+        let dialog_y = (height - 156.0) / 2.0;
+        let button_y = dialog_y + 112.0;
+        let button_width = (dialog_width - 32.0) / 2.0;
+        let first_x = dialog_x + 12.0;
+        let second_x = first_x + button_width + 8.0;
+        let x = self.menu.cursor.0;
+        let y = self.menu.cursor.1;
+
+        if (button_y..=button_y + 32.0).contains(&y) {
+            if (first_x..=first_x + button_width).contains(&x) {
+                self.save_profile_name_edit();
+                return;
+            }
+            if (second_x..=second_x + button_width).contains(&x) {
+                self.cancel_profile_name_edit();
+                return;
+            }
+        }
+
+        let input_y = dialog_y + 34.0;
+        if (dialog_x + 12.0..=dialog_x + dialog_width - 12.0).contains(&x)
+            && (input_y..=input_y + 30.0).contains(&y)
+        {
+            if let Some(window) = &self.window {
+                window.set_ime_allowed(true);
+            }
+        } else if let Some(window) = &self.window {
+            window.set_ime_allowed(false);
+        }
+    }
+
+    fn save_profile_name_edit(&mut self) {
+        let Some(name) = self.menu.profile_name_edit.take() else {
+            return;
+        };
+        if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
+            let name = name.trim().to_owned();
+            if !horizon_client::offline_name::is_valid(&name) {
+                self.menu.profile_name_edit = Some(name);
+                self.menu.profile_error = Some(
+                    "Ник должен содержать 1–16 символов: латинские буквы, цифры или _.".into(),
+                );
+                return;
+            }
+            let Some(path) = self
+                .menu
+                .selected_game_path(horizon_client::offline_name::FILE)
+            else {
+                self.menu.profile_name_edit = Some(name);
+                self.menu.profile_error = Some("Сначала выберите сборку.".into());
+                return;
+            };
+            match std::fs::write(path, format!("name:{name}\\n")) {
+                Ok(()) => {
+                    self.menu.profile_error = None;
+                    self.cancel_profile_name_edit();
+                }
+                Err(error) => {
+                    self.menu.profile_name_edit = Some(name);
+                    self.menu.profile_error =
+                        Some(format!("Не удалось сохранить ник: {error}"));
+                }
+            }
+            return;
+        }
+
+        let result = if let Some(store) = &self.menu.profile_store {
+            match self.menu.profile_name_mode {
+                ProfileNameMode::Rename => self
+                    .menu
+                    .selected_profile
+                    .as_deref()
+                    .ok_or_else(|| "Сначала выберите сборку.".to_owned())
+                    .and_then(|id| store.rename(id, &name)),
+                ProfileNameMode::Create => store.create(&name, "26.3"),
+                ProfileNameMode::Duplicate => self
+                    .menu
+                    .selected_profile
+                    .as_deref()
+                    .ok_or_else(|| "Сначала выберите сборку.".to_owned())
+                    .and_then(|id| store.duplicate(id, &name)),
+                ProfileNameMode::OfflineName => {
+                    Err("Неверный режим редактирования ника.".into())
+                }
+            }
+        } else {
+            Err("Хранилище сборок недоступно.".to_owned())
+        };
+        match result {
+            Ok(profile) => {
+                if let Some(existing) =
+                    self.menu.profiles.iter_mut().find(|p| p.id == profile.id)
+                {
+                    *existing = profile.clone();
+                } else {
+                    self.menu.profiles.push(profile.clone());
+                }
+                if let Some(store) = &self.menu.profile_store {
+                    if let Err(error) = store.select(&profile.id) {
+                        self.menu.profile_error = Some(error);
+                    } else {
+                        self.menu.selected_profile = Some(profile.id.clone());
+                        self.settings = store
+                            .options_path(&profile.id)
+                            .map(|path| Settings::load(&path))
+                            .unwrap_or_default();
+                        self.menu.reload_packs = true;
+                        self.menu.profile_error = None;
+                        self.apply_menu_settings();
+                    }
+                }
+            }
+            Err(error) => {
+                self.menu.profile_name_edit = Some(name);
+                self.menu.profile_error = Some(error);
+            }
+        }
+        if self.menu.profile_name_edit.is_none() {
+            if let Some(window) = &self.window {
+                window.set_ime_allowed(false);
             }
         }
     }
@@ -2986,13 +3030,13 @@ impl Loading {
         if let Some(name) = &self.menu.profile_name_edit {
             let dialog_width = (content_width - 24.0).max(240.0);
             let dialog_x = (width - dialog_width) / 2.0;
-            let dialog_y = (height - 150.0) / 2.0;
+            let dialog_y = (height - 156.0) / 2.0;
             batch.fill(
                 atlas,
                 dialog_x,
                 dialog_y,
                 dialog_width,
-                112.0,
+                156.0,
                 horizon_client::hud::rgba(20, 27, 39, 250),
             );
             let heading = match self.menu.profile_name_mode {
@@ -3025,31 +3069,68 @@ impl Loading {
                 horizon_client::hud::rgba(255, 255, 255, 255),
                 false,
             );
-            let hint = if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
-                "1–16 символов · Enter — сохранить · Esc — отменить"
-            } else {
-                "Enter — сохранить · Esc — отменить"
-            };
             if let Some(error) = &self.menu.profile_error {
                 let error = error.chars().take(48).collect::<String>();
                 batch.text(
                     atlas,
                     &error,
                     dialog_x + 14.0,
-                    dialog_y + 104.0,
+                    dialog_y + 82.0,
                     horizon_client::hud::rgba(255, 125, 125, 255),
                     false,
                 );
             } else {
+                let hint = if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
+                    "1–16 символов"
+                } else {
+                    "Введите название"
+                };
                 batch.text(
                     atlas,
                     hint,
                     dialog_x + 14.0,
-                    dialog_y + 88.0,
+                    dialog_y + 82.0,
                     horizon_client::hud::rgba(155, 166, 184, 255),
                     false,
                 );
             }
+
+            let button_y = dialog_y + 112.0;
+            let button_width = (dialog_width - 32.0) / 2.0;
+            let cancel_x = dialog_x + 12.0;
+            let save_x = cancel_x + button_width + 8.0;
+            batch.fill(
+                atlas,
+                cancel_x,
+                button_y,
+                button_width,
+                32.0,
+                horizon_client::hud::rgba(65, 77, 96, 255),
+            );
+            batch.text(
+                atlas,
+                "ОТМЕНА",
+                cancel_x + (button_width - HudBatch::text_width(atlas, "ОТМЕНА")) / 2.0,
+                button_y + 21.0,
+                horizon_client::hud::rgba(255, 255, 255, 255),
+                true,
+            );
+            batch.fill(
+                atlas,
+                save_x,
+                button_y,
+                button_width,
+                32.0,
+                horizon_client::hud::rgba(47, 132, 91, 255),
+            );
+            batch.text(
+                atlas,
+                "СОХРАНИТЬ",
+                save_x + (button_width - HudBatch::text_width(atlas, "СОХРАНИТЬ")) / 2.0,
+                button_y + 21.0,
+                horizon_client::hud::rgba(255, 255, 255, 255),
+                true,
+            );
         }
         if height >= 500.0 {
             if self.menu.profiles.len() > visible.max(1) {
