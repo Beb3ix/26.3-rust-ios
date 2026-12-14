@@ -1833,8 +1833,7 @@ impl Loading {
             && self.menu.cursor.0 <= left + content_width - 60.0
         {
             self.menu.profile_name_mode = ProfileNameMode::Create;
-            self.menu.profile_name_edit =
-                Some(format!("Сборка {}", self.menu.profiles.len() + 1));
+            self.menu.profile_name_edit = Some(format!("Сборка {}", self.menu.profiles.len() + 1));
             self.menu.profile_error = None;
             if let Some(window) = &self.window {
                 window.set_ime_allowed(true);
