@@ -68,9 +68,21 @@ impl InstanceProfile {
         if self.runtime_id != CURRENT_RUNTIME_ID {
             return Err(format!("Unknown client runtime: {}.", self.runtime_id));
         }
+        let mut mod_projects = std::collections::BTreeSet::new();
         for item in &self.mods {
             if item.project_id.trim().is_empty() || item.version_id.trim().is_empty() {
                 return Err("A mod selection needs both project and version IDs.".into());
+            }
+            if item.project_id != item.project_id.trim()
+                || item.version_id != item.version_id.trim()
+            {
+                return Err("Mod project and version IDs must not contain surrounding whitespace.".into());
+            }
+            if !mod_projects.insert(item.project_id.as_str()) {
+                return Err(format!(
+                    "Profile contains more than one selected version for mod {}.",
+                    item.project_id
+                ));
             }
         }
         Ok(())
@@ -544,6 +556,33 @@ mod tests {
             assert!(store.profile_dir(&profile.id).unwrap().join(dir).is_dir());
         }
         assert_eq!(store.list().unwrap(), vec![profile]);
+    }
+
+    #[test]
+    fn rejects_duplicate_or_malformed_mod_selections() {
+        let temp = TestDir::new();
+        let store = ProfileStore::new(&temp.0);
+        let mut profile = store.create("Validated", "26.3").unwrap();
+        profile.mods = vec![
+            ModSelection {
+                project_id: "example-mod".into(),
+                version_id: "1.0.0".into(),
+                enabled: true,
+            },
+            ModSelection {
+                project_id: "example-mod".into(),
+                version_id: "2.0.0".into(),
+                enabled: true,
+            },
+        ];
+        assert!(profile.validate().unwrap_err().contains("more than one selected version"));
+
+        profile.mods.pop();
+        profile.mods[0].version_id = " 1.0.0".into();
+        assert!(profile.validate().unwrap_err().contains("surrounding whitespace"));
+
+        profile.mods[0].version_id = "1.0.0".into();
+        assert!(profile.validate().is_ok());
     }
 
     #[test]
