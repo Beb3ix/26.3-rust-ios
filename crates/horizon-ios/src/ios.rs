@@ -2,8 +2,8 @@
 //! nothing without it (the game calls them from its event loop, on the main thread).
 use horizon_client_input::gamepad::{Button, GlyphStyle, PadState};
 use objc2::rc::Retained;
-use objc2::mutability::InteriorMutable;
 use objc2::rc::Retained;
+use objc2::mutability::InteriorMutable;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{ClassType, DeclaredClass, declare_class, msg_send_id};
 use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSString, NSURL};
