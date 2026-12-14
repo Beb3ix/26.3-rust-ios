@@ -193,7 +193,12 @@ pub(super) fn content_root(
     enabled: &std::collections::BTreeSet<String>,
     dev: &[std::path::PathBuf],
 ) -> std::path::PathBuf {
-    content_root_at(root, enabled, dev, &std::env::current_dir().unwrap_or_default())
+    content_root_at(
+        root,
+        enabled,
+        dev,
+        &std::env::current_dir().unwrap_or_default(),
+    )
 }
 
 /// Resolve content mods and their cache against an explicit game directory.
