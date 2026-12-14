@@ -338,7 +338,7 @@ pub fn import_local(source: &Path, dir: &Path) -> Result<String, String> {
         ".horizon-import-{}-{nonce}.hmod",
         std::process::id()
     ));
-    let result = (|| {
+    let result: Result<(), String> = (|| {
         fs::copy(source, &staging)
             .map_err(|error| format!("Could not copy the selected package: {error}"))?;
         let staged_package = Package::read(&staging)?;
