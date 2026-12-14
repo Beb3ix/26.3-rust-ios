@@ -3229,6 +3229,43 @@ mod tests {
     }
 
     #[test]
+    fn launcher_ready_does_not_wait_for_minecraft_resources() {
+        let root = std::env::temp_dir().join("horizon-launcher-ready-without-game-data");
+        let (sender, receiver) = std::sync::mpsc::channel();
+        sender.send(LoaderMsg::Ui(gui(&root), root)).unwrap();
+        sender.send(LoaderMsg::MenuReady).unwrap();
+
+        let mut loading = loading(receiver);
+        loading.poll_menu_resources().unwrap();
+
+        assert!(loading.gui.is_some(), "the standalone launcher UI is visible");
+        assert!(loading.menu_ready);
+        assert!(!loading.game_loading_started);
+        assert!(loading.loaded.is_none(), "Minecraft resources are not loaded");
+        assert!(loading.handle.is_none(), "the lightweight UI worker has exited");
+    }
+
+    #[test]
+    fn failed_first_run_install_keeps_launcher_open_for_retry() {
+        let (sender, receiver) = std::sync::mpsc::channel();
+        sender
+            .send(LoaderMsg::InstallFailed("network unavailable".into()))
+            .unwrap();
+
+        let mut loading = loading(receiver);
+        loading.poll_menu_resources().unwrap();
+
+        assert!(loading.menu_ready);
+        assert!(!loading.game_loading_started);
+        assert!(loading.menu.profiles_open);
+        assert_eq!(
+            loading.menu.resource_install_status.as_deref(),
+            Some("Не удалось загрузить ресурсы: network unavailable")
+        );
+        assert!(loading.loaded.is_none());
+    }
+
+    #[test]
     fn disconnected_core_worker_is_reported_instead_of_waiting_forever() {
         let (sender, receiver) = std::sync::mpsc::channel();
         drop(sender);
