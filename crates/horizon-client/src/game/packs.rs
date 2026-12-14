@@ -78,7 +78,12 @@ pub fn startup_root(
     selected: &[String],
     server: &[Pack],
 ) -> std::io::Result<PathBuf> {
-    startup_root_at(vanilla, selected, server, &std::env::current_dir().unwrap_or_default())
+    startup_root_at(
+        vanilla,
+        selected,
+        server,
+        &std::env::current_dir().unwrap_or_default(),
+    )
 }
 /// Startup resource preparation for a profile without changing process CWD.
 pub fn startup_root_at(
