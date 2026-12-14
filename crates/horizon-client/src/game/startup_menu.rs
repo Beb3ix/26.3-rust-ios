@@ -394,8 +394,9 @@ impl StartupMenu {
         horizon_client::ui::load_metadata(&root);
         // Resource packs are overlays and may not contain Minecraft's own
         // language files. Load vanilla first, then the selected overlay.
+        let vanilla_root = vanilla_root.to_path_buf();
         horizon_client::lang::set(horizon_client::lang::Language::load(
-            &[vanilla_root, &root],
+            &[&vanilla_root, &root],
             &settings.language,
         ));
         self.root = root;
