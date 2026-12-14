@@ -76,14 +76,18 @@ pub fn validate_resource_root(root: &Path) -> Result<(), String> {
         let metadata = fs::symlink_metadata(&path)
             .map_err(|error| format!("Не найден файл ресурсов {name}: {error}"))?;
         if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() == 0 {
-            return Err(format!("Файл ресурсов {name} отсутствует, пуст или небезопасен."));
+            return Err(format!(
+                "Файл ресурсов {name} отсутствует, пуст или небезопасен."
+            ));
         }
         serde_json::from_reader(File::open(&path).map_err(|error| format!("{name}: {error}"))?)
             .map_err(|error| format!("Повреждён JSON ресурсов {name}: {error}"))
     };
 
     let manifest = read_json("horizon-resources.json")?;
-    if manifest.get("data_version").and_then(serde_json::Value::as_i64)
+    if manifest
+        .get("data_version")
+        .and_then(serde_json::Value::as_i64)
         != Some(i64::from(horizon_world::DATA_VERSION))
     {
         return Err("Ресурсы относятся к другой версии данных Horizon.".into());
