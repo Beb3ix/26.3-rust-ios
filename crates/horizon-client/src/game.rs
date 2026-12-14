@@ -15945,9 +15945,9 @@ fn ensure_ios_runtime_resources_with_progress(
     let result =
         horizon_client::runtime_archive::install_pinned_github_release_resources_with_progress(
             data_dir,
-            |downloaded, total| {
+            |_stage, completed, total| {
                 if let Some(progress) = progress {
-                    progress.set_download(downloaded, total);
+                    progress.set_download(completed, total);
                 }
             },
         )
