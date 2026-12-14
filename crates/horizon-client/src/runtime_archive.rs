@@ -666,6 +666,28 @@ mod tests {
     }
 
     #[test]
+    fn extraction_reports_monotonic_byte_progress() {
+        let temp = temporary_test_dir("extract-progress");
+        let archive = temp.join("progress.zip");
+        write_test_zip(&archive, &[("one.txt", b"first"), ("two.txt", b"second")]);
+        let destination = temp.join("out");
+        fs::create_dir_all(&destination).unwrap();
+
+        let mut progress = Vec::new();
+        extract_safely_with_progress(&archive, &destination, |done, total| {
+            progress.push((done, total));
+        })
+        .unwrap();
+
+        assert_eq!(progress.first(), Some(&(0, 11)));
+        assert_eq!(progress.last(), Some(&(11, 11)));
+        assert!(progress.windows(2).all(|pair| pair[0].0 <= pair[1].0));
+        assert_eq!(fs::read(destination.join("one.txt")).unwrap(), b"first");
+        assert_eq!(fs::read(destination.join("two.txt")).unwrap(), b"second");
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
     fn finds_nested_resource_directory() {
         let temp = std::env::temp_dir().join(format!(
             "horizon-marker-test-{}",
