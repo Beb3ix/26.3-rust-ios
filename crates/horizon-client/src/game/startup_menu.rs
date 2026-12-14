@@ -530,7 +530,18 @@ pub(super) fn spawn_loader(
         .spawn(move || {
             let mut pack_error = None;
             #[cfg(target_os = "ios")]
-            let install_result = super::ensure_ios_runtime_resources_with_progress(&vanilla_root, Some(&progress))
+            let install_result = super::UiResources::load_launcher()
+                .map(|gui| {
+                    // Show the self-contained launcher immediately. The large
+                    // Minecraft archive is installed only after its UI is live.
+                    let _ = sender.send(LoaderMsg::Ui(gui, vanilla_root.clone()));
+                })
+                .and_then(|()| {
+                    super::ensure_ios_runtime_resources_with_progress(
+                        &vanilla_root,
+                        Some(&progress),
+                    )
+                })
                 .map_err(|error| error.to_string());
             #[cfg(not(target_os = "ios"))]
             let install_result: std::result::Result<(), String> = Ok(());
