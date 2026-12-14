@@ -23,6 +23,7 @@ objc2-ui-kit = { version = "0.2.2", features = [
     "UIFeedbackGenerator",
     "UIImpactFeedbackGenerator",
     "UIPasteboard",
+    "UIDocumentPickerViewController",
 ] }
 objc2-game-controller = { version = "0.2.2", features = [
     "GCController",
