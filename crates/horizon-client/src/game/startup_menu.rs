@@ -1971,23 +1971,43 @@ impl Loading {
                 false,
             );
         }
-        // The first-run runtime archive is installed by the loader worker.
-        // Keep its download progress visible on the launcher home screen while
-        // the UI remains interactive.
-        if height >= 500.0 && self.progress.line() == "Загрузка игровых ресурсов"
-        {
+        // Keep progress visible on both portrait and landscape phones. The
+        // previous height guard hid every status/progress detail on compact
+        // iPhone layouts, leaving only the static "ЗАГРУЗКА…" button.
+        if self.game_loading_started {
+            let compact = height < 500.0;
+            let label_y = if compact { 211.0 } else { 212.0 };
+            let bar_y = if compact { 224.0 } else { 226.0 };
+            let stage = match self.progress.line() {
+                "Загрузка игровых ресурсов" => "Загрузка игровых ресурсов",
+                "Loading menu" => "Подготовка меню",
+                "Loading assets" => "Загрузка текстур и звуков",
+                "Loading block facts" => "Подготовка блоков",
+                "Loading biomes" => "Подготовка биомов",
+                "Loading pack tables" => "Подготовка таблиц сборки",
+                "Loading collision" => "Подготовка физики",
+                "Loading items" => "Загрузка предметов",
+                "Loading recipes" => "Загрузка рецептов",
+                "Loading world resources" => "Подготовка игровых ресурсов",
+                "World resources ready" => "Ресурсы готовы",
+                other => other,
+            };
+            let progress_label = format!(
+                "{stage} · {:.0}%",
+                self.progress.fraction().clamp(0.0, 1.0) * 100.0
+            );
             batch.text(
                 atlas,
-                "ЗАГРУЗКА ИГРОВЫХ РЕСУРСОВ",
+                &progress_label,
                 left,
-                212.0,
+                label_y,
                 horizon_client::hud::rgba(130, 195, 255, 255),
                 true,
             );
             batch.fill(
                 atlas,
                 left,
-                222.0,
+                bar_y,
                 content_width,
                 5.0,
                 horizon_client::hud::rgba(39, 48, 64, 255),
@@ -1995,20 +2015,17 @@ impl Loading {
             batch.fill(
                 atlas,
                 left,
-                222.0,
+                bar_y,
                 content_width * self.progress.fraction().clamp(0.0, 1.0),
                 5.0,
                 horizon_client::hud::rgba(72, 164, 119, 255),
             );
-        }
-        if let Some(status) = self.menu.resource_install_status.as_deref()
-            && height >= 500.0
-        {
+        } else if let Some(status) = self.menu.resource_install_status.as_deref() {
             batch.text(
                 atlas,
-                &status.chars().take(68).collect::<String>(),
+                &status.chars().take(if height < 500.0 { 44 } else { 68 }).collect::<String>(),
                 left,
-                246.0,
+                if height < 500.0 { 246.0 } else { 246.0 },
                 horizon_client::hud::rgba(130, 195, 255, 255),
                 false,
             );
