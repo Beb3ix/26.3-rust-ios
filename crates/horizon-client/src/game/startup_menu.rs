@@ -1684,6 +1684,7 @@ impl Loading {
                 };
                 if let Some(id) = mod_id {
                     self.menu.pending_mod_toggle = Some(id);
+                    self.menu.pending_mod_delete = None;
                     self.menu.mod_details_scroll = 0;
                     self.menu.profile_error = None;
                 } else if let Some(problem) = problem {
