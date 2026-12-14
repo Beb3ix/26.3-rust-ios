@@ -3,6 +3,14 @@
 //! unsafe code; these calls are unsafe in objc2's bindings, so they live here, behind safe
 //! functions. Each does nothing on other platforms and off the main thread.
 use horizon_client_input::gamepad::{GlyphStyle, PadState};
+use std::path::PathBuf;
+
+/// The result of the system document picker. A selected URL is an app-owned import copy.
+#[derive(Debug)]
+pub enum DocumentPickerResult {
+    Selected(PathBuf),
+    Cancelled,
+}
 
 #[cfg(target_os = "ios")]
 mod ios;
@@ -69,6 +77,28 @@ pub fn alert(
     ios::alert(view_controller, title, message);
     #[cfg(not(target_os = "ios"))]
     let _ = (view_controller, title, message);
+}
+
+/// Present the system Files picker for a single document. The app copies the selected item
+/// into its sandbox before returning the URL, so callers do not retain external file access.
+pub fn pick_hmod(
+    view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>,
+) -> bool {
+    #[cfg(target_os = "ios")]
+    return ios::pick_hmod(view_controller);
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = view_controller;
+        false
+    }
+}
+
+/// Take a completed system document-picker result, if one is waiting.
+pub fn take_document_picker_result() -> Option<DocumentPickerResult> {
+    #[cfg(target_os = "ios")]
+    return ios::take_document_picker_result();
+    #[cfg(not(target_os = "ios"))]
+    None
 }
 
 /// The game controller last connected (Bluetooth or MFi), as the pad state the game reads, and
