@@ -58,6 +58,59 @@ pub enum InstallStage {
     Extract,
 }
 
+/// Validate the installed resource bundle before treating it as ready.
+///
+/// The old two-marker check accepted stale or truncated folders. The runtime
+/// manifest pins the data version, while these files are consumed by the
+/// registry, block-facts and renderer loaders. Reject symlinks and empty files
+/// before the game loader opens them.
+pub fn validate_resource_root(root: &Path) -> Result<(), String> {
+    let root_metadata = fs::symlink_metadata(root)
+        .map_err(|error| format!("Папка ресурсов недоступна: {error}"))?;
+    if root_metadata.file_type().is_symlink() || !root_metadata.is_dir() {
+        return Err("Папка ресурсов должна быть обычной директорией.".into());
+    }
+
+    let read_json = |name: &str| -> Result<serde_json::Value, String> {
+        let path = root.join(name);
+        let metadata = fs::symlink_metadata(&path)
+            .map_err(|error| format!("Не найден файл ресурсов {name}: {error}"))?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() == 0 {
+            return Err(format!("Файл ресурсов {name} отсутствует, пуст или небезопасен."));
+        }
+        serde_json::from_reader(File::open(&path).map_err(|error| format!("{name}: {error}"))?)
+            .map_err(|error| format!("Повреждён JSON ресурсов {name}: {error}"))
+    };
+
+    let manifest = read_json("horizon-resources.json")?;
+    if manifest.get("data_version").and_then(serde_json::Value::as_i64)
+        != Some(i64::from(horizon_world::DATA_VERSION))
+    {
+        return Err("Ресурсы относятся к другой версии данных Horizon.".into());
+    }
+
+    let behaviours = read_json("block-behaviours.json")?;
+    if behaviours.is_null() {
+        return Err("Файл block-behaviours.json не содержит данных.".into());
+    }
+    let facts = read_json("facts.json")?;
+    if facts.is_null() {
+        return Err("Файл facts.json не содержит данных.".into());
+    }
+    let tags = read_json("block-tags.json")?;
+    if !tags.is_object() {
+        return Err("Файл block-tags.json имеет неверную структуру.".into());
+    }
+
+    let assets = root.join("assets");
+    let assets_metadata = fs::symlink_metadata(&assets)
+        .map_err(|error| format!("Папка assets не найдена: {error}"))?;
+    if assets_metadata.file_type().is_symlink() || !assets_metadata.is_dir() {
+        return Err("Папка assets отсутствует или небезопасна.".into());
+    }
+    Ok(())
+}
+
 /// Same pinned installer with byte-level download and extraction progress for the launcher UI.
 pub fn install_pinned_github_release_resources_with_progress<F>(
     data_dir: impl AsRef<Path>,
@@ -104,6 +157,7 @@ where
             on_progress(InstallStage::Extract, done, total);
         })?;
         let resource_root = find_resource_root(&stage)?;
+        validate_resource_root(&resource_root)?;
         if fs::symlink_metadata(&target).is_ok_and(|m| m.file_type().is_symlink()) {
             return Err("Папка resources является символической ссылкой.".into());
         }
@@ -606,6 +660,59 @@ mod tests {
         assert_eq!(ARCHIVE_SIZE, 895_192_012);
         assert_eq!(ARCHIVE_SHA256.len(), 64);
     }
+    #[test]
+    fn validates_resource_root_and_rejects_stale_data_versions() {
+        let temp = temporary_test_dir("resource-root-validation");
+        fs::create_dir(temp.join("assets")).unwrap();
+        fs::write(
+            temp.join("horizon-resources.json"),
+            format!(r#"{{"data_version":{}}}"#, horizon_world::DATA_VERSION),
+        )
+        .unwrap();
+        fs::write(temp.join("block-behaviours.json"), "{}").unwrap();
+        fs::write(temp.join("facts.json"), "{}").unwrap();
+        fs::write(temp.join("block-tags.json"), "{}").unwrap();
+
+        assert!(validate_resource_root(&temp).is_ok());
+
+        fs::write(temp.join("horizon-resources.json"), r#"{"data_version":0}"#).unwrap();
+        assert!(
+            validate_resource_root(&temp)
+                .unwrap_err()
+                .contains("другой версии")
+        );
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resource_validation_rejects_symlinked_markers() {
+        use std::os::unix::fs::symlink;
+
+        let temp = temporary_test_dir("resource-root-symlink");
+        fs::create_dir(temp.join("assets")).unwrap();
+        fs::write(
+            temp.join("horizon-resources.json"),
+            format!(r#"{{"data_version":{}}}"#, horizon_world::DATA_VERSION),
+        )
+        .unwrap();
+        fs::write(temp.join("block-behaviours.json"), "{}").unwrap();
+        fs::write(temp.join("facts.json"), "{}").unwrap();
+        fs::write(temp.join("block-tags.json.real"), "{}").unwrap();
+        symlink(
+            temp.join("block-tags.json.real"),
+            temp.join("block-tags.json"),
+        )
+        .unwrap();
+
+        assert!(
+            validate_resource_root(&temp)
+                .unwrap_err()
+                .contains("небезопасен")
+        );
+        let _ = fs::remove_dir_all(temp);
+    }
+
     #[test]
     fn marker_must_be_present() {
         let temp = std::env::temp_dir().join(format!(
