@@ -14611,8 +14611,13 @@ impl Progress {
         self.value.load(Ordering::Relaxed) as f32 / (self.lines.len() - 1) as f32
     }
     fn line(&self) -> &'static str {
-        if self.download_milli_percent.load(Ordering::Relaxed) != u32::MAX {
-            return "Загрузка игровых ресурсов";
+        let download = self.download_milli_percent.load(Ordering::Relaxed);
+        if download != u32::MAX {
+            return if download >= 1000 {
+                "Проверка и распаковка архива"
+            } else {
+                "Загрузка игровых ресурсов"
+            };
         }
         self.lines[(self.value.load(Ordering::Relaxed) as usize).min(self.lines.len() - 1)]
     }
@@ -14632,6 +14637,14 @@ mod startup_progress_tests {
         progress.set(1);
         assert_eq!(progress.line(), STAGE_LINES[1]);
         assert!((progress.fraction() - 1.0 / 9.0).abs() < 0.001);
+    }
+
+    #[test]
+    fn completed_download_reports_archive_verification_and_extraction() {
+        let progress = Progress::new();
+        progress.set_download(1000, 1000);
+        assert_eq!(progress.line(), "Проверка и распаковка архива");
+        assert_eq!(progress.fraction(), 1.0);
     }
 
     #[test]
