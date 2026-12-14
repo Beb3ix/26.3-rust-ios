@@ -2973,30 +2973,32 @@ impl Loading {
             );
             return;
         };
-        batch.fill(
-            atlas,
-            left,
-            78.0,
-            content_width,
-            26.0,
-            horizon_client::hud::rgba(27, 34, 47, 255),
-        );
-        batch.text(
-            atlas,
-            &format!("СБОРКА: {}", profile.name.chars().take(34).collect::<String>()),
-            left + 10.0,
-            96.0,
-            horizon_client::hud::rgba(195, 210, 230, 255),
-            true,
-        );
-        batch.text(
-            atlas,
-            "Нажмите на пакет, чтобы проверить разрешения и состояние.",
-            left,
-            118.0,
-            horizon_client::hud::rgba(155, 166, 184, 255),
-            false,
-        );
+        if self.menu.pending_mod_toggle.is_none() {
+            batch.fill(
+                atlas,
+                left,
+                78.0,
+                content_width,
+                26.0,
+                horizon_client::hud::rgba(27, 34, 47, 255),
+            );
+            batch.text(
+                atlas,
+                &format!("СБОРКА: {}", profile.name.chars().take(34).collect::<String>()),
+                left + 10.0,
+                96.0,
+                horizon_client::hud::rgba(195, 210, 230, 255),
+                true,
+            );
+            batch.text(
+                atlas,
+                "Нажмите на пакет, чтобы проверить разрешения и состояние.",
+                left,
+                118.0,
+                horizon_client::hud::rgba(155, 166, 184, 255),
+                false,
+            );
+        }
         if let Some(id) = self.menu.pending_mod_toggle.as_deref() {
             let Some(item) = self
                 .menu
