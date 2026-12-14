@@ -291,12 +291,15 @@ impl ModList {
 /// The staging file is created inside the destination directory and published with a hard link,
 /// so an existing destination can never be overwritten by a concurrent import.
 pub fn import_local(source: &Path, dir: &Path) -> Result<String, String> {
-    let source_meta = fs::symlink_metadata(source)
-        .map_err(|error| format!("{}: {error}", source.display()))?;
+    let source_meta =
+        fs::symlink_metadata(source).map_err(|error| format!("{}: {error}", source.display()))?;
     if source_meta.file_type().is_symlink() || !source_meta.is_file() {
         return Err("The selected mod must be a regular .hmod file, not a link or folder.".into());
     }
-    if !source.extension().is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("hmod")) {
+    if !source
+        .extension()
+        .is_some_and(|extension| extension.to_string_lossy().eq_ignore_ascii_case("hmod"))
+    {
         return Err("Only .hmod packages can be imported.".into());
     }
     let file_name = source
@@ -309,8 +312,7 @@ pub fn import_local(source: &Path, dir: &Path) -> Result<String, String> {
     }
 
     let source_package = Package::read(source)?;
-    let root = fs::symlink_metadata(dir)
-        .map_err(|error| format!("{}: {error}", dir.display()))?;
+    let root = fs::symlink_metadata(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
     if root.file_type().is_symlink() || !root.is_dir() {
         return Err("The profile mod directory is not a regular directory.".into());
     }
@@ -318,7 +320,10 @@ pub fn import_local(source: &Path, dir: &Path) -> Result<String, String> {
         .iter()
         .any(|item| item.id.as_deref() == Some(source_package.manifest.id.as_str()))
     {
-        return Err(format!("A mod with ID {} is already present in this profile.", source_package.manifest.id));
+        return Err(format!(
+            "A mod with ID {} is already present in this profile.",
+            source_package.manifest.id
+        ));
     }
 
     let destination = dir.join(file_name);
@@ -329,7 +334,10 @@ pub fn import_local(source: &Path, dir: &Path) -> Result<String, String> {
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|error| error.to_string())?
         .as_nanos();
-    let staging = dir.join(format!(".horizon-import-{}-{nonce}.hmod", std::process::id()));
+    let staging = dir.join(format!(
+        ".horizon-import-{}-{nonce}.hmod",
+        std::process::id()
+    ));
     let result = (|| {
         fs::copy(source, &staging)
             .map_err(|error| format!("Could not copy the selected package: {error}"))?;
@@ -509,7 +517,10 @@ api = "0.1"
         let source_dir = temp_mod_dir();
         let profile_dir = temp_mod_dir();
         write_mod(&source_dir, "example.hmod", "example", "Example Mod");
-        assert_eq!(import_local(&source_dir.join("example.hmod"), &profile_dir).unwrap(), "example.hmod");
+        assert_eq!(
+            import_local(&source_dir.join("example.hmod"), &profile_dir).unwrap(),
+            "example.hmod"
+        );
         assert!(profile_dir.join("example.hmod").is_file());
         assert!(import_local(&source_dir.join("example.hmod"), &profile_dir).is_err());
         write_mod(&source_dir, "renamed.hmod", "example", "Renamed Example");
