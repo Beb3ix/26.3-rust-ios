@@ -893,6 +893,20 @@ impl Loading {
         event_loop: &ActiveEventLoop,
         event: WindowEvent,
     ) -> Result<()> {
+        // Profile settings and the selected game directory are captured by the
+        // worker. Lock launcher navigation until that worker finishes so the
+        // handoff cannot switch to a different profile mid-load.
+        if self.game_loading_started
+            && !matches!(
+                &event,
+                WindowEvent::CloseRequested
+                    | WindowEvent::Resized(_)
+                    | WindowEvent::RedrawRequested
+                    | WindowEvent::Focused(false)
+            )
+        {
+            return Ok(());
+        }
         if let WindowEvent::KeyboardInput { event, .. } = &event
             && let PhysicalKey::Code(key) = event.physical_key
         {
@@ -1208,7 +1222,9 @@ impl Loading {
                 LauncherPage::Builds => self.draw_profile_manager(batch, &gui.atlas),
                 page => self.draw_launcher_info(batch, &gui.atlas, page),
             }
-            self.draw_launcher_navigation(batch, &gui.atlas);
+            if !self.game_loading_started {
+                self.draw_launcher_navigation(batch, &gui.atlas);
+            }
         } else if self.menu.pending.is_some() {
             horizon_client::level_loading::draw_progress(
                 batch,
@@ -1951,38 +1967,43 @@ impl Loading {
             );
         }
         let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
-        batch.fill(
-            atlas,
-            left,
-            play_y,
-            content_width,
-            play_height,
-            horizon_client::hud::rgba(47, 132, 91, 255),
-        );
+        let play_label = if self.game_loading_started {
+            "ЗАГРУЗКА…"
+        } else {
+            "ИГРАТЬ"
+        };
+        let play_color = if self.game_loading_started {
+            horizon_client::hud::rgba(39, 68, 75, 255)
+        } else {
+            horizon_client::hud::rgba(47, 132, 91, 255)
+        };
+        batch.fill(atlas, left, play_y, content_width, play_height, play_color);
         batch.text(
             atlas,
-            "ИГРАТЬ",
-            left + (content_width - HudBatch::text_width(atlas, "ИГРАТЬ")) / 2.0,
+            play_label,
+            left + (content_width - HudBatch::text_width(atlas, play_label)) / 2.0,
             play_y + play_height * 0.59,
             horizon_client::hud::rgba(255, 255, 255, 255),
             true,
         );
-        batch.fill(
-            atlas,
-            left,
-            builds_y,
-            content_width,
-            48.0,
-            horizon_client::hud::rgba(39, 68, 105, 255),
-        );
-        batch.text(
-            atlas,
-            "УПРАВЛЕНИЕ СБОРКАМИ",
-            left + (content_width - HudBatch::text_width(atlas, "УПРАВЛЕНИЕ СБОРКАМИ")) / 2.0,
-            builds_y + 29.0,
-            horizon_client::hud::rgba(255, 255, 255, 255),
-            true,
-        );
+        if !self.game_loading_started {
+            batch.fill(
+                atlas,
+                left,
+                builds_y,
+                content_width,
+                48.0,
+                horizon_client::hud::rgba(39, 68, 105, 255),
+            );
+            batch.text(
+                atlas,
+                "УПРАВЛЕНИЕ СБОРКАМИ",
+                left + (content_width - HudBatch::text_width(atlas, "УПРАВЛЕНИЕ СБОРКАМИ")) / 2.0,
+                builds_y + 29.0,
+                horizon_client::hud::rgba(255, 255, 255, 255),
+                true,
+            );
+        }
         batch.text(
             atlas,
             "Horizon Launcher iOS · Minecraft Java 26.3",
