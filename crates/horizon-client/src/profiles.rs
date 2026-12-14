@@ -76,7 +76,9 @@ impl InstanceProfile {
             if item.project_id != item.project_id.trim()
                 || item.version_id != item.version_id.trim()
             {
-                return Err("Mod project and version IDs must not contain surrounding whitespace.".into());
+                return Err(
+                    "Mod project and version IDs must not contain surrounding whitespace.".into(),
+                );
             }
             if !mod_projects.insert(item.project_id.as_str()) {
                 return Err(format!(
@@ -575,11 +577,21 @@ mod tests {
                 enabled: true,
             },
         ];
-        assert!(profile.validate().unwrap_err().contains("more than one selected version"));
+        assert!(
+            profile
+                .validate()
+                .unwrap_err()
+                .contains("more than one selected version")
+        );
 
         profile.mods.pop();
         profile.mods[0].version_id = " 1.0.0".into();
-        assert!(profile.validate().unwrap_err().contains("surrounding whitespace"));
+        assert!(
+            profile
+                .validate()
+                .unwrap_err()
+                .contains("surrounding whitespace")
+        );
 
         profile.mods[0].version_id = "1.0.0".into();
         assert!(profile.validate().is_ok());
