@@ -1555,13 +1555,23 @@ impl OptionsUi {
                             0.0,
                             0.0,
                             310.0,
-                            Text::literal(if s.touch.editing_layout { "Завершить настройку кнопок" } else { "Настроить расположение кнопок" }),
+                            Text::literal(if s.touch.editing_layout {
+                                "Завершить настройку кнопок"
+                            } else {
+                                "Настроить расположение кнопок"
+                            }),
                             Act::ToggleTouchLayoutEdit,
                         ),
                         None,
                     ),
                     Row::Buttons(
-                        button(0.0, 0.0, 310.0, Text::literal("Сбросить расположение кнопок"), Act::ResetTouchLayout),
+                        button(
+                            0.0,
+                            0.0,
+                            310.0,
+                            Text::literal("Сбросить расположение кнопок"),
+                            Act::ResetTouchLayout,
+                        ),
                         None,
                     ),
                     Row::Note("Включите режим, закройте меню и перетаскивайте кнопки.".into()),
@@ -1573,7 +1583,7 @@ impl OptionsUi {
                     Opt::TouchHaptics,
                 ]));
                 rows
-            },
+            }
             Page::Controller => {
                 let mut rows = vec![Row::Buttons(
                     button(
