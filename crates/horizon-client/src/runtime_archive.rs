@@ -48,7 +48,7 @@ fn try_acquire_install_lock(lock: &Mutex<()>) -> Result<MutexGuard<'_, ()>, Stri
 /// safely extracts it, locates horizon-resources.json, then atomically publishes
 /// that directory as <data directory>/resources.
 pub fn install_pinned_github_release_resources(data_dir: impl AsRef<Path>) -> Result<u64, String> {
-    install_pinned_github_release_resources_with_progress(data_dir, |_, _| {})
+    install_pinned_github_release_resources_with_progress(data_dir, |_, _, _| {})
 }
 
 /// The current stage reported by the pinned resource installer.
