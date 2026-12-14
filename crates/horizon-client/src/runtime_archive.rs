@@ -72,7 +72,7 @@ where
 
 fn install_archive<F>(url: &str, data_dir: &Path, mut on_progress: F) -> Result<u64, String>
 where
-    F: FnMut(u64, u64),
+    F: FnMut(InstallStage, u64, u64),
 {
     fs::create_dir_all(data_dir).map_err(|e| format!("Папка данных приложения: {e}"))?;
     let root = fs::canonicalize(data_dir).map_err(|e| e.to_string())?;
