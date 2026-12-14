@@ -14570,6 +14570,7 @@ const STAGE_LINES: [&str; 10] = [
 struct Progress {
     value: Arc<AtomicU32>,
     download_milli_percent: Arc<AtomicU32>,
+    install_stage: Arc<AtomicU32>,
     lines: &'static [&'static str],
 }
 impl Progress {
@@ -14580,28 +14581,46 @@ impl Progress {
         Self {
             value: Arc::new(AtomicU32::new(0)),
             download_milli_percent: Arc::new(AtomicU32::new(u32::MAX)),
+            install_stage: Arc::new(AtomicU32::new(0)),
             lines,
         }
     }
     fn set(&self, stage: u32) {
         self.download_milli_percent
             .store(u32::MAX, Ordering::Relaxed);
+        self.install_stage.store(0, Ordering::Relaxed);
         self.value.store(stage, Ordering::Relaxed);
     }
-    /// Publish first-run archive download progress to the existing loading UI.
-    /// 1000 represents 100.0%; u32::MAX means normal resource-loading stages.
-    fn set_download(&self, downloaded: u64, total: u64) {
+    /// Publish archive installation progress. 1000 represents 100.0%;
+    /// u32::MAX means normal resource-loading stages.
+    fn set_install(
+        &self,
+        stage: horizon_client::runtime_archive::InstallStage,
+        completed: u64,
+        total: u64,
+    ) {
         let progress = if total == 0 {
             0
         } else {
-            downloaded
+            completed
                 .saturating_mul(1000)
                 .checked_div(total)
                 .unwrap_or(0)
                 .min(1000) as u32
         };
-        self.download_milli_percent
-            .store(progress, Ordering::Relaxed);
+        let stage = match stage {
+            horizon_client::runtime_archive::InstallStage::Download => 1,
+            horizon_client::runtime_archive::InstallStage::Extract => 2,
+        };
+        self.install_stage.store(stage, Ordering::Relaxed);
+        self.download_milli_percent.store(progress, Ordering::Relaxed);
+    }
+    fn set_download(&self, downloaded: u64, total: u64) {
+        self.set_install(
+            horizon_client::runtime_archive::InstallStage::Download,
+            downloaded,
+            total,
+        );
     }
     fn fraction(&self) -> f32 {
         let download = self.download_milli_percent.load(Ordering::Relaxed);
@@ -14613,10 +14632,10 @@ impl Progress {
     fn line(&self) -> &'static str {
         let download = self.download_milli_percent.load(Ordering::Relaxed);
         if download != u32::MAX {
-            return if download >= 1000 {
-                "Проверка и распаковка архива"
-            } else {
-                "Загрузка игровых ресурсов"
+            return match self.install_stage.load(Ordering::Relaxed) {
+                2 => "Распаковка игровых ресурсов",
+                _ if download >= 1000 => "Проверка и подготовка архива",
+                _ => "Загрузка игровых ресурсов",
             };
         }
         self.lines[(self.value.load(Ordering::Relaxed) as usize).min(self.lines.len() - 1)]
@@ -14633,6 +14652,14 @@ mod startup_progress_tests {
         progress.set_download(450, 1000);
         assert_eq!(progress.line(), "Загрузка игровых ресурсов");
         assert!((progress.fraction() - 0.45).abs() < 0.001);
+
+        progress.set_install(
+            horizon_client::runtime_archive::InstallStage::Extract,
+            250,
+            1000,
+        );
+        assert_eq!(progress.line(), "Распаковка игровых ресурсов");
+        assert!((progress.fraction() - 0.25).abs() < 0.001);
 
         progress.set(1);
         assert_eq!(progress.line(), STAGE_LINES[1]);
@@ -15945,9 +15972,9 @@ fn ensure_ios_runtime_resources_with_progress(
     let result =
         horizon_client::runtime_archive::install_pinned_github_release_resources_with_progress(
             data_dir,
-            |_stage, completed, total| {
+            |stage, completed, total| {
                 if let Some(progress) = progress {
-                    progress.set_download(completed, total);
+                    progress.set_install(stage, completed, total);
                 }
             },
         )
