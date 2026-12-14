@@ -22,16 +22,21 @@ impl Faces {
     /// the selected pack is only an overlay and does not contain all six faces.
     pub fn load_over(root: &Path, defaults: &Path) -> Self {
         match Self::try_load(root) {
-            Ok(faces) if root == defaults || faces.size > 1 => faces,
-            Ok(faces) if root != defaults => match Self::try_load(defaults) {
-                Ok(vanilla) if vanilla.size > faces.size => {
-                    log::debug!(
-                        "Horizon: selected resource pack contains placeholder panorama faces; using full vanilla panorama"
-                    );
-                    vanilla
+            Ok(faces) => {
+                if root != defaults && faces.size == 1 {
+                    match Self::try_load(defaults) {
+                        Ok(vanilla) if vanilla.size > faces.size => {
+                            log::debug!(
+                                "Horizon: selected resource pack contains placeholder panorama faces; using full vanilla panorama"
+                            );
+                            vanilla
+                        }
+                        _ => faces,
+                    }
+                } else {
+                    faces
                 }
-                Ok(_) | Err(_) => faces,
-            },
+            }
             Err(pack_error) if root != defaults => match Self::try_load(defaults) {
                 Ok(faces) => {
                     log::debug!(
