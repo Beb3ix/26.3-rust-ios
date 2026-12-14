@@ -1341,11 +1341,11 @@ impl Loading {
 
         if (button_y..=button_y + 32.0).contains(&y) {
             if (first_x..=first_x + button_width).contains(&x) {
-                self.save_profile_name_edit();
+                self.cancel_profile_name_edit();
                 return;
             }
             if (second_x..=second_x + button_width).contains(&x) {
-                self.cancel_profile_name_edit();
+                self.save_profile_name_edit();
                 return;
             }
         }
@@ -1383,7 +1383,7 @@ impl Loading {
                 self.menu.profile_error = Some("Сначала выберите сборку.".into());
                 return;
             };
-            match std::fs::write(path, format!("name:{name}\\n")) {
+            match std::fs::write(path, format!("name:{name}\n")) {
                 Ok(()) => {
                     self.menu.profile_error = None;
                     self.cancel_profile_name_edit();
