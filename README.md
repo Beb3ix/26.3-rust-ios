@@ -2,14 +2,14 @@
   <img src="docs/media/brand/icon-1024.png" alt="26.3 Rust iOS" width="128">
 </p>
 
-<h1 align="center">26.3 Rust iOS</h1>
+<h1 align="center">Minecraft Rust Launcher for iOS</h1>
 
 <p align="center">
-  An independent iOS adaptation of Minecraft: Java Edition 26.3, with custom touch controls and interface.
+  An independent launcher for running Rust-based Minecraft versions on iOS, with a custom interface and touch controls.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Minecraft-Java%2026.3-5D9C3F" alt="Minecraft Java 26.3">
+  <img src="https://img.shields.io/badge/available%20version-26.3-5D9C3F" alt="Currently available version 26.3">
   <a href="https://github.com/Obemestandoff2-ai/26.3-rust-ios/actions/workflows/ios-build.yml"><img src="https://github.com/Obemestandoff2-ai/26.3-rust-ios/actions/workflows/ios-build.yml/badge.svg?branch=main" alt="iOS IPA build"></a>
   <img src="https://img.shields.io/badge/platform-iOS%2015%2B-2A2470" alt="iOS 15 or later">
 </p>
@@ -19,11 +19,12 @@
   <a href="LICENSE"><b>License</b></a>
 </p>
 
-**26.3 Rust iOS** is an independent community project maintained by **Beb3ix**.
+**Minecraft Rust Launcher for iOS** is an independent community project maintained by **Beb3ix**.
 
-This repository is developed as a separate iOS-focused project, with its own direction, interface
-changes and touch-control work. It is **not an official Horizon release** and is **not affiliated
-with or endorsed by the Horizon project or its maintainers**.
+The project is a launcher for Minecraft versions implemented in Rust and adapted for iOS. Its goal
+is to support multiple Minecraft versions through one launcher, with version selection, builds and
+custom touch controls. It is **not an official Horizon release** and is **not affiliated with or
+endorsed by the Horizon project or its maintainers**.
 
 The project originated from the open-source [Horizon](https://github.com/horizon-rust/horizon)
 codebase. The upstream foundation and contributions remain credited to their original authors;
@@ -67,6 +68,15 @@ For project updates and contact: [t.me/tadcode](https://t.me/tadcode).
 - [@Sakomori](https://t.me/Sakomori)
 - [@Yominoshi](https://t.me/Yominoshi)
 - [@Nisamori](https://t.me/Nisamori)
+
+## Current status and plans
+
+- **Currently available:** Minecraft 26.3.
+- **Future versions:** support for additional Minecraft versions is planned.
+- **Mods:** broader mod support is planned for future updates.
+
+The launcher is under active development. Features and version availability may change as testing
+continues.
 
 ## Requirements
 
