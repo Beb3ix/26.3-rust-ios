@@ -2801,49 +2801,116 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "Параметры графики, управления и языка находятся",
+                    "Управление лаунчером и игровыми ресурсами",
                     left,
-                    112.0,
-                    horizon_client::hud::rgba(185, 194, 208, 255),
+                    78.0,
+                    horizon_client::hud::rgba(145, 158, 178, 255),
                     false,
+                );
+
+                // Separate launcher actions from Minecraft's in-game options.
+                batch.fill(
+                    atlas,
+                    left,
+                    104.0,
+                    content_width,
+                    96.0,
+                    horizon_client::hud::rgba(27, 34, 47, 255),
+                );
+                batch.fill(
+                    atlas,
+                    left,
+                    104.0,
+                    3.0,
+                    96.0,
+                    horizon_client::hud::rgba(92, 170, 255, 255),
                 );
                 batch.text(
                     atlas,
-                    "в стандартном меню настроек Minecraft.",
-                    left,
-                    134.0,
+                    "ИГРОВЫЕ ПАРАМЕТРЫ",
+                    left + 14.0,
+                    128.0,
+                    horizon_client::hud::rgba(130, 195, 255, 255),
+                    true,
+                );
+                batch.text(
+                    atlas,
+                    "Графика, управление, звук и язык",
+                    left + 14.0,
+                    151.0,
                     horizon_client::hud::rgba(185, 194, 208, 255),
                     false,
                 );
                 batch.fill(
                     atlas,
-                    left,
-                    174.0,
-                    content_width,
-                    48.0,
+                    left + 10.0,
+                    160.0,
+                    content_width - 20.0,
+                    34.0,
                     horizon_client::hud::rgba(39, 68, 105, 255),
                 );
                 batch.text(
                     atlas,
                     "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT",
-                    left + 14.0,
-                    203.0,
+                    left + 22.0,
+                    183.0,
                     horizon_client::hud::rgba(255, 255, 255, 255),
                     true,
+                );
+
+                batch.fill(
+                    atlas,
+                    left,
+                    214.0,
+                    content_width,
+                    96.0,
+                    horizon_client::hud::rgba(27, 34, 47, 255),
                 );
                 batch.fill(
                     atlas,
                     left,
-                    236.0,
-                    content_width,
-                    48.0,
+                    214.0,
+                    3.0,
+                    96.0,
+                    horizon_client::hud::rgba(65, 170, 125, 255),
+                );
+                batch.text(
+                    atlas,
+                    "РЕСУРСЫ MINECRAFT 26.3",
+                    left + 14.0,
+                    238.0,
+                    horizon_client::hud::rgba(130, 220, 170, 255),
+                    true,
+                );
+                batch.text(
+                    atlas,
+                    "Загрузка файлов игры выполняется только",
+                    left + 14.0,
+                    260.0,
+                    horizon_client::hud::rgba(185, 194, 208, 255),
+                    false,
+                );
+                batch.text(
+                    atlas,
+                    "по запросу — при установке ресурсов.",
+                    left + 14.0,
+                    278.0,
+                    horizon_client::hud::rgba(185, 194, 208, 255),
+                    false,
+                );
+                batch.fill(
+                    atlas,
+                    left + 10.0,
+                    270.0,
+                    content_width - 20.0,
+                    34.0,
                     horizon_client::hud::rgba(39, 105, 78, 255),
                 );
                 batch.text(
                     atlas,
-                    "УСТАНОВИТЬ РЕСУРСЫ MINECRAFT 26.3",
-                    left + 14.0,
-                    265.0,
+                    "УСТАНОВИТЬ РЕСУРСЫ",
+                    left + 22.0,
+                    293.0,
                     horizon_client::hud::rgba(255, 255, 255, 255),
                     true,
                 );
@@ -2853,7 +2920,7 @@ impl Loading {
                         atlas,
                         &status,
                         left,
-                        306.0,
+                        330.0,
                         horizon_client::hud::rgba(130, 195, 255, 255),
                         false,
                     );
@@ -2878,11 +2945,25 @@ impl Loading {
         );
         batch.text(
             atlas,
-            "МОДЫ СБОРКИ",
+            "МОДЫ",
             left,
             42.0,
             horizon_client::hud::rgba(245, 247, 252, 255),
             true,
+        );
+        let enabled_mods = self.menu.local_mods.iter().filter(|item| item.enabled).count();
+        let mod_summary = format!(
+            "{} пакетов · {} включено",
+            self.menu.local_mods.len(),
+            enabled_mods
+        );
+        batch.text(
+            atlas,
+            &mod_summary,
+            left,
+            66.0,
+            horizon_client::hud::rgba(145, 158, 178, 255),
+            false,
         );
         let Some(profile) = self
             .menu
@@ -2900,19 +2981,27 @@ impl Loading {
             );
             return;
         };
-        batch.text(
+        batch.fill(
             atlas,
-            &format!("Профиль: {}", profile.name),
             left,
-            68.0,
-            horizon_client::hud::rgba(155, 166, 184, 255),
-            false,
+            78.0,
+            content_width,
+            26.0,
+            horizon_client::hud::rgba(27, 34, 47, 255),
         );
         batch.text(
             atlas,
-            "Выберите пакет, чтобы сначала проверить его разрешения.",
+            &format!("СБОРКА: {}", profile.name.chars().take(34).collect::<String>()),
+            left + 10.0,
+            96.0,
+            horizon_client::hud::rgba(195, 210, 230, 255),
+            true,
+        );
+        batch.text(
+            atlas,
+            "Нажмите на пакет, чтобы проверить разрешения и состояние.",
             left,
-            90.0,
+            118.0,
             horizon_client::hud::rgba(155, 166, 184, 255),
             false,
         );
@@ -3043,7 +3132,7 @@ impl Loading {
             }
             return;
         }
-        let list_top = 112.0;
+        let list_top = 140.0;
         let row_height = 72.0;
         let row_gap = 8.0;
         let visible = ((height - 232.0).max(0.0) / (row_height + row_gap)).floor() as usize;
@@ -3066,6 +3155,14 @@ impl Loading {
                 horizon_client::hud::rgba(27, 34, 47, 255)
             };
             batch.fill(atlas, left, y, content_width, row_height, fill);
+            let accent = if item.problem.is_some() {
+                horizon_client::hud::rgba(220, 92, 92, 255)
+            } else if item.enabled {
+                horizon_client::hud::rgba(75, 190, 130, 255)
+            } else {
+                horizon_client::hud::rgba(85, 100, 122, 255)
+            };
+            batch.fill(atlas, left, y, 3.0, row_height, accent);
             let title = match &item.version {
                 Some(version) => format!("{}  ·  {}", item.title, version),
                 None => item.title.clone(),
