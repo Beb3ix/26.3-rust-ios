@@ -314,18 +314,50 @@ impl ProfileStore {
         for name in FILES {
             let source = source_root.join(name);
             let target = target_root.join(name);
-            if source.is_file() && !target.exists() {
-                fs::copy(&source, &target)
-                    .map_err(|e| format!("{} -> {}: {e}", source.display(), target.display()))?;
-                copied.push((*name).to_owned());
+            match fs::symlink_metadata(&source) {
+                Ok(metadata) if metadata.file_type().is_symlink() => {
+                    return Err(format!("Refusing to migrate symbolic link {}.", source.display()));
+                }
+                Ok(metadata) if metadata.is_file() => {
+                    match fs::symlink_metadata(&target) {
+                        Ok(existing) if existing.file_type().is_symlink() => {
+                            return Err(format!("Refusing to write through symbolic link {}.", target.display()));
+                        }
+                        Ok(_) => continue,
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                        Err(error) => return Err(format!("{}: {error}", target.display())),
+                    }
+                    copy_legacy_file(&source, &target)?;
+                    copied.push((*name).to_owned());
+                }
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(format!("{}: {error}", source.display())),
             }
         }
         for name in DIRECTORIES {
             let source = source_root.join(name);
             let target = target_root.join(name);
-            if source.is_dir() && (!target.exists() || directory_is_empty(&target)?) {
-                copy_legacy_dir(&source, &target)?;
-                copied.push((*name).to_owned());
+            match fs::symlink_metadata(&source) {
+                Ok(metadata) if metadata.file_type().is_symlink() => {
+                    return Err(format!("Refusing to migrate symbolic link {}.", source.display()));
+                }
+                Ok(metadata) if metadata.is_dir() => {
+                    match fs::symlink_metadata(&target) {
+                        Ok(existing) if existing.file_type().is_symlink() || !existing.is_dir() => {
+                            return Err(format!("Refusing to copy into unsafe destination {}.", target.display()));
+                        }
+                        Ok(_) if !directory_is_empty(&target)? => continue,
+                        Ok(_) => {}
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                        Err(error) => return Err(format!("{}: {error}", target.display())),
+                    }
+                    copy_legacy_dir(&source, &target)?;
+                    copied.push((*name).to_owned());
+                }
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(format!("{}: {error}", source.display())),
             }
         }
         Ok(copied)
@@ -446,18 +478,54 @@ fn directory_is_empty(path: &Path) -> Result<bool, String> {
 
 /// Copy regular files and directories only; do not follow symbolic links
 /// from the legacy game directory into arbitrary locations.
+fn copy_legacy_file(source: &Path, target: &Path) -> Result<(), String> {
+    let metadata = fs::symlink_metadata(source)
+        .map_err(|e| format!("{}: {e}", source.display()))?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(format!("Refusing to copy a non-regular file {}.", source.display()));
+    }
+    let mut input = fs::File::open(source).map_err(|e| format!("{}: {e}", source.display()))?;
+    let mut output = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(target)
+        .map_err(|e| format!("{}: {e}", target.display()))?;
+    if let Err(error) = std::io::copy(&mut input, &mut output) {
+        let _ = fs::remove_file(target);
+        return Err(format!("{} -> {}: {error}", source.display(), target.display()));
+    }
+    Ok(())
+}
+
 fn copy_legacy_dir(source: &Path, target: &Path) -> Result<(), String> {
-    fs::create_dir_all(target).map_err(|e| format!("{}: {e}", target.display()))?;
+    let source_metadata = fs::symlink_metadata(source)
+        .map_err(|e| format!("{}: {e}", source.display()))?;
+    if source_metadata.file_type().is_symlink() || !source_metadata.is_dir() {
+        return Err(format!("Refusing to copy unsafe source directory {}.", source.display()));
+    }
+    match fs::symlink_metadata(target) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+            return Err(format!("Refusing to copy into unsafe destination {}.", target.display()));
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir(target).map_err(|e| format!("{}: {e}", target.display()))?;
+        }
+        Err(error) => return Err(format!("{}: {error}", target.display())),
+    }
     for entry in fs::read_dir(source).map_err(|e| format!("{}: {e}", source.display()))? {
         let entry = entry.map_err(|e| e.to_string())?;
         let kind = entry.file_type().map_err(|e| e.to_string())?;
         let from = entry.path();
         let to = target.join(entry.file_name());
-        if kind.is_dir() {
+        if kind.is_symlink() {
+            return Err(format!("Refusing to migrate symbolic link {}.", from.display()));
+        } else if kind.is_dir() {
             copy_legacy_dir(&from, &to)?;
         } else if kind.is_file() {
-            fs::copy(&from, &to)
-                .map_err(|e| format!("{} -> {}: {e}", from.display(), to.display()))?;
+            copy_legacy_file(&from, &to)?;
+        } else {
+            return Err(format!("Refusing to migrate special file {}.", from.display()));
         }
     }
     Ok(())
