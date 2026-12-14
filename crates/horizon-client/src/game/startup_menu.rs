@@ -2765,16 +2765,31 @@ impl Loading {
                 horizon_client::hud::rgba(42, 48, 61, 255),
             ];
             for index in 0..3 {
-                batch.fill(atlas, button_x[index], button_y, button_width, 42.0, fills[index]);
+                batch.fill(
+                    atlas,
+                    button_x[index],
+                    button_y,
+                    button_width,
+                    42.0,
+                    fills[index],
+                );
             }
             let action = if item.enabled { "ВЫКЛ." } else { "ВКЛ." };
             for (index, label, color) in [
                 (0, action, horizon_client::hud::rgba(245, 247, 252, 255)),
-                (1, if delete_confirm { "УДАЛИТЬ?" } else { "УДАЛИТЬ" }, horizon_client::hud::rgba(255, 225, 225, 255)),
+                (
+                    1,
+                    if delete_confirm {
+                        "УДАЛИТЬ?"
+                    } else {
+                        "УДАЛИТЬ"
+                    },
+                    horizon_client::hud::rgba(255, 225, 225, 255),
+                ),
                 (2, "НАЗАД", horizon_client::hud::rgba(205, 214, 228, 255)),
             ] {
-                let text_x = button_x[index]
-                    + (button_width - HudBatch::text_width(atlas, label)) / 2.0;
+                let text_x =
+                    button_x[index] + (button_width - HudBatch::text_width(atlas, label)) / 2.0;
                 batch.text(atlas, label, text_x, button_y + 25.0, color, true);
             }
             if delete_confirm {
