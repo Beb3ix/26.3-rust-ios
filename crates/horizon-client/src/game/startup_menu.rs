@@ -1418,7 +1418,36 @@ impl Loading {
         if self.menu.launcher_page != LauncherPage::Builds {
             let content_width = (width - 40.0).clamp(280.0, 560.0);
             let left = (width - content_width) / 2.0;
-            let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
+            // The first-run runtime archive is installed by the loader worker.
+        // Keep its download progress visible on the launcher home screen while
+        // the UI remains interactive.
+        if height >= 500.0 && self.progress.line() == "Загрузка игровых ресурсов" {
+            batch.text(
+                atlas,
+                "ЗАГРУЗКА ИГРОВЫХ РЕСУРСОВ",
+                left,
+                212.0,
+                horizon_client::hud::rgba(130, 195, 255, 255),
+                true,
+            );
+            batch.fill(
+                atlas,
+                left,
+                222.0,
+                content_width,
+                5.0,
+                horizon_client::hud::rgba(39, 48, 64, 255),
+            );
+            batch.fill(
+                atlas,
+                left,
+                222.0,
+                content_width * self.progress.fraction().clamp(0.0, 1.0),
+                5.0,
+                horizon_client::hud::rgba(72, 164, 119, 255),
+            );
+        }
+        let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
             if self.menu.launcher_page == LauncherPage::Home {
                 if self.menu.cursor.1 >= play_y && self.menu.cursor.1 <= play_y + play_height
                     && self.menu.selected_profile.is_some()
