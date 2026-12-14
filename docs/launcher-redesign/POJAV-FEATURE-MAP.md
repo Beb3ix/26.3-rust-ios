@@ -94,7 +94,8 @@ A profile must not contain a copy of the large immutable runtime archive. Profil
 - Audit all game paths for profile isolation, including logs, screenshots, server list, options, packs and offline identity.
 
 ### P2 — Content lifecycle
-- Add in-app .hmod import with signature/hash validation, compatibility inspection and capability review.
+- Add in-app `.hmod` import through the native iOS Files picker, scoped to the selected profile; validate the package before publication.
+- Follow up with signed provenance/hash validation, compatibility inspection and capability review.
 - Add dependency/conflict resolution and transactional enable/disable with rollback.
 - Add profile-scoped resource-pack, shader-pack and data-pack import/export.
 - Make modpack import produce a compatibility report rather than silently dropping unsupported Java components.
@@ -119,7 +120,7 @@ A profile must not contain a copy of the large immutable runtime archive. Profil
 - [ ] Saves, options, packs, mods, logs and screenshots remain isolated by profile.
 - [ ] Account credentials remain protected and ownership checks remain intact.
 - [ ] Unsupported Java mod loaders are clearly rejected.
-- [ ] Supported Horizon mods can be imported, reviewed, enabled, disabled and removed.
+- [ ] Supported Horizon mods can be imported through Files into the selected profile, reviewed, enabled, disabled and removed.
 - [ ] Touch controls, keyboard, mouse and controllers work on physical iOS devices.
 - [ ] iOS IPA builds and automated tests pass from the same commit.
 - [ ] No JIT or Java runtime is required at any point in the supported launch path.
