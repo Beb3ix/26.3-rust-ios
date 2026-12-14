@@ -14670,7 +14670,7 @@ mod startup_progress_tests {
     fn completed_download_reports_archive_verification_and_extraction() {
         let progress = Progress::new();
         progress.set_download(1000, 1000);
-        assert_eq!(progress.line(), "Проверка и распаковка архива");
+        assert_eq!(progress.line(), "Проверка и подготовка архива");
         assert_eq!(progress.fraction(), 1.0);
     }
 
