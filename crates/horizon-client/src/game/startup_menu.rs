@@ -204,11 +204,9 @@ impl StartupMenu {
                 Some("Ресурсы уже установлены. Перезапустите приложение.".into());
             return;
         }
-        if self.resources_root.join("horizon-resources.json").is_file()
-            && self.resources_root.join("block-behaviours.json").is_file()
-        {
+        if horizon_client::runtime_archive::validate_resource_root(&self.resources_root).is_ok() {
             self.resource_install_status =
-                Some("Игровые ресурсы Minecraft 26.3 уже установлены.".into());
+                Some("Игровые ресурсы Minecraft 26.3 уже установлены и прошли проверку.".into());
             return;
         }
         // self.root is the shared Documents/resources path. Do not use
