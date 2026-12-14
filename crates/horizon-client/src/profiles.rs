@@ -874,6 +874,35 @@ mod tests {
         );
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn legacy_migration_rejects_source_and_destination_symlinks() {
+        use std::os::unix::fs::symlink;
+
+        let temp = TestDir::new();
+        let store = ProfileStore::new(&temp.0);
+        let profile = store.create("Symlink safety", "26.3").unwrap();
+        let target = store.profile_dir(&profile.id).unwrap();
+        let outside = temp.0.join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("keep.txt"), "untouched").unwrap();
+
+        // A legacy source directory link must not cause migration to read outside the app root.
+        symlink(&outside, temp.0.join("saves")).unwrap();
+        assert!(store.migrate_legacy_data(&profile.id).is_err());
+        assert_eq!(fs::read_to_string(outside.join("keep.txt")).unwrap(), "untouched");
+        fs::remove_file(temp.0.join("saves")).unwrap();
+
+        // A profile destination link must not cause migration to write outside the profile.
+        fs::remove_dir(target.join("saves")).unwrap();
+        symlink(&outside, target.join("saves")).unwrap();
+        fs::create_dir_all(temp.0.join("saves/World")).unwrap();
+        fs::write(temp.0.join("saves/World/level.dat"), "legacy").unwrap();
+        assert!(store.migrate_legacy_data(&profile.id).is_err());
+        assert!(!outside.join("World/level.dat").exists());
+        assert_eq!(fs::read_to_string(outside.join("keep.txt")).unwrap(), "untouched");
+    }
+
     #[test]
     fn rejects_path_traversal_profile_ids() {
         assert!(validate_id("../other").is_err());
