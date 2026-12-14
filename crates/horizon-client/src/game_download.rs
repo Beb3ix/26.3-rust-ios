@@ -51,7 +51,10 @@ pub struct DownloadReport {
 impl DownloadManifest {
     pub fn validate(&self) -> Result<(), String> {
         if self.schema_version != DOWNLOAD_MANIFEST_SCHEMA {
-            return Err(format!("Unsupported download manifest schema {}.", self.schema_version));
+            return Err(format!(
+                "Unsupported download manifest schema {}.",
+                self.schema_version
+            ));
         }
         if self.minecraft_version != DOWNLOAD_RUNTIME_VERSION {
             return Err(format!(
@@ -63,13 +66,20 @@ impl DownloadManifest {
             return Err("Manifest source_name must contain 1–80 characters.".into());
         }
         if self.files.is_empty() || self.files.len() > MAX_MANIFEST_FILES {
-            return Err(format!("Manifest must contain 1–{MAX_MANIFEST_FILES} files."));
+            return Err(format!(
+                "Manifest must contain 1–{MAX_MANIFEST_FILES} files."
+            ));
         }
         let mut paths = std::collections::HashSet::with_capacity(self.files.len());
         for file in &self.files {
             validate_relative_path(&file.path)?;
-            if !file.url.starts_with("https://") || file.url.bytes().any(|b| b.is_ascii_whitespace()) {
-                return Err(format!("File URL must be an absolute HTTPS URL: {}", file.path));
+            if !file.url.starts_with("https://")
+                || file.url.bytes().any(|b| b.is_ascii_whitespace())
+            {
+                return Err(format!(
+                    "File URL must be an absolute HTTPS URL: {}",
+                    file.path
+                ));
             }
             if file.size_bytes == 0 || file.size_bytes > MAX_FILE_BYTES {
                 return Err(format!("Invalid file size for {}.", file.path));
@@ -87,7 +97,9 @@ impl DownloadManifest {
 
 /// Fetch and parse a bounded manifest document from the selected source.
 pub fn fetch_manifest(manifest_url: &str) -> Result<DownloadManifest, String> {
-    if !manifest_url.starts_with("https://") || manifest_url.bytes().any(|b| b.is_ascii_whitespace()) {
+    if !manifest_url.starts_with("https://")
+        || manifest_url.bytes().any(|b| b.is_ascii_whitespace())
+    {
         return Err("Manifest URL must be an absolute HTTPS URL.".into());
     }
     let response = ureq::get(manifest_url)
@@ -109,7 +121,6 @@ pub fn fetch_manifest(manifest_url: &str) -> Result<DownloadManifest, String> {
     manifest.validate()?;
     Ok(manifest)
 }
-
 
 #[derive(Deserialize)]
 struct GitHubRelease {
@@ -142,7 +153,12 @@ pub fn fetch_github_release_manifest(
     if !is_safe_github_segment(tag) {
         return Err("Invalid GitHub release tag.".into());
     }
-    fetch_github_release_manifest_at(owner, repository, &format!("tags/{tag}"), manifest_asset_name)
+    fetch_github_release_manifest_at(
+        owner,
+        repository,
+        &format!("tags/{tag}"),
+        manifest_asset_name,
+    )
 }
 
 fn fetch_github_release_manifest_at(
@@ -162,9 +178,8 @@ fn fetch_github_release_manifest_at(
         return Err("Invalid GitHub manifest asset name.".into());
     }
 
-    let api_url = format!(
-        "https://api.github.com/repos/{owner}/{repository}/releases/{release_path}"
-    );
+    let api_url =
+        format!("https://api.github.com/repos/{owner}/{repository}/releases/{release_path}");
     let response = ureq::get(&api_url)
         .set("Accept", "application/vnd.github+json")
         .set("User-Agent", "Horizon-iOS-Game-Downloader")
@@ -181,20 +196,28 @@ fn fetch_github_release_manifest_at(
     }
     let release: GitHubRelease = serde_json::from_slice(&bytes)
         .map_err(|error| format!("Invalid GitHub release metadata: {error}"))?;
-    let mut matches = release.assets.iter().filter(|asset| asset.name == manifest_asset_name);
-    let asset = matches.next().ok_or_else(|| {
-        format!("GitHub Release does not contain asset {manifest_asset_name}.")
-    })?;
+    let mut matches = release
+        .assets
+        .iter()
+        .filter(|asset| asset.name == manifest_asset_name);
+    let asset = matches
+        .next()
+        .ok_or_else(|| format!("GitHub Release does not contain asset {manifest_asset_name}."))?;
     if matches.next().is_some() {
-        return Err(format!("GitHub Release contains duplicate assets named {manifest_asset_name}."));
+        return Err(format!(
+            "GitHub Release contains duplicate assets named {manifest_asset_name}."
+        ));
     }
-    let expected_prefix = format!(
-        "https://github.com/{owner}/{repository}/releases/download/"
-    );
+    let expected_prefix = format!("https://github.com/{owner}/{repository}/releases/download/");
     if !asset.browser_download_url.starts_with(&expected_prefix)
-        || asset.browser_download_url.bytes().any(|b| b.is_ascii_whitespace())
+        || asset
+            .browser_download_url
+            .bytes()
+            .any(|b| b.is_ascii_whitespace())
     {
-        return Err("GitHub manifest asset URL is not a release download URL for this repository.".into());
+        return Err(
+            "GitHub manifest asset URL is not a release download URL for this repository.".into(),
+        );
     }
     fetch_manifest(&asset.browser_download_url)
 }
@@ -204,7 +227,9 @@ fn is_safe_github_segment(value: &str) -> bool {
         && value != "."
         && value != ".."
         && value.len() <= 100
-        && value.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
 }
 
 /// Download every manifest entry into one profile directory. A file is
@@ -221,7 +246,9 @@ pub fn download_profile_files(
     for entry in &manifest.files {
         let relative = validate_relative_path(&entry.path)?;
         let destination = ensure_safe_destination(&root, &relative)?;
-        let parent = destination.parent().ok_or("download destination has no parent")?;
+        let parent = destination
+            .parent()
+            .ok_or("download destination has no parent")?;
         let temp = parent.join(format!(
             ".horizon-download-{}-{}.part",
             std::process::id(),
@@ -245,7 +272,10 @@ fn download_one(entry: &DownloadFile, temp: &Path, destination: &Path) -> Result
         .call()
         .map_err(|error| format!("Download failed for {}: {error}", entry.path))?;
     if let Some(length) = response.header("Content-Length")
-        && length.parse::<u64>().ok().is_some_and(|length| length != entry.size_bytes)
+        && length
+            .parse::<u64>()
+            .ok()
+            .is_some_and(|length| length != entry.size_bytes)
     {
         return Err(format!("Content-Length mismatch for {}.", entry.path));
     }
@@ -260,31 +290,49 @@ fn download_one(entry: &DownloadFile, temp: &Path, destination: &Path) -> Result
     let mut total = 0u64;
     let mut buffer = [0u8; 64 * 1024];
     loop {
-        let count = input.read(&mut buffer).map_err(|e| format!("Read {}: {e}", entry.path))?;
-        if count == 0 { break; }
+        let count = input
+            .read(&mut buffer)
+            .map_err(|e| format!("Read {}: {e}", entry.path))?;
+        if count == 0 {
+            break;
+        }
         total = total.saturating_add(count as u64);
         if total > entry.size_bytes {
-            return Err(format!("Downloaded file is larger than declared: {}.", entry.path));
+            return Err(format!(
+                "Downloaded file is larger than declared: {}.",
+                entry.path
+            ));
         }
         hasher.update(&buffer[..count]);
-        output.write_all(&buffer[..count]).map_err(|e| format!("Write {}: {e}", entry.path))?;
+        output
+            .write_all(&buffer[..count])
+            .map_err(|e| format!("Write {}: {e}", entry.path))?;
     }
-    output.flush().map_err(|e| format!("Flush {}: {e}", entry.path))?;
-    output.sync_all().map_err(|e| format!("Sync {}: {e}", entry.path))?;
+    output
+        .flush()
+        .map_err(|e| format!("Flush {}: {e}", entry.path))?;
+    output
+        .sync_all()
+        .map_err(|e| format!("Sync {}: {e}", entry.path))?;
     drop(output);
 
     if total != entry.size_bytes {
-        return Err(format!("Size mismatch for {}: expected {}, got {total}.", entry.path, entry.size_bytes));
+        return Err(format!(
+            "Size mismatch for {}: expected {}, got {total}.",
+            entry.path, entry.size_bytes
+        ));
     }
     let actual = format!("{:x}", hasher.finalize());
     if !actual.eq_ignore_ascii_case(&entry.sha256) {
         return Err(format!("SHA-256 mismatch for {}.", entry.path));
     }
     if fs::symlink_metadata(destination).is_ok_and(|metadata| metadata.file_type().is_symlink()) {
-        return Err(format!("Refusing to replace symbolic link: {}.", destination.display()));
+        return Err(format!(
+            "Refusing to replace symbolic link: {}.",
+            destination.display()
+        ));
     }
-    fs::rename(temp, destination)
-        .map_err(|e| format!("Publish {}: {e}", destination.display()))?;
+    fs::rename(temp, destination).map_err(|e| format!("Publish {}: {e}", destination.display()))?;
     Ok(total)
 }
 
@@ -305,15 +353,23 @@ fn ensure_safe_destination(root: &Path, relative: &Path) -> Result<PathBuf, Stri
     let mut current = root.to_path_buf();
     let components: Vec<_> = relative.components().collect();
     for (index, component) in components.iter().enumerate() {
-        let Component::Normal(name) = component else { return Err("Unsafe download path component.".into()) };
+        let Component::Normal(name) = component else {
+            return Err("Unsafe download path component.".into());
+        };
         current.push(name);
         if index + 1 < components.len() {
             match fs::symlink_metadata(&current) {
                 Ok(metadata) if metadata.file_type().is_symlink() => {
-                    return Err(format!("Refusing to write through symbolic link: {}.", current.display()));
+                    return Err(format!(
+                        "Refusing to write through symbolic link: {}.",
+                        current.display()
+                    ));
                 }
                 Ok(metadata) if !metadata.is_dir() => {
-                    return Err(format!("Download parent is not a directory: {}.", current.display()));
+                    return Err(format!(
+                        "Download parent is not a directory: {}.",
+                        current.display()
+                    ));
                 }
                 Ok(_) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -344,13 +400,19 @@ mod tests {
         }
     }
 
-
     #[test]
     fn resolves_only_the_named_asset_from_a_github_release() {
         let json = r#"{"assets":[{"name":"manifest.json","browser_download_url":"https://github.com/example/game-files/releases/download/v1/manifest.json"},{"name":"other.zip","browser_download_url":"https://github.com/example/game-files/releases/download/v1/other.zip"}]}"#;
         let release: GitHubRelease = serde_json::from_str(json).unwrap();
-        let asset = release.assets.iter().find(|asset| asset.name == "manifest.json").unwrap();
-        assert_eq!(asset.browser_download_url, "https://github.com/example/game-files/releases/download/v1/manifest.json");
+        let asset = release
+            .assets
+            .iter()
+            .find(|asset| asset.name == "manifest.json")
+            .unwrap();
+        assert_eq!(
+            asset.browser_download_url,
+            "https://github.com/example/game-files/releases/download/v1/manifest.json"
+        );
     }
 
     #[test]
