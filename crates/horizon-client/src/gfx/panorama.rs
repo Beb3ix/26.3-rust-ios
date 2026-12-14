@@ -22,7 +22,16 @@ impl Faces {
     /// the selected pack is only an overlay and does not contain all six faces.
     pub fn load_over(root: &Path, defaults: &Path) -> Self {
         match Self::try_load(root) {
-            Ok(faces) => faces,
+            Ok(faces) if root == defaults || faces.size > 1 => faces,
+            Ok(faces) if root != defaults => match Self::try_load(defaults) {
+                Ok(vanilla) if vanilla.size > faces.size => {
+                    log::debug!(
+                        "Horizon: selected resource pack contains placeholder panorama faces; using full vanilla panorama"
+                    );
+                    vanilla
+                }
+                Ok(_) | Err(_) => faces,
+            },
             Err(pack_error) if root != defaults => match Self::try_load(defaults) {
                 Ok(faces) => {
                     log::debug!(
@@ -400,6 +409,28 @@ mod tests {
         }
         let packed = Faces::load_over(&overlay, &vanilla.0);
         assert_eq!(packed.size, 2);
+    }
+
+    #[test]
+    fn overlay_placeholder_faces_do_not_hide_full_vanilla_panorama() {
+        let vanilla = Fixture::new(4);
+        let overlay = vanilla.0.join("resource-pack-overlay");
+        let overlay_faces = overlay.join("assets/minecraft/textures/gui/title/background");
+        fs::create_dir_all(&overlay_faces).unwrap();
+        for face in 0..6 {
+            let file =
+                fs::File::create(overlay_faces.join(format!("panorama_{face}.png"))).unwrap();
+            let mut encoder = png::Encoder::new(file, 1, 1);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.set_depth(png::BitDepth::Eight);
+            encoder
+                .write_header()
+                .unwrap()
+                .write_image_data(&[face, 0, 0, 255])
+                .unwrap();
+        }
+
+        assert_eq!(Faces::load_over(&overlay, &vanilla.0).size, 4);
     }
 
     #[test]
