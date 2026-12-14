@@ -23,17 +23,6 @@ const MAX_ENTRIES: usize = 50_000;
 const MAX_MARKER_DEPTH: usize = 5;
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
-#[derive(serde::Deserialize)]
-struct Release {
-    assets: Vec<Asset>,
-}
-#[derive(serde::Deserialize)]
-struct Asset {
-    name: String,
-    browser_download_url: String,
-    size: u64,
-}
-
 /// Downloads the pinned resource archive, verifies its exact size and SHA-256,
 /// safely extracts it, locates horizon-resources.json, then atomically publishes
 /// that directory as <data directory>/resources.
