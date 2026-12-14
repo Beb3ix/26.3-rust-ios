@@ -14795,8 +14795,10 @@ fn load_resources(
     progress.set(4);
     if !menu {
         horizon_client::ui::load_metadata(&root);
+        // Resource packs are overlays. Load the vanilla root first so
+        // missing language files in an overlay never expose raw translation keys.
         horizon_client::lang::set(horizon_client::lang::Language::load(
-            &[&root],
+            &[vanilla_root, &root],
             &settings.language,
         ));
     }
