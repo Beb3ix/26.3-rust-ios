@@ -3,12 +3,12 @@
 //! mod is off until the player turns it on in Options > Mods. A native mod is
 //! built in, so on until turned off (`mod.<id>:false`); the launcher builds
 //! only the native mods whose line is `true`.
+use horizon_mods::{Package, Side, find};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::Path,
 };
-use horizon_mods::{Package, Side, find};
 
 pub const FILE: &str = "horizon-mods.txt";
 /// The folder holding `.hmod` files, beside `options.txt`.
@@ -76,9 +76,18 @@ pub struct LocalMod {
 pub fn discover_local(dir: &Path, selection: &ModList) -> Vec<LocalMod> {
     let mut found = Vec::new();
     for path in find(dir) {
-        let file_name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let file_name = path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
         let metadata = match fs::symlink_metadata(&path) {
-            Ok(metadata) if !metadata.file_type().is_symlink() && (metadata.is_file() || metadata.is_dir()) => metadata,
+            Ok(metadata)
+                if !metadata.file_type().is_symlink()
+                    && (metadata.is_file() || metadata.is_dir()) =>
+            {
+                metadata
+            }
             Ok(_) => {
                 found.push(LocalMod {
                     id: None,
@@ -89,7 +98,9 @@ pub fn discover_local(dir: &Path, selection: &ModList) -> Vec<LocalMod> {
                     side: "Неизвестно".into(),
                     capabilities: Vec::new(),
                     enabled: false,
-                    problem: Some("Символические ссылки и специальные файлы не поддерживаются.".into()),
+                    problem: Some(
+                        "Символические ссылки и специальные файлы не поддерживаются.".into(),
+                    ),
                 });
                 continue;
             }
@@ -144,7 +155,11 @@ pub fn discover_local(dir: &Path, selection: &ModList) -> Vec<LocalMod> {
                     description: manifest.description,
                     file_name,
                     side: side.into(),
-                    capabilities: manifest.capabilities.iter().map(|capability| capability.describe().to_owned()).collect(),
+                    capabilities: manifest
+                        .capabilities
+                        .iter()
+                        .map(|capability| capability.describe().to_owned())
+                        .collect(),
                     problem: None,
                 });
             }
@@ -172,7 +187,9 @@ pub fn discover_local(dir: &Path, selection: &ModList) -> Vec<LocalMod> {
         if let Some(id) = &item.id
             && counts.get(id).copied().unwrap_or_default() > 1
         {
-            item.problem = Some(format!("Несколько файлов используют ID мода {id}. Оставьте только один пакет."));
+            item.problem = Some(format!(
+                "Несколько файлов используют ID мода {id}. Оставьте только один пакет."
+            ));
             item.enabled = false;
         }
     }
@@ -276,8 +293,12 @@ mod tests {
     use std::path::PathBuf;
 
     fn temp_mod_dir() -> PathBuf {
-        let nonce = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("horizon-local-mods-{}-{nonce}", std::process::id()));
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path =
+            std::env::temp_dir().join(format!("horizon-local-mods-{}-{nonce}", std::process::id()));
         fs::create_dir_all(&path).unwrap();
         path
     }
@@ -302,12 +323,18 @@ api = "0.1"
         let selection = ModList::parse("mod.example:true\n");
         let found = discover_local(&dir, &selection);
         assert_eq!(found.len(), 2);
-        let valid = found.iter().find(|item| item.id.as_deref() == Some("example")).unwrap();
+        let valid = found
+            .iter()
+            .find(|item| item.id.as_deref() == Some("example"))
+            .unwrap();
         assert_eq!(valid.title, "Example Mod");
         assert_eq!(valid.version.as_deref(), Some("1.0.0"));
         assert!(valid.enabled);
         assert!(valid.problem.is_none());
-        let broken = found.iter().find(|item| item.file_name == "broken.hmod").unwrap();
+        let broken = found
+            .iter()
+            .find(|item| item.file_name == "broken.hmod")
+            .unwrap();
         assert!(broken.id.is_none());
         assert!(broken.problem.is_some());
         let _ = fs::remove_dir_all(dir);
@@ -323,7 +350,12 @@ api = "0.1"
         symlink(outside.join("outside.hmod"), dir.join("linked.hmod")).unwrap();
         let found = discover_local(&dir, &ModList::default());
         assert_eq!(found.len(), 1);
-        assert!(found[0].problem.as_deref().is_some_and(|error| error.contains("Символические ссылки")));
+        assert!(
+            found[0]
+                .problem
+                .as_deref()
+                .is_some_and(|error| error.contains("Символические ссылки"))
+        );
         let _ = fs::remove_dir_all(dir);
         let _ = fs::remove_dir_all(outside);
     }
@@ -335,7 +367,11 @@ api = "0.1"
         write_mod(&dir, "two.hmod", "same_id", "Second");
         let found = discover_local(&dir, &ModList::default());
         assert_eq!(found.len(), 2);
-        assert!(found.iter().all(|item| item.problem.is_some() && !item.enabled));
+        assert!(
+            found
+                .iter()
+                .all(|item| item.problem.is_some() && !item.enabled)
+        );
         let _ = fs::remove_dir_all(dir);
     }
 
