@@ -1398,8 +1398,7 @@ impl Loading {
                 }
                 Err(error) => {
                     self.menu.profile_name_edit = Some(name);
-                    self.menu.profile_error =
-                        Some(format!("Не удалось сохранить ник: {error}"));
+                    self.menu.profile_error = Some(format!("Не удалось сохранить ник: {error}"));
                 }
             }
             return;
@@ -1420,18 +1419,14 @@ impl Loading {
                     .as_deref()
                     .ok_or_else(|| "Сначала выберите сборку.".to_owned())
                     .and_then(|id| store.duplicate(id, &name)),
-                ProfileNameMode::OfflineName => {
-                    Err("Неверный режим редактирования ника.".into())
-                }
+                ProfileNameMode::OfflineName => Err("Неверный режим редактирования ника.".into()),
             }
         } else {
             Err("Хранилище сборок недоступно.".to_owned())
         };
         match result {
             Ok(profile) => {
-                if let Some(existing) =
-                    self.menu.profiles.iter_mut().find(|p| p.id == profile.id)
-                {
+                if let Some(existing) = self.menu.profiles.iter_mut().find(|p| p.id == profile.id) {
                     *existing = profile.clone();
                 } else {
                     self.menu.profiles.push(profile.clone());
@@ -2030,9 +2025,12 @@ impl Loading {
         } else if let Some(status) = self.menu.resource_install_status.as_deref() {
             batch.text(
                 atlas,
-                &status.chars().take(if height < 500.0 { 44 } else { 68 }).collect::<String>(),
+                &status
+                    .chars()
+                    .take(if height < 500.0 { 44 } else { 68 })
+                    .collect::<String>(),
                 left,
-                if height < 500.0 { 246.0 } else { 246.0 },
+                246.0,
                 horizon_client::hud::rgba(130, 195, 255, 255),
                 false,
             );
