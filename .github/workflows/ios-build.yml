@@ -3,6 +3,7 @@ name: iOS IPA build
 on:
   push:
     branches:
+      - main
       - launcher-redesign
       - fix/launcher-resource-installer-race
     paths:
