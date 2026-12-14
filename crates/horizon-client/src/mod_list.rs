@@ -311,14 +311,18 @@ pub fn remove_local(dir: &Path, file_name: &str, expected_id: &str) -> Result<()
             if fs::symlink_metadata(path.join(member))
                 .is_ok_and(|entry| entry.file_type().is_symlink())
             {
-                return Err(format!("Symbolic link {member} is not a valid mod package."));
+                return Err(format!(
+                    "Symbolic link {member} is not a valid mod package."
+                ));
             }
         }
     }
 
     let package = Package::read(&path)?;
     if package.manifest.id != expected_id {
-        return Err("The selected package changed after it was inspected. Refresh the mod list.".into());
+        return Err(
+            "The selected package changed after it was inspected. Refresh the mod list.".into(),
+        );
     }
 
     if metadata.is_dir() {
