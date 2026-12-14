@@ -14613,7 +14613,8 @@ impl Progress {
             horizon_client::runtime_archive::InstallStage::Extract => 2,
         };
         self.install_stage.store(stage, Ordering::Relaxed);
-        self.download_milli_percent.store(progress, Ordering::Relaxed);
+        self.download_milli_percent
+            .store(progress, Ordering::Relaxed);
     }
     fn set_download(&self, downloaded: u64, total: u64) {
         self.set_install(
