@@ -385,10 +385,17 @@ impl StartupMenu {
         store.game_path(id, name).ok()
     }
 
-    pub(super) fn set_root(&mut self, root: PathBuf, settings: &Settings) {
+    pub(super) fn set_root(
+        &mut self,
+        root: PathBuf,
+        vanilla_root: &std::path::Path,
+        settings: &Settings,
+    ) {
         horizon_client::ui::load_metadata(&root);
+        // Resource packs are overlays and may not contain Minecraft's own
+        // language files. Load vanilla first, then the selected overlay.
         horizon_client::lang::set(horizon_client::lang::Language::load(
-            &[&root],
+            &[vanilla_root, &root],
             &settings.language,
         ));
         self.root = root;
@@ -763,7 +770,8 @@ impl Loading {
 
     fn open_menu_options(&mut self, page: Page) {
         self.menu.options.open_at(false, page);
-        self.menu.options.languages = horizon_client::lang::available(&[&self.menu.root]);
+        self.menu.options.languages =
+            horizon_client::lang::available(&[&self.vanilla_root, &self.menu.root]);
         let game_dir = self.menu.selected_game_dir().unwrap_or_default();
         self.menu.options.pack_infos = packs::pack_infos_at(&self.vanilla_root, &game_dir);
         self.menu.options.pack_selection = self.settings.resource_packs.clone();
