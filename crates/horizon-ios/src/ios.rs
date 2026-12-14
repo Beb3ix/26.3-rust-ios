@@ -5,15 +5,15 @@ use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{ClassType, MainThreadOnly, define_class, msg_send};
 use objc2_foundation::{
-    NSArray, MainThreadMarker, NSDictionary, NSObject, NSObjectProtocol, NSString, NSURL,
+    MainThreadMarker, NSArray, NSDictionary, NSObject, NSObjectProtocol, NSString, NSURL,
 };
 use objc2_game_controller::{
     GCController, GCControllerButtonInput, GCControllerDirectionPad, GCDevice,
 };
 use objc2_ui_kit::{
     UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication,
-    UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIPasteboard, UIViewController,
     UIDocumentPickerDelegate, UIDocumentPickerMode, UIDocumentPickerViewController,
+    UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIPasteboard, UIViewController,
 };
 use std::cell::RefCell;
 
@@ -42,7 +42,6 @@ pub fn pasted_text() -> Option<String> {
     unsafe { UIPasteboard::generalPasteboard().string() }.map(|s| s.to_string())
 }
 
- 
 thread_local! {
     /// The picker keeps its delegate weakly; retain it until its result is consumed.
     static DOCUMENT_PICKER_DELEGATE: RefCell<Option<Retained<HmodPickerDelegate>>> = const { RefCell::new(None) };
@@ -97,9 +96,7 @@ impl HmodPickerDelegate {
 }
 
 #[allow(deprecated)]
-pub fn pick_hmod(
-    view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>,
-) -> bool {
+pub fn pick_hmod(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) -> bool {
     let (Some(mtm), Some(view_controller)) = (MainThreadMarker::new(), view_controller) else {
         return false;
     };
