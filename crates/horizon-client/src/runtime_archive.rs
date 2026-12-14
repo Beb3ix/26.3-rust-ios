@@ -12,6 +12,7 @@ use zip::ZipArchive;
 
 // Immutable pinned URL: avoid the unauthenticated GitHub Releases API,
 // which can return HTTP 403 to mobile clients under API rate limiting.
+const ARCHIVE_ASSET: &str = "26.3.3.zip";
 const ARCHIVE_URL: &str =
     "https://github.com/Beb3ix/26.3-rust-ios/releases/download/runtime-26.3/26.3.3.zip";
 const ARCHIVE_SIZE: u64 = 895_192_012;
