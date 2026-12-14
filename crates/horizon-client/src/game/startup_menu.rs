@@ -1530,6 +1530,39 @@ impl Loading {
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
+        if self.menu.pending_delete_profile.is_none()
+            && self.menu.pending_mod_delete.is_none()
+            && self.menu.profile_name_edit.is_none()
+        {
+            if self.menu.cursor.0 >= menu_button_x
+                && self.menu.cursor.0 <= width
+                && self.menu.cursor.1 >= 8.0
+                && self.menu.cursor.1 <= 50.0
+            {
+                self.menu.launcher_sidebar_open = !self.menu.launcher_sidebar_open;
+                return;
+            }
+            if self.menu.launcher_sidebar_open {
+                let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
+                if self.menu.cursor.0 <= drawer_width
+                    && (98.0..98.0 + 5.0 * 54.0).contains(&self.menu.cursor.1)
+                {
+                    let index = ((self.menu.cursor.1 - 98.0) / 54.0).floor() as usize;
+                    self.menu.launcher_page = match index {
+                        0 => LauncherPage::Home,
+                        1 => LauncherPage::Builds,
+                        2 => LauncherPage::Mods,
+                        3 => LauncherPage::Account,
+                        _ => LauncherPage::Settings,
+                    };
+                    if self.menu.launcher_page == LauncherPage::Mods {
+                        self.menu.local_mods_profile = None;
+                    }
+                }
+                self.menu.launcher_sidebar_open = false;
+                return;
+            }
+        }
         if let Some(id) = self.menu.pending_delete_profile.clone() {
             let dialog_width = (content_width - 24.0).max(260.0);
             let dialog_x = (width - dialog_width) / 2.0;
@@ -1700,35 +1733,6 @@ impl Loading {
                     self.menu.profile_error = None;
                 }
             }
-            return;
-        }
-        let menu_button_x = width - 52.0;
-        if self.menu.cursor.0 >= menu_button_x
-            && self.menu.cursor.0 <= width
-            && self.menu.cursor.1 >= 8.0
-            && self.menu.cursor.1 <= 50.0
-        {
-            self.menu.launcher_sidebar_open = !self.menu.launcher_sidebar_open;
-            return;
-        }
-        if self.menu.launcher_sidebar_open {
-            let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
-            if self.menu.cursor.0 <= drawer_width
-                && (98.0..98.0 + 5.0 * 54.0).contains(&self.menu.cursor.1)
-            {
-                let index = ((self.menu.cursor.1 - 98.0) / 54.0).floor() as usize;
-                self.menu.launcher_page = match index {
-                    0 => LauncherPage::Home,
-                    1 => LauncherPage::Builds,
-                    2 => LauncherPage::Mods,
-                    3 => LauncherPage::Account,
-                    _ => LauncherPage::Settings,
-                };
-                if self.menu.launcher_page == LauncherPage::Mods {
-                    self.menu.local_mods_profile = None;
-                }
-            }
-            self.menu.launcher_sidebar_open = false;
             return;
         }
         if self.menu.launcher_page == LauncherPage::Mods {
