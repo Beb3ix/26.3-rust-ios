@@ -7,7 +7,7 @@ use horizon_mods::{Package, Side, find};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    path::Path,
+    path::{Component, Path},
 };
 
 pub const FILE: &str = "horizon-mods.txt";
@@ -287,6 +287,47 @@ impl ModList {
     }
 }
 
+/// Remove one local package after re-reading its manifest and checking that the
+/// selected file still belongs to the expected mod ID. The caller must pass a
+/// single filename from the profile's horizon-mods directory, never an arbitrary path.
+pub fn remove_local(dir: &Path, file_name: &str, expected_id: &str) -> Result<(), String> {
+    let mut components = Path::new(file_name).components();
+    if !matches!(components.next(), Some(Component::Normal(_))) || components.next().is_some() {
+        return Err("Invalid local mod file name.".into());
+    }
+
+    let root = fs::symlink_metadata(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    if root.file_type().is_symlink() || !root.is_dir() {
+        return Err("The local mod directory is not a regular directory.".into());
+    }
+
+    let path = dir.join(file_name);
+    let metadata = fs::symlink_metadata(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if metadata.file_type().is_symlink() || (!metadata.is_file() && !metadata.is_dir()) {
+        return Err("Symbolic links and special files cannot be removed as mods.".into());
+    }
+    if metadata.is_dir() {
+        for member in ["horizon-mod.toml", "mod.wasm"] {
+            if fs::symlink_metadata(path.join(member))
+                .is_ok_and(|entry| entry.file_type().is_symlink())
+            {
+                return Err(format!("Symbolic link {member} is not a valid mod package."));
+            }
+        }
+    }
+
+    let package = Package::read(&path)?;
+    if package.manifest.id != expected_id {
+        return Err("The selected package changed after it was inspected. Refresh the mod list.".into());
+    }
+
+    if metadata.is_dir() {
+        fs::remove_dir_all(&path).map_err(|e| format!("{}: {e}", path.display()))
+    } else {
+        fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -313,6 +354,31 @@ api = "0.1"
         );
         let bytes = Package::write(&manifest, b"test-component").unwrap();
         fs::write(dir.join(file), bytes).unwrap();
+    }
+
+    #[test]
+    fn removes_only_the_expected_local_hmod_package() {
+        let dir = temp_mod_dir();
+        write_mod(&dir, "example.hmod", "example", "Example Mod");
+
+        assert!(remove_local(&dir, "example.hmod", "other").is_err());
+        assert!(dir.join("example.hmod").is_file());
+        assert!(remove_local(&dir, "example.hmod", "example").is_ok());
+        assert!(!dir.join("example.hmod").exists());
+
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn local_mod_removal_rejects_paths_outside_the_mod_directory() {
+        let dir = temp_mod_dir();
+        write_mod(&dir, "example.hmod", "example", "Example Mod");
+
+        assert!(remove_local(&dir, "../example.hmod", "example").is_err());
+        assert!(remove_local(&dir, "nested/example.hmod", "example").is_err());
+        assert!(dir.join("example.hmod").is_file());
+
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]
