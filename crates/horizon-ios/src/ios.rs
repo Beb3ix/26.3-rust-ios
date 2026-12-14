@@ -1,7 +1,7 @@
 //! The calls themselves. UIKit's are main-thread only: each takes the main thread's marker and does
 //! nothing without it (the game calls them from its event loop, on the main thread).
 use horizon_client_input::gamepad::{Button, GlyphStyle, PadState};
-use objc2::mutability::InteriorMutable;
+use objc2::mutability::MainThreadOnly;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{ClassType, DeclaredClass, declare_class, msg_send_id};
@@ -52,7 +52,7 @@ declare_class!(
 
     unsafe impl ClassType for HmodPickerDelegate {
         type Super = NSObject;
-        type Mutability = InteriorMutable;
+        type Mutability = MainThreadOnly;
         const NAME: &'static str = "HorizonHmodPickerDelegate";
     }
 
@@ -69,10 +69,13 @@ declare_class!(
             _controller: &UIDocumentPickerViewController,
             urls: &NSArray<NSURL>,
         ) {
-            let path = urls
-                .firstObject()
-                .and_then(|url| url.path())
-                .map(|path| std::path::PathBuf::from(path.to_string()));
+            // SAFETY: UIKit invokes this delegate on the main thread; the picker supplies
+            // an NSArray of valid NSURL objects for the selected document.
+            let path = unsafe {
+                urls.firstObject()
+                    .and_then(|url| url.path())
+                    .map(|path| std::path::PathBuf::from(path.to_string()))
+            };
             DOCUMENT_PICKER_RESULT.with_borrow_mut(|result| {
                 *result = Some(match path {
                     Some(path) => super::DocumentPickerResult::Selected(path),
@@ -116,10 +119,13 @@ pub fn pick_hmod(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) -
             UIDocumentPickerMode::Import,
         )
     };
-    picker.setAllowsMultipleSelection(false);
-    picker.setShouldShowFileExtensions(true);
     let delegate = HmodPickerDelegate::new(mtm);
-    picker.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+    // SAFETY: the picker and delegate are alive, and all UIKit calls run on the main thread.
+    unsafe {
+        picker.setAllowsMultipleSelection(false);
+        picker.setShouldShowFileExtensions(true);
+        picker.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+    }
     DOCUMENT_PICKER_RESULT.with_borrow_mut(|result| *result = None);
     DOCUMENT_PICKER_DELEGATE.with_borrow_mut(|slot| *slot = Some(delegate));
     // SAFETY: called on the main thread with a live presenter and picker.
