@@ -287,6 +287,65 @@ impl ModList {
     }
 }
 
+/// Import a validated .hmod into one profile without replacing an existing package.
+/// The staging file is created inside the destination directory and published with a hard link,
+/// so an existing destination can never be overwritten by a concurrent import.
+pub fn import_local(source: &Path, dir: &Path) -> Result<String, String> {
+    let source_meta = fs::symlink_metadata(source)
+        .map_err(|error| format!("{}: {error}", source.display()))?;
+    if source_meta.file_type().is_symlink() || !source_meta.is_file() {
+        return Err("The selected mod must be a regular .hmod file, not a link or folder.".into());
+    }
+    if !source.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("hmod")) {
+        return Err("Only .hmod packages can be imported.".into());
+    }
+    let file_name = source
+        .file_name()
+        .filter(|name| !name.is_empty())
+        .ok_or_else(|| "The selected package has no file name.".to_owned())?;
+    let mut components = Path::new(file_name).components();
+    if !matches!(components.next(), Some(Component::Normal(_))) || components.next().is_some() {
+        return Err("Invalid mod package file name.".into());
+    }
+
+    let source_package = Package::read(source)?;
+    let root = fs::symlink_metadata(dir)
+        .map_err(|error| format!("{}: {error}", dir.display()))?;
+    if root.file_type().is_symlink() || !root.is_dir() {
+        return Err("The profile mod directory is not a regular directory.".into());
+    }
+    if discover_local(dir, &ModList::default())
+        .iter()
+        .any(|item| item.id.as_deref() == Some(source_package.manifest.id.as_str()))
+    {
+        return Err(format!("A mod with ID {} is already present in this profile.", source_package.manifest.id));
+    }
+
+    let destination = dir.join(file_name);
+    if fs::symlink_metadata(&destination).is_ok() {
+        return Err("A file with this name already exists in the profile.".into());
+    }
+    let nonce = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|error| error.to_string())?
+        .as_nanos();
+    let staging = dir.join(format!(".horizon-import-{}-{nonce}.hmod", std::process::id()));
+    let result = (|| {
+        fs::copy(source, &staging)
+            .map_err(|error| format!("Could not copy the selected package: {error}"))?;
+        let staged_package = Package::read(&staging)?;
+        if staged_package.manifest.id != source_package.manifest.id {
+            return Err("The selected package changed while it was being imported.".into());
+        }
+        fs::hard_link(&staging, &destination)
+            .map_err(|error| format!("Could not add the package to this profile: {error}"))?;
+        Ok(())
+    })();
+    let _ = fs::remove_file(&staging);
+    result?;
+    Ok(file_name.to_string_lossy().into_owned())
+}
+
 /// Remove one local package after re-reading its manifest and checking that the
 /// selected file still belongs to the expected mod ID. The caller must pass a
 /// single filename from the profile's horizon-mods directory, never an arbitrary path.
@@ -443,6 +502,33 @@ api = "0.1"
                 .all(|item| item.problem.is_some() && !item.enabled)
         );
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn imports_validated_hmods_without_overwriting_or_duplicate_ids() {
+        let source_dir = temp_mod_dir();
+        let profile_dir = temp_mod_dir();
+        write_mod(&source_dir, "example.hmod", "example", "Example Mod");
+        assert_eq!(import_local(&source_dir.join("example.hmod"), &profile_dir).unwrap(), "example.hmod");
+        assert!(profile_dir.join("example.hmod").is_file());
+        assert!(import_local(&source_dir.join("example.hmod"), &profile_dir).is_err());
+        write_mod(&source_dir, "renamed.hmod", "example", "Renamed Example");
+        assert!(import_local(&source_dir.join("renamed.hmod"), &profile_dir).is_err());
+        let _ = fs::remove_dir_all(source_dir);
+        let _ = fs::remove_dir_all(profile_dir);
+    }
+
+    #[test]
+    fn import_rejects_non_hmods_and_invalid_archives() {
+        let source_dir = temp_mod_dir();
+        let profile_dir = temp_mod_dir();
+        fs::write(source_dir.join("not-a-mod.zip"), b"not a package").unwrap();
+        fs::write(source_dir.join("broken.hmod"), b"not a zip archive").unwrap();
+        assert!(import_local(&source_dir.join("not-a-mod.zip"), &profile_dir).is_err());
+        assert!(import_local(&source_dir.join("broken.hmod"), &profile_dir).is_err());
+        assert_eq!(fs::read_dir(&profile_dir).unwrap().count(), 0);
+        let _ = fs::remove_dir_all(source_dir);
+        let _ = fs::remove_dir_all(profile_dir);
     }
 
     #[test]
