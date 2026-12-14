@@ -83,9 +83,10 @@ A profile must not contain a copy of the large immutable runtime archive. Profil
 ## Implementation order
 
 ### P0 — Stabilize current branch
-- Fix the staged resource-progress callback compile failure.
-- Run launcher regression tests, Rust checks and iOS IPA build on the same commit.
-- Do not merge while any required CI job is failing.
+- [x] Fix the resource-progress callback and compile errors.
+- [x] Pass Rust formatting, iOS touch-input tests, iOS Rust target compilation, and the complete Linux launcher/runtime regression workflow on commit `78e7340a323b467ee1a7cfb8dd3a0dda03e63e97`.
+- [ ] Run the manual full iOS IPA build and verify the resulting app on a physical iPhone.
+- Keep the PR open until device verification and the remaining profile/content audits are complete.
 
 ### P1 — Complete the profile lifecycle
 - Rename profile with validation and atomic manifest write.
