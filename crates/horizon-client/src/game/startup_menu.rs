@@ -1984,10 +1984,10 @@ impl Loading {
                 && self.menu.cursor.0 >= left
                 && self.menu.cursor.0 <= left + content_width
             {
-                if self.menu.cursor.1 >= 174.0 && self.menu.cursor.1 <= 222.0 {
+                if self.menu.cursor.1 >= 160.0 && self.menu.cursor.1 <= 194.0 {
                     self.menu.options.open_at(false, Page::Main);
                     self.menu.options_open = true;
-                } else if self.menu.cursor.1 >= 236.0 && self.menu.cursor.1 <= 284.0 {
+                } else if self.menu.cursor.1 >= 276.0 && self.menu.cursor.1 <= 310.0 {
                     self.menu.start_resource_install();
                 }
             }
@@ -2884,24 +2884,16 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "Загрузка файлов игры выполняется только",
+                    "Загрузка начинается только по вашему запросу.",
                     left + 14.0,
                     260.0,
-                    horizon_client::hud::rgba(185, 194, 208, 255),
-                    false,
-                );
-                batch.text(
-                    atlas,
-                    "по запросу — при установке ресурсов.",
-                    left + 14.0,
-                    278.0,
                     horizon_client::hud::rgba(185, 194, 208, 255),
                     false,
                 );
                 batch.fill(
                     atlas,
                     left + 10.0,
-                    270.0,
+                    276.0,
                     content_width - 20.0,
                     34.0,
                     horizon_client::hud::rgba(39, 105, 78, 255),
@@ -2910,7 +2902,7 @@ impl Loading {
                     atlas,
                     "УСТАНОВИТЬ РЕСУРСЫ",
                     left + 22.0,
-                    293.0,
+                    299.0,
                     horizon_client::hud::rgba(255, 255, 255, 255),
                     true,
                 );
