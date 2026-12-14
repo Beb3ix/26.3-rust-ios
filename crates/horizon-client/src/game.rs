@@ -15818,8 +15818,8 @@ fn ui_view_controller(window: &Window) -> Option<std::ptr::NonNull<std::ffi::c_v
     }
 }
 
-/// The ordinary launch: load the resources on a worker while the window shows
-/// the loading screen, then swap in the game on the main thread.
+/// Starts the launcher event loop. On iOS, the lightweight launcher UI loads
+/// first; pressing Play starts the resource worker and hands off to the game.
 fn run_loading(
     options: Options,
     settings: Settings,
@@ -15908,8 +15908,8 @@ fn ensure_ios_runtime_resources_with_progress(
     root: &std::path::Path,
     progress: Option<&Progress>,
 ) -> Result<()> {
-    // The title UI itself depends on the prepared atlas, so the first-run
-    // installer must run before run_loading() starts its resource worker.
+    // The Minecraft title and game resource loader needs the prepared atlas.
+    // The standalone iOS launcher uses an embedded atlas and does not need it.
     let complete = |path: &std::path::Path| {
         path.join("horizon-resources.json").is_file()
             && path.join("block-behaviours.json").is_file()
@@ -15992,8 +15992,8 @@ pub fn run() -> Result<()> {
     horizon_client::spans::enable(options.spikes.is_some());
     let vanilla_root = options.resources.clone();
     let early_settings = Settings::load(&std::env::current_dir()?.join("options.txt"));
-    // Ordinary iOS launches always go through run_loading(): its event loop
-    // creates the loading window before spawn_loader downloads/extracts resources.
+    // Ordinary iOS launches always go through run_loading(): it creates the
+    // standalone launcher first; the game-resource worker starts only after Play.
     if !synchronous_startup(&options) {
         return run_loading(options, early_settings, vanilla_root, None, started);
     }
