@@ -160,6 +160,8 @@ pub(super) struct StartupMenu {
     local_mods_profile: Option<String>,
     local_mod_scroll: usize,
     #[cfg(target_os = "ios")]
+    pending_mod_import_dir: Option<PathBuf>,
+    #[cfg(target_os = "ios")]
     account_sign_in: Option<horizon_account::SignIn>,
     #[cfg(target_os = "ios")]
     account_error: Option<String>,
@@ -1242,7 +1244,10 @@ impl Loading {
             self.menu.refresh_local_mods(&self.settings);
         }
         #[cfg(target_os = "ios")]
-        self.poll_launcher_account();
+        {
+            self.poll_launcher_account();
+            self.poll_document_picker();
+        }
         let Some(gui) = &self.gui else { return };
         if self.menu.options_open {
             self.menu
@@ -1286,6 +1291,37 @@ impl Loading {
                 self.menu.cursor,
                 self.settings.file.bool("hideSplashTexts"),
             );
+        }
+    }
+
+    #[cfg(target_os = "ios")]
+    fn poll_document_picker(&mut self) {
+        let Some(result) = horizon_ios::take_document_picker_result() else {
+            return;
+        };
+        match result {
+            horizon_ios::DocumentPickerResult::Selected(source) => {
+                let Some(dir) = self.menu.pending_mod_import_dir.take() else {
+                    return;
+                };
+                match horizon_client::mod_list::import_local(&source, &dir) {
+                    Ok(file_name) => {
+                        self.menu.local_mods_profile = None;
+                        self.menu.profile_error =
+                            Some(format!("Мод {file_name} импортирован в выбранную сборку."));
+                    }
+                    Err(error) => {
+                        self.menu.profile_error = Some(format!("Не удалось импортировать мод: {error}"));
+                    }
+                }
+            }
+            horizon_ios::DocumentPickerResult::Cancelled => {
+                self.menu.pending_mod_import_dir = None;
+            }
+            horizon_ios::DocumentPickerResult::Failed(error) => {
+                self.menu.pending_mod_import_dir = None;
+                self.menu.profile_error = Some(format!("Не удалось открыть выбранный файл: {error}"));
+            }
         }
     }
 
@@ -1669,6 +1705,12 @@ impl Loading {
                 && self.menu.cursor.0 >= left
                 && self.menu.cursor.0 <= left + content_width
             {
+                let import_button = {
+                    #[cfg(target_os = "ios")]
+                    { self.menu.cursor.0 < left + content_width / 2.0 }
+                    #[cfg(not(target_os = "ios"))]
+                    { false }
+                };
                 if let (Some(store), Some(profile)) = (
                     self.menu.profile_store.as_ref(),
                     self.menu.selected_profile.as_deref(),
@@ -1676,10 +1718,26 @@ impl Loading {
                     match store.mods_dir(profile) {
                         Ok(dir) => match std::fs::create_dir_all(&dir) {
                             Ok(()) => {
-                                packs::open_folder(&dir);
-                                // Rescan when the player returns from Files.
-                                self.menu.local_mods_profile = None;
-                                self.menu.profile_error = None;
+                                if import_button {
+                                    #[cfg(target_os = "ios")]
+                                    {
+                                        let view_controller = self.window.as_ref()
+                                            .and_then(|window| super::ui_view_controller(window));
+                                        if horizon_ios::pick_hmod(view_controller) {
+                                            self.menu.pending_mod_import_dir = Some(dir);
+                                            self.menu.profile_error =
+                                                Some("Выберите файл .hmod в приложении «Файлы».".into());
+                                        } else {
+                                            self.menu.profile_error =
+                                                Some("Не удалось открыть системный выбор файлов.".into());
+                                        }
+                                    }
+                                } else {
+                                    packs::open_folder(&dir);
+                                    // Rescan when the player returns from Files.
+                                    self.menu.local_mods_profile = None;
+                                    self.menu.profile_error = None;
+                                }
                             }
                             Err(error) => {
                                 self.menu.profile_error =
@@ -2953,23 +3011,45 @@ impl Loading {
             );
         }
         let folder_button_y = launcher_mod_folder_button_y(height);
-        batch.fill(
-            atlas,
-            left,
-            folder_button_y,
-            content_width,
-            26.0,
-            horizon_client::hud::rgba(39, 68, 105, 255),
-        );
-        let folder_label = "ОТКРЫТЬ ПАПКУ МОДОВ";
-        batch.text(
-            atlas,
-            folder_label,
-            left + (content_width - HudBatch::text_width(atlas, folder_label)) / 2.0,
-            folder_button_y + 18.0,
-            horizon_client::hud::rgba(255, 255, 255, 255),
-            true,
-        );
+        #[cfg(target_os = "ios")]
+        {
+            let half_width = content_width / 2.0;
+            for (x, label, color) in [
+                (left, "ИМПОРТ .HMOD", horizon_client::hud::rgba(39, 92, 75, 255)),
+                (left + half_width + 2.0, "ПАПКА МОДОВ", horizon_client::hud::rgba(39, 68, 105, 255)),
+            ] {
+                let button_width = half_width - 2.0;
+                batch.fill(atlas, x, folder_button_y, button_width, 26.0, color);
+                batch.text(
+                    atlas,
+                    label,
+                    x + (button_width - HudBatch::text_width(atlas, label)) / 2.0,
+                    folder_button_y + 18.0,
+                    horizon_client::hud::rgba(255, 255, 255, 255),
+                    true,
+                );
+            }
+        }
+        #[cfg(not(target_os = "ios"))]
+        {
+            batch.fill(
+                atlas,
+                left,
+                folder_button_y,
+                content_width,
+                26.0,
+                horizon_client::hud::rgba(39, 68, 105, 255),
+            );
+            let folder_label = "ОТКРЫТЬ ПАПКУ МОДОВ";
+            batch.text(
+                atlas,
+                folder_label,
+                left + (content_width - HudBatch::text_width(atlas, folder_label)) / 2.0,
+                folder_button_y + 18.0,
+                horizon_client::hud::rgba(255, 255, 255, 255),
+                true,
+            );
+        }
     }
 
     fn draw_profile_manager(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
