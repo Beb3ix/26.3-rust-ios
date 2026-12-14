@@ -1982,6 +1982,7 @@ impl Loading {
             let bar_y = 226.0;
             let stage = match self.progress.line() {
                 "Загрузка игровых ресурсов" => "Загрузка игровых ресурсов",
+                "Проверка и распаковка архива" => "Проверка и распаковка архива",
                 "Loading menu" => "Подготовка меню",
                 "Loading assets" => "Загрузка текстур и звуков",
                 "Loading block facts" => "Подготовка блоков",
@@ -2039,6 +2040,7 @@ impl Loading {
         let compact_progress_label = if self.game_loading_started && height < 500.0 {
             let stage = match self.progress.line() {
                 "Загрузка игровых ресурсов" => "Загрузка ресурсов",
+                "Проверка и распаковка архива" => "Проверка и распаковка",
                 "Loading menu" => "Подготовка меню",
                 "Loading assets" => "Загрузка текстур",
                 "Loading block facts" => "Подготовка блоков",
