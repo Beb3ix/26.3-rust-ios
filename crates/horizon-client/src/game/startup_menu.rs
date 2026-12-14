@@ -794,7 +794,7 @@ impl Loading {
                 }
                 Event::Language(code) => {
                     horizon_client::lang::set(horizon_client::lang::Language::load(
-                        &[&self.menu.root],
+                        &[&self.vanilla_root, &self.menu.root],
                         &code,
                     ));
                     self.save_menu_settings();
