@@ -3244,11 +3244,20 @@ mod tests {
         let mut loading = loading(receiver);
         loading.poll_menu_resources().unwrap();
 
-        assert!(loading.gui.is_some(), "the standalone launcher UI is visible");
+        assert!(
+            loading.gui.is_some(),
+            "the standalone launcher UI is visible"
+        );
         assert!(loading.menu_ready);
         assert!(!loading.game_loading_started);
-        assert!(loading.loaded.is_none(), "Minecraft resources are not loaded");
-        assert!(loading.handle.is_none(), "the lightweight UI worker has exited");
+        assert!(
+            loading.loaded.is_none(),
+            "Minecraft resources are not loaded"
+        );
+        assert!(
+            loading.handle.is_none(),
+            "the lightweight UI worker has exited"
+        );
     }
 
     #[test]
