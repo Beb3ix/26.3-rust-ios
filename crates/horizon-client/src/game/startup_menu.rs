@@ -1982,10 +1982,9 @@ impl Loading {
         // Keep progress visible on both portrait and landscape phones. The
         // previous height guard hid every status/progress detail on compact
         // iPhone layouts, leaving only the static "ЗАГРУЗКА…" button.
-        if self.game_loading_started {
-            let compact = height < 500.0;
-            let label_y = if compact { 211.0 } else { 212.0 };
-            let bar_y = if compact { 224.0 } else { 226.0 };
+        if self.game_loading_started && height >= 500.0 {
+            let label_y = 212.0;
+            let bar_y = 226.0;
             let stage = match self.progress.line() {
                 "Загрузка игровых ресурсов" => "Загрузка игровых ресурсов",
                 "Loading menu" => "Подготовка меню",
@@ -2039,8 +2038,30 @@ impl Loading {
             );
         }
         let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
+        let compact_progress_label = if self.game_loading_started && height < 500.0 {
+            let stage = match self.progress.line() {
+                "Загрузка игровых ресурсов" => "Загрузка ресурсов",
+                "Loading menu" => "Подготовка меню",
+                "Loading assets" => "Загрузка текстур",
+                "Loading block facts" => "Подготовка блоков",
+                "Loading biomes" => "Подготовка биомов",
+                "Loading pack tables" => "Подготовка сборки",
+                "Loading collision" => "Подготовка физики",
+                "Loading items" => "Загрузка предметов",
+                "Loading recipes" => "Загрузка рецептов",
+                "Loading world resources" => "Подготовка мира",
+                "World resources ready" => "Ресурсы готовы",
+                other => other,
+            };
+            Some(format!(
+                "{stage} · {:.0}%",
+                self.progress.fraction().clamp(0.0, 1.0) * 100.0
+            ))
+        } else {
+            None
+        };
         let play_label = if self.game_loading_started {
-            "ЗАГРУЗКА…"
+            compact_progress_label.as_deref().unwrap_or("ЗАГРУЗКА…")
         } else {
             "ИГРАТЬ"
         };
@@ -2054,10 +2075,29 @@ impl Loading {
             atlas,
             play_label,
             left + (content_width - HudBatch::text_width(atlas, play_label)) / 2.0,
-            play_y + play_height * 0.59,
+            play_y + if height < 500.0 { 20.0 } else { play_height * 0.59 },
             horizon_client::hud::rgba(255, 255, 255, 255),
             true,
         );
+        if self.game_loading_started && height < 500.0 {
+            let bar_y = play_y + play_height - 7.0;
+            batch.fill(
+                atlas,
+                left + 10.0,
+                bar_y,
+                content_width - 20.0,
+                3.0,
+                horizon_client::hud::rgba(19, 34, 39, 255),
+            );
+            batch.fill(
+                atlas,
+                left + 10.0,
+                bar_y,
+                (content_width - 20.0) * self.progress.fraction().clamp(0.0, 1.0),
+                3.0,
+                horizon_client::hud::rgba(112, 205, 158, 255),
+            );
+        }
         if !self.game_loading_started {
             batch.fill(
                 atlas,
