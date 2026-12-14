@@ -2220,20 +2220,36 @@ impl Loading {
             height,
             horizon_client::hud::rgba(12, 16, 24, 255),
         );
+        batch.fill(
+            atlas,
+            left,
+            24.0,
+            content_width,
+            68.0,
+            horizon_client::hud::rgba(20, 29, 43, 255),
+        );
+        batch.fill(
+            atlas,
+            left,
+            24.0,
+            3.0,
+            68.0,
+            horizon_client::hud::rgba(92, 170, 255, 255),
+        );
         batch.text(
             atlas,
             "HORIZON",
-            left,
-            48.0,
+            left + 14.0,
+            52.0,
             horizon_client::hud::rgba(245, 247, 252, 255),
             true,
         );
         batch.text(
             atlas,
-            "МОЙ ИГРОВОЙ ЛАУНЧЕР",
-            left,
-            72.0,
-            horizon_client::hud::rgba(155, 166, 184, 255),
+            "MINECRAFT JAVA · iOS",
+            left + 14.0,
+            76.0,
+            horizon_client::hud::rgba(145, 158, 178, 255),
             false,
         );
         if let Some(profile) = self
@@ -2249,6 +2265,14 @@ impl Loading {
                 content_width,
                 92.0,
                 horizon_client::hud::rgba(27, 34, 47, 255),
+            );
+            batch.fill(
+                atlas,
+                left,
+                112.0,
+                3.0,
+                92.0,
+                horizon_client::hud::rgba(92, 170, 255, 255),
             );
             batch.text(
                 atlas,
@@ -2484,37 +2508,69 @@ impl Loading {
                     })
                     .filter(|name| horizon_client::offline_name::is_valid(name))
                     .unwrap_or_else(|| "Player".to_owned());
+                batch.fill(
+                    atlas,
+                    left,
+                    78.0,
+                    content_width,
+                    108.0,
+                    horizon_client::hud::rgba(27, 34, 47, 255),
+                );
+                batch.fill(
+                    atlas,
+                    left,
+                    78.0,
+                    3.0,
+                    108.0,
+                    horizon_client::hud::rgba(92, 170, 255, 255),
+                );
                 batch.text(
                     atlas,
                     "ОФЛАЙН-АККАУНТ",
-                    left,
-                    96.0,
+                    left + 14.0,
+                    104.0,
                     horizon_client::hud::rgba(130, 195, 255, 255),
                     true,
                 );
                 batch.text(
                     atlas,
                     &format!("Игровой ник: {offline_name}"),
-                    left,
-                    124.0,
+                    left + 14.0,
+                    132.0,
                     horizon_client::hud::rgba(245, 247, 252, 255),
                     true,
                 );
                 batch.fill(
                     atlas,
-                    left,
-                    142.0,
-                    content_width,
-                    44.0,
+                    left + 10.0,
+                    144.0,
+                    content_width - 20.0,
+                    34.0,
                     horizon_client::hud::rgba(39, 68, 105, 255),
                 );
                 batch.text(
                     atlas,
                     "ИЗМЕНИТЬ ОФЛАЙН-НИК",
-                    left + 14.0,
-                    169.0,
+                    left + 22.0,
+                    166.0,
                     horizon_client::hud::rgba(255, 255, 255, 255),
                     true,
+                );
+                batch.fill(
+                    atlas,
+                    left,
+                    ms_heading_y - 20.0,
+                    content_width,
+                    account_button_y + 50.0 - (ms_heading_y - 20.0),
+                    horizon_client::hud::rgba(27, 34, 47, 255),
+                );
+                batch.fill(
+                    atlas,
+                    left,
+                    ms_heading_y - 20.0,
+                    3.0,
+                    account_button_y + 50.0 - (ms_heading_y - 20.0),
+                    horizon_client::hud::rgba(65, 170, 125, 255),
                 );
                 if let Some(account) = horizon_client::auth::current() {
                     batch.text(
