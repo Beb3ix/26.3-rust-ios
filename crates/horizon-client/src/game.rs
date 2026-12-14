@@ -16054,6 +16054,17 @@ mod startup_cpu_tests {
     use super::*;
 
     #[test]
+    fn launcher_ui_bundle_works_without_minecraft_resources() {
+        let ui = UiResources::load_launcher().unwrap();
+        assert!(ui.atlas.width > 0 && ui.atlas.height > 0);
+        assert!(ui.atlas.sprites.contains_key("horizon/white"));
+        let glyph = ui.atlas.font.glyph('H');
+        assert!(glyph.rect.is_some(), "embedded launcher font must rasterize glyphs");
+        assert!(glyph.advance > 0.0);
+        assert_eq!(ui.panorama.size, 1);
+    }
+
+    #[test]
     fn worker_prepares_owned_models_and_inventory_before_handoff() {
         let root = std::env::temp_dir().join(format!("horizon-startup-cpu-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
