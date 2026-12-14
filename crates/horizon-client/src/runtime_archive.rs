@@ -5,7 +5,10 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{Read, Write},
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex, MutexGuard, TryLockError,
+    },
     time::{SystemTime, UNIX_EPOCH},
 };
 use zip::ZipArchive;
@@ -24,6 +27,24 @@ const MAX_ENTRIES: usize = 50_000;
 const MAX_MARKER_DEPTH: usize = 5;
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
+// The automatic first-run installer and the manual Settings action share the
+// same partial archive and publication paths. Never let them mutate those
+// paths concurrently within the app process.
+static INSTALL_LOCK: Mutex<()> = Mutex::new(());
+
+fn try_acquire_install_lock(lock: &Mutex<()>) -> Result<MutexGuard<'_, ()>, String> {
+    match lock.try_lock() {
+        Ok(guard) => Ok(guard),
+        Err(TryLockError::WouldBlock) => {
+            Err("Установка ресурсов уже выполняется. Дождитесь её завершения.".into())
+        }
+        // A previous panic may poison the mutex, but the installer uses unique
+        // staging paths and a stable resumable partial file. Recover the lock so
+        // the next attempt can validate and safely resume or restart the install.
+        Err(TryLockError::Poisoned(error)) => Ok(error.into_inner()),
+    }
+}
+
 /// Downloads the pinned resource archive, verifies its exact size and SHA-256,
 /// safely extracts it, locates horizon-resources.json, then atomically publishes
 /// that directory as <data directory>/resources.
@@ -41,6 +62,7 @@ pub fn install_pinned_github_release_resources_with_progress<F>(
 where
     F: FnMut(u64, u64),
 {
+    let _guard = try_acquire_install_lock(&INSTALL_LOCK)?;
     install_archive(ARCHIVE_URL, data_dir.as_ref(), on_progress)
 }
 
@@ -349,6 +371,16 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_a_second_installer_while_the_first_holds_the_lock() {
+        let lock = Mutex::new(());
+        let first = try_acquire_install_lock(&lock).unwrap();
+        let second = try_acquire_install_lock(&lock);
+        assert!(second.unwrap_err().contains("Установка ресурсов уже выполняется"));
+        drop(first);
+        assert!(try_acquire_install_lock(&lock).is_ok());
+    }
     #[test]
     fn resumes_a_partial_archive_with_an_http_range() {
         use std::{net::TcpListener, thread};
