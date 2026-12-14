@@ -1311,7 +1311,8 @@ impl Loading {
                             Some(format!("Мод {file_name} импортирован в выбранную сборку."));
                     }
                     Err(error) => {
-                        self.menu.profile_error = Some(format!("Не удалось импортировать мод: {error}"));
+                        self.menu.profile_error =
+                            Some(format!("Не удалось импортировать мод: {error}"));
                     }
                 }
             }
@@ -1320,7 +1321,8 @@ impl Loading {
             }
             horizon_ios::DocumentPickerResult::Failed(error) => {
                 self.menu.pending_mod_import_dir = None;
-                self.menu.profile_error = Some(format!("Не удалось открыть выбранный файл: {error}"));
+                self.menu.profile_error =
+                    Some(format!("Не удалось открыть выбранный файл: {error}"));
             }
         }
     }
@@ -1707,9 +1709,13 @@ impl Loading {
             {
                 let import_button = {
                     #[cfg(target_os = "ios")]
-                    { self.menu.cursor.0 < left + content_width / 2.0 }
+                    {
+                        self.menu.cursor.0 < left + content_width / 2.0
+                    }
                     #[cfg(not(target_os = "ios"))]
-                    { false }
+                    {
+                        false
+                    }
                 };
                 if let (Some(store), Some(profile)) = (
                     self.menu.profile_store.as_ref(),
@@ -1721,15 +1727,19 @@ impl Loading {
                                 if import_button {
                                     #[cfg(target_os = "ios")]
                                     {
-                                        let view_controller = self.window.as_ref()
+                                        let view_controller = self
+                                            .window
+                                            .as_ref()
                                             .and_then(|window| super::ui_view_controller(window));
                                         if horizon_ios::pick_hmod(view_controller) {
                                             self.menu.pending_mod_import_dir = Some(dir);
-                                            self.menu.profile_error =
-                                                Some("Выберите файл .hmod в приложении «Файлы».".into());
+                                            self.menu.profile_error = Some(
+                                                "Выберите файл .hmod в приложении «Файлы».".into(),
+                                            );
                                         } else {
-                                            self.menu.profile_error =
-                                                Some("Не удалось открыть системный выбор файлов.".into());
+                                            self.menu.profile_error = Some(
+                                                "Не удалось открыть системный выбор файлов.".into(),
+                                            );
                                         }
                                     }
                                 } else {
@@ -3015,8 +3025,16 @@ impl Loading {
         {
             let half_width = content_width / 2.0;
             for (x, label, color) in [
-                (left, "ИМПОРТ .HMOD", horizon_client::hud::rgba(39, 92, 75, 255)),
-                (left + half_width + 2.0, "ПАПКА МОДОВ", horizon_client::hud::rgba(39, 68, 105, 255)),
+                (
+                    left,
+                    "ИМПОРТ .HMOD",
+                    horizon_client::hud::rgba(39, 92, 75, 255),
+                ),
+                (
+                    left + half_width + 2.0,
+                    "ПАПКА МОДОВ",
+                    horizon_client::hud::rgba(39, 68, 105, 255),
+                ),
             ] {
                 let button_width = half_width - 2.0;
                 batch.fill(atlas, x, folder_button_y, button_width, 26.0, color);
