@@ -3490,9 +3490,7 @@ mod tests {
             assert!(mod_detail_button_y + 42.0 <= navigation_top - 12.0);
             let mod_folder_button_y = launcher_mod_folder_button_y(height);
             let visible_mod_rows = ((height - 232.0).max(0.0) / 80.0).floor() as usize;
-            assert!(
-                mod_folder_button_y >= 112.0 + visible_mod_rows.max(1) as f32 * 80.0
-            );
+            assert!(mod_folder_button_y >= 112.0 + visible_mod_rows.max(1) as f32 * 80.0);
             assert!(mod_folder_button_y + 26.0 <= navigation_top - 6.0);
             assert_eq!(
                 launcher_mod_detail_visible_lines(height),
