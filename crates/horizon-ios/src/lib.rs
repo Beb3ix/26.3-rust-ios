@@ -10,6 +10,7 @@ use std::path::PathBuf;
 pub enum DocumentPickerResult {
     Selected(PathBuf),
     Cancelled,
+    Failed(String),
 }
 
 #[cfg(target_os = "ios")]
