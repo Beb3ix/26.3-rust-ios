@@ -56,15 +56,7 @@ fn ios_home(home: &std::path::Path) {
     if let Err(error) = std::env::set_current_dir(home) {
         eprintln!("Horizon: can't enter {}: {error}", home.display());
     }
-    let note = home.join("PUT RESOURCES HERE.txt");
-    if home.join("resources/horizon-resources.json").exists() {
-        let _ = std::fs::remove_file(note);
-    } else {
-        let _ = std::fs::write(
-            note,
-            "Copy the prepared resources folder from your computer here and name it \"resources\".\n\
-             On Windows it is %APPDATA%\\horizon-launcher\\versions\\<version>\\.local\\horizon-client\\26.3\n\
-             (it holds horizon-resources.json). Then start Horizon again.\n",
-        );
-    }
+    // Older builds left a note asking players to copy resources from a computer.
+    // The iOS launcher now downloads its pinned resource archive after Play is pressed.
+    let _ = std::fs::remove_file(home.join("PUT RESOURCES HERE.txt"));
 }
