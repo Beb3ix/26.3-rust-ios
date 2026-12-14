@@ -1311,6 +1311,33 @@ pub struct UiResources {
     pub panorama: Arc<horizon_client::gfx::panorama::Faces>,
 }
 impl UiResources {
+    /// A small, self-contained UI bundle for the iOS launcher. It deliberately
+    /// contains no Minecraft textures or gameplay data: the font is embedded
+    /// in the app, while the atlas supplies the white texel used by the
+    /// launcher's text and solid-colour controls.
+    pub fn load_launcher() -> Result<Self> {
+        let root = std::env::temp_dir().join("horizon-launcher-ui");
+        let font_dir = root.join("assets/minecraft/font");
+        std::fs::create_dir_all(&font_dir)?;
+        let definition = font_dir.join("default.json");
+        if !definition.is_file() {
+            std::fs::write(
+                &definition,
+                r#"{"providers":[{"type":"ttf","file":"minecraft:geist.ttf","size":11,"oversample":2}]}"#,
+            )?;
+        }
+        let font = font_dir.join("geist.ttf");
+        if !font.is_file() {
+            std::fs::write(&font, horizon_theme::fonts::GEIST_REGULAR)?;
+        }
+        let atlas = HudAtlas::build_over(&root, &root)?;
+        let panorama = horizon_client::gfx::panorama::Faces {
+            size: 1,
+            pixels: [12, 16, 24, 255].repeat(6),
+        };
+        Ok(Self { atlas, panorama: Arc::new(panorama) })
+    }
+
     /// From a resource root layering packs over `defaults`, the game's own
     /// resources (`root` itself when no pack is on).
     pub fn load(root: &std::path::Path, defaults: &std::path::Path) -> Result<Self> {
