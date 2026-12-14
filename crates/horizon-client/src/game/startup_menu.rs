@@ -1830,7 +1830,7 @@ impl Loading {
         if self.menu.launcher_page == LauncherPage::Builds
             && (58.0..=100.0).contains(&self.menu.cursor.1)
             && self.menu.cursor.0 >= left + content_width - 104.0
-            && self.menu.cursor.0 <= left + content_width - 60.0
+            && self.menu.cursor.0 <= left + content_width
         {
             self.menu.profile_name_mode = ProfileNameMode::Create;
             self.menu.profile_name_edit = Some(format!("Сборка {}", self.menu.profiles.len() + 1));
@@ -3224,7 +3224,7 @@ impl Loading {
         );
         batch.text(
             atlas,
-            "МОИ СБОРКИ",
+            "СБОРКИ",
             28.0,
             42.0,
             horizon_client::hud::rgba(245, 247, 252, 255),
@@ -3232,7 +3232,7 @@ impl Loading {
         );
         batch.text(
             atlas,
-            "Независимые профили Minecraft",
+            &format!("{} профилей · отдельные настройки и моды", self.menu.profiles.len()),
             28.0,
             66.0,
             horizon_client::hud::rgba(155, 166, 184, 255),
@@ -3364,24 +3364,24 @@ impl Loading {
             atlas,
             create_x,
             58.0,
-            44.0,
+            104.0,
             42.0,
             horizon_client::hud::rgba(35, 91, 145, 255),
         );
         batch.text(
             atlas,
             "+",
-            create_x + 16.0,
-            87.0,
+            create_x + 13.0,
+            86.0,
             horizon_client::hud::rgba(255, 255, 255, 255),
             true,
         );
         batch.text(
             atlas,
             "СОЗДАТЬ",
-            create_x + 48.0,
+            create_x + 36.0,
             84.0,
-            horizon_client::hud::rgba(190, 211, 238, 255),
+            horizon_client::hud::rgba(230, 240, 252, 255),
             true,
         );
 
