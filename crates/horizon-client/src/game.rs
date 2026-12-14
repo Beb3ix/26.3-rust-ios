@@ -14368,6 +14368,10 @@ struct Loaded {
 /// ready, then the core bundle with a handle to the rest worker.
 enum LoaderMsg {
     Ui(UiResources, PathBuf),
+    /// The self-contained iOS launcher is ready; no Minecraft resources are loaded yet.
+    MenuReady,
+    /// The first-run archive failed. Keep the launcher open so the player can retry.
+    InstallFailed(String),
     Done(std::result::Result<Loaded, String>),
 }
 
@@ -15346,6 +15350,10 @@ struct Loading {
     receiver: Receiver<LoaderMsg>,
     loaded: Option<std::result::Result<Loaded, String>>,
     handle: Option<JoinHandle<()>>,
+    /// The lightweight iOS launcher has loaded, but Play has not been pressed.
+    menu_ready: bool,
+    /// The core resource loader is active after an explicit Play action.
+    game_loading_started: bool,
     shown: bool,
     menu: startup_menu::StartupMenu,
     error: Option<Box<dyn std::error::Error>>,
@@ -15825,6 +15833,9 @@ fn run_loading(
         horizon_client::discord_presence::start(settings.extras.discord_presence, automated);
     }
     Behaviours::set_cache_dir(game_dir.join(".horizon-cache"));
+    #[cfg(target_os = "ios")]
+    let (receiver, loader) = startup_menu::spawn_launcher_loader(&vanilla_root)?;
+    #[cfg(not(target_os = "ios"))]
     let (receiver, loader) = startup_menu::spawn_loader(
         &options, &settings, &vanilla_root, &game_dir, started, &progress,
     )?;
@@ -15843,6 +15854,8 @@ fn run_loading(
         receiver,
         loaded: None,
         handle: Some(loader),
+        menu_ready: false,
+        game_loading_started: false,
         shown: false,
         menu,
         error: None,
