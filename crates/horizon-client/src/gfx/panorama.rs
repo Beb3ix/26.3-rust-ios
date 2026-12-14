@@ -374,6 +374,30 @@ mod tests {
     }
 
     #[test]
+    fn resource_pack_overlay_uses_vanilla_panorama_as_fallback() {
+        let vanilla = Fixture::new(4);
+        let overlay = vanilla.0.join("resource-pack-overlay");
+        fs::create_dir_all(&overlay).unwrap();
+
+        let faces = Faces::load_over(&overlay, &vanilla.0);
+        assert_eq!(faces.size, 4);
+        assert_eq!(faces.pixels.len(), 6 * 4 * 4 * 4);
+
+        // A complete panorama supplied by the overlay still takes precedence.
+        let overlay_faces = overlay.join("assets/minecraft/textures/gui/title/background");
+        fs::create_dir_all(&overlay_faces).unwrap();
+        for face in 0..6 {
+            let file = fs::File::create(overlay_faces.join(format!("panorama_{face}.png"))).unwrap();
+            let mut encoder = png::Encoder::new(file, 2, 2);
+            encoder.set_color(png::ColorType::Rgba);
+            encoder.set_depth(png::BitDepth::Eight);
+            encoder.write_header().unwrap().write_image_data(&[face, 0, 0, 255].repeat(4)).unwrap();
+        }
+        let packed = Faces::load_over(&overlay, &vanilla.0);
+        assert_eq!(packed.size, 2);
+    }
+
+    #[test]
     fn cube_shader_validates() {
         let module = naga::front::wgsl::parse_str(include_str!("panorama.wgsl")).unwrap();
         naga::valid::Validator::new(
