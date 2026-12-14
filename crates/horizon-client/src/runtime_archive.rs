@@ -408,13 +408,14 @@ where
                 return Err("Тип записи ZIP не совпадает с файлом.".into());
             }
         }
-        expanded = expanded.saturating_add(entry.size());
-        if expanded > MAX_EXPANDED {
+        let next_expanded = expanded.saturating_add(entry.size());
+        if next_expanded > MAX_EXPANDED {
             return Err("Распакованный архив превышает лимит 12 ГБ.".into());
         }
         let path = destination.join(relative);
         if entry.is_dir() {
             fs::create_dir_all(&path).map_err(|e| format!("Создание папки: {e}"))?;
+            expanded = next_expanded;
             on_progress(expanded, total_expanded);
             continue;
         }
@@ -452,7 +453,7 @@ where
         output
             .sync_all()
             .map_err(|e| format!("Сохранение распакованного файла: {e}"))?;
-        expanded = expanded.saturating_add(copied);
+        expanded = next_expanded;
         on_progress(expanded, total_expanded);
     }
     on_progress(total_expanded, total_expanded);
