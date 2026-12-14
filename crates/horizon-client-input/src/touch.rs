@@ -550,8 +550,10 @@ impl TouchControls {
 
     /// A button is held (drawn highlighted).
     pub fn held(&self, button: TouchButton) -> bool {
-        self.editor_finger.is_some_and(|(_, selected)| selected == button)
-            || self.fingers
+        self.editor_finger
+            .is_some_and(|(_, selected)| selected == button)
+            || self
+                .fingers
                 .values()
                 .any(|r| matches!(r, Role::Button(b, _) if *b == button))
     }
@@ -676,7 +678,9 @@ impl TouchSettings {
     pub const SCALE: (f32, f32) = (0.75, 1.5);
 
     pub fn set_button_position(&mut self, button: TouchButton, x: f32, y: f32) {
-        if x.is_finite() && y.is_finite() { self.button_positions[button.index()] = Some([x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)]); }
+        if x.is_finite() && y.is_finite() {
+            self.button_positions[button.index()] = Some([x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)]);
+        }
     }
 
     pub fn reset_layout(&mut self) {
