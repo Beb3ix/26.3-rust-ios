@@ -15,13 +15,40 @@ pub struct Faces {
 
 impl Faces {
     pub fn load(root: &Path) -> Self {
-        Self::try_load(root).unwrap_or_else(|error| {
-            log::warn!("Horizon: title panorama unavailable ({error})");
-            Self {
-                size: 1,
-                pixels: [96, 110, 111, 255].repeat(6),
+        Self::load_over(root, root)
+    }
+
+    /// Load a pack's panorama, falling back to the vanilla resource root when
+    /// the selected pack is only an overlay and does not contain all six faces.
+    pub fn load_over(root: &Path, defaults: &Path) -> Self {
+        match Self::try_load(root) {
+            Ok(faces) => faces,
+            Err(pack_error) if root != defaults => match Self::try_load(defaults) {
+                Ok(faces) => {
+                    log::debug!(
+                        "Horizon: selected resource pack has no complete panorama; using vanilla ({pack_error})"
+                    );
+                    faces
+                }
+                Err(default_error) => {
+                    log::warn!(
+                        "Horizon: title panorama unavailable in pack ({pack_error}) and vanilla resources ({default_error})"
+                    );
+                    Self::fallback()
+                }
+            },
+            Err(error) => {
+                log::warn!("Horizon: title panorama unavailable ({error})");
+                Self::fallback()
             }
-        })
+        }
+    }
+
+    fn fallback() -> Self {
+        Self {
+            size: 1,
+            pixels: [96, 110, 111, 255].repeat(6),
+        }
     }
 
     fn try_load(root: &Path) -> Result<Self> {
