@@ -2153,6 +2153,58 @@ impl Loading {
                 index == selected,
             );
         }
+
+        // Keep account context available from every launcher page, like
+        // Pojav's account entry in the navigation shell.
+        if height >= 440.0 {
+            let footer_y = height - 92.0;
+            batch.fill(
+                atlas,
+                16.0,
+                footer_y,
+                drawer_width - 32.0,
+                1.0,
+                horizon_client::hud::rgba(65, 77, 96, 255),
+            );
+            let (account_label, account_kind) =
+                if let Some(account) = horizon_client::auth::current() {
+                    (account.name.clone(), "MICROSOFT")
+                } else {
+                    ("Офлайн-профиль".to_owned(), "ЛОКАЛЬНЫЙ АККАУНТ")
+                };
+            batch.fill(
+                atlas,
+                18.0,
+                footer_y + 16.0,
+                38.0,
+                38.0,
+                horizon_client::hud::rgba(39, 68, 105, 255),
+            );
+            batch.text(
+                atlas,
+                "●",
+                29.0,
+                footer_y + 41.0,
+                horizon_client::hud::rgba(130, 195, 255, 255),
+                true,
+            );
+            batch.text(
+                atlas,
+                &account_label.chars().take(22).collect::<String>(),
+                66.0,
+                footer_y + 31.0,
+                horizon_client::hud::rgba(245, 247, 252, 255),
+                true,
+            );
+            batch.text(
+                atlas,
+                account_kind,
+                66.0,
+                footer_y + 49.0,
+                horizon_client::hud::rgba(145, 158, 178, 255),
+                false,
+            );
+        }
     }
 
     fn draw_launcher_home(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
