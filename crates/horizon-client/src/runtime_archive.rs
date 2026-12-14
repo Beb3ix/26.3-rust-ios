@@ -10,10 +10,10 @@ use std::{
 };
 use zip::ZipArchive;
 
-const OWNER: &str = "Beb3ix";
-const REPOSITORY: &str = "26.3-rust-ios";
-const RELEASE_TAG: &str = "runtime-26.3";
-const ARCHIVE_ASSET: &str = "26.3.3.zip";
+// Immutable pinned URL: avoid the unauthenticated GitHub Releases API,
+// which can return HTTP 403 to mobile clients under API rate limiting.
+const ARCHIVE_URL: &str =
+    "https://github.com/Beb3ix/26.3-rust-ios/releases/download/runtime-26.3/26.3.3.zip";
 const ARCHIVE_SIZE: u64 = 895_192_012;
 const ARCHIVE_SHA256: &str =
     "472e8a9c0be17ffc1deb37181890feb76b342078f442a146a48558634ac394b2";
@@ -51,42 +51,7 @@ pub fn install_pinned_github_release_resources_with_progress<F>(
 where
     F: FnMut(u64, u64),
 {
-    let api = format!(
-        "https://api.github.com/repos/{OWNER}/{REPOSITORY}/releases/tags/{RELEASE_TAG}"
-    );
-    let response = ureq::get(&api)
-        .set("Accept", "application/vnd.github+json")
-        .set("User-Agent", "Horizon-Launcher-iOS")
-        .call()
-        .map_err(|e| format!("Не удалось получить релиз ресурсов: {e}"))?;
-    let mut metadata = Vec::new();
-    response
-        .into_reader()
-        .take(1024 * 1024 + 1)
-        .read_to_end(&mut metadata)
-        .map_err(|e| format!("Не удалось прочитать релиз: {e}"))?;
-    if metadata.len() > 1024 * 1024 {
-        return Err("Метаданные релиза слишком велики.".into());
-    }
-    let release: Release = serde_json::from_slice(&metadata)
-        .map_err(|e| format!("Некорректные метаданные GitHub Release: {e}"))?;
-    let mut matches = release.assets.iter().filter(|a| a.name == ARCHIVE_ASSET);
-    let asset = matches
-        .next()
-        .ok_or_else(|| format!("В релизе отсутствует {ARCHIVE_ASSET}."))?;
-    if matches.next().is_some() {
-        return Err("В релизе обнаружены дубликаты архива ресурсов.".into());
-    }
-    let expected_prefix = format!(
-        "https://github.com/{OWNER}/{REPOSITORY}/releases/download/{RELEASE_TAG}/"
-    );
-    if !asset.browser_download_url.starts_with(&expected_prefix)
-        || asset.size != ARCHIVE_SIZE
-        || ARCHIVE_SIZE > MAX_ARCHIVE
-    {
-        return Err("Архив в GitHub Release не совпадает с закреплённой версией.".into());
-    }
-    install_archive(&asset.browser_download_url, data_dir.as_ref(), on_progress)
+    install_archive(ARCHIVE_URL, data_dir.as_ref(), on_progress)
 }
 
 fn install_archive<F>(url: &str, data_dir: &Path, mut on_progress: F) -> Result<u64, String>
