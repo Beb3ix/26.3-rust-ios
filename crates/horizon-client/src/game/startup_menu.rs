@@ -584,9 +584,9 @@ pub(super) fn spawn_loader(
         .name("resource-loader".into())
         .spawn(move || {
             let mut pack_error = None;
-            // This worker is started only after the player presses Play in the
-            // launcher. Keep the already-visible launcher UI on screen while the
-            // first-run archive is downloaded and verified.
+            // On iOS this worker starts only after the player presses Play.
+            // Keep the already-visible launcher UI on screen while the first-run
+            // archive is downloaded and verified. Desktop startup remains unchanged.
             #[cfg(target_os = "ios")]
             if let Err(error) =
                 super::ensure_ios_runtime_resources_with_progress(&vanilla_root, Some(&progress))
