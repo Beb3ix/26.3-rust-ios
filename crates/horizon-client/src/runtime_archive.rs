@@ -51,13 +51,20 @@ pub fn install_pinned_github_release_resources(data_dir: impl AsRef<Path>) -> Re
     install_pinned_github_release_resources_with_progress(data_dir, |_, _| {})
 }
 
-/// Same pinned installer with byte-level download progress for the launcher UI.
+/// The current stage reported by the pinned resource installer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InstallStage {
+    Download,
+    Extract,
+}
+
+/// Same pinned installer with byte-level download and extraction progress for the launcher UI.
 pub fn install_pinned_github_release_resources_with_progress<F>(
     data_dir: impl AsRef<Path>,
     on_progress: F,
 ) -> Result<u64, String>
 where
-    F: FnMut(u64, u64),
+    F: FnMut(InstallStage, u64, u64),
 {
     let _guard = try_acquire_install_lock(&INSTALL_LOCK)?;
     install_archive(ARCHIVE_URL, data_dir.as_ref(), on_progress)
@@ -88,10 +95,14 @@ where
     let backup = root.join(format!(".horizon-resources-{id}.backup"));
 
     let result = (|| {
-        download_archive(url, &zip_path, &mut on_progress)?;
+        download_archive(url, &zip_path, &mut |done, total| {
+            on_progress(InstallStage::Download, done, total);
+        })?;
 
         fs::create_dir(&stage).map_err(|e| format!("Подготовка распаковки: {e}"))?;
-        extract_safely(&zip_path, &stage)?;
+        extract_safely_with_progress(&zip_path, &stage, |done, total| {
+            on_progress(InstallStage::Extract, done, total);
+        })?;
         let resource_root = find_resource_root(&stage)?;
         if fs::symlink_metadata(&target).is_ok_and(|m| m.file_type().is_symlink()) {
             return Err("Папка resources является символической ссылкой.".into());
@@ -338,14 +349,32 @@ fn find_resource_root(stage: &Path) -> Result<PathBuf, String> {
 }
 
 fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
+    extract_safely_with_progress(zip_path, destination, |_, _| {})
+}
+
+fn extract_safely_with_progress<F>(
+    zip_path: &Path,
+    destination: &Path,
+    mut on_progress: F,
+) -> Result<(), String>
+where
+    F: FnMut(u64, u64),
+{
     let file = File::open(zip_path).map_err(|e| format!("Открытие ZIP: {e}"))?;
     let mut archive = ZipArchive::new(file).map_err(|e| format!("Повреждённый ZIP: {e}"))?;
     if archive.is_empty() || archive.len() > MAX_ENTRIES {
         return Err("Недопустимое количество файлов в ZIP.".into());
     }
+    let total_expanded = (0..archive.len()).try_fold(0u64, |total, index| {
+        let entry = archive
+            .by_index(index)
+            .map_err(|e| format!("Чтение ZIP: {e}"))?;
+        Ok::<u64, String>(total.saturating_add(entry.size()))
+    })?;
     let mut seen = HashSet::new();
     let mut expanded = 0u64;
     let mut buffer = [0u8; 64 * 1024];
+    on_progress(0, total_expanded);
     for index in 0..archive.len() {
         let mut entry = archive
             .by_index(index)
@@ -386,6 +415,7 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
         let path = destination.join(relative);
         if entry.is_dir() {
             fs::create_dir_all(&path).map_err(|e| format!("Создание папки: {e}"))?;
+            on_progress(expanded, total_expanded);
             continue;
         }
         fs::create_dir_all(path.parent().ok_or("У файла ZIP нет родительской папки.")?)
@@ -396,6 +426,7 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
             .open(&path)
             .map_err(|e| format!("Создание файла {}: {e}", path.display()))?;
         let mut copied = 0u64;
+        let mut last_reported = 0u64;
         loop {
             let count = entry
                 .read(&mut buffer)
@@ -410,6 +441,10 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
             output
                 .write_all(&buffer[..count])
                 .map_err(|e| format!("Запись распакованного файла: {e}"))?;
+            if copied.saturating_sub(last_reported) >= 1024 * 1024 {
+                on_progress(expanded.saturating_add(copied), total_expanded);
+                last_reported = copied;
+            }
         }
         if copied != entry.size() {
             return Err("Размер распакованного файла не совпадает.".into());
@@ -417,7 +452,10 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
         output
             .sync_all()
             .map_err(|e| format!("Сохранение распакованного файла: {e}"))?;
+        expanded = expanded.saturating_add(copied);
+        on_progress(expanded, total_expanded);
     }
+    on_progress(total_expanded, total_expanded);
     Ok(())
 }
 
