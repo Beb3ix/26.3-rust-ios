@@ -626,6 +626,7 @@ pub(super) fn spawn_loader(
 impl Loading {
     /// Start the core game-resource stage only after an explicit Play action.
     /// The launcher remains visible and usable until the game data is ready.
+    #[cfg(target_os = "ios")]
     pub(super) fn start_game_resources(&mut self) -> Result<()> {
         if self.game_loading_started {
             return Ok(());
@@ -1697,7 +1698,12 @@ impl Loading {
                             Some("Подождите, игровые ресурсы загружаются.".into());
                     } else {
                         self.menu.profile_error = None;
+                        #[cfg(target_os = "ios")]
                         self.start_game_resources()?;
+                        #[cfg(not(target_os = "ios"))]
+                        {
+                            self.menu.profiles_open = false;
+                        }
                     }
                 } else if self.menu.cursor.1 >= builds_y && self.menu.cursor.1 <= builds_y + 48.0 {
                     self.menu.launcher_page = LauncherPage::Builds;
