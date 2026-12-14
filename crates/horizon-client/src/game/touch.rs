@@ -492,14 +492,7 @@ impl Game<'_> {
             );
             let done = layout.editor_done();
             tile(batch, atlas, done, false);
-            batch.text(
-                atlas,
-                "OK",
-                done.x + 7.0,
-                done.y + 5.0,
-                white(),
-                true,
-            );
+            batch.text(atlas, "OK", done.x + 7.0, done.y + 5.0, white(), true);
         }
         // The joystick: a rounded square base and a square knob, as Bedrock draws it.
         let (origin, tilt) = controls
