@@ -346,9 +346,9 @@ impl Options {
     }
 
     fn player_name_in(&self, game_dir: &std::path::Path) -> String {
-        self.player_name.clone().unwrap_or_else(|| {
-            horizon_client::offline_name::load_or_create(game_dir)
-        })
+        self.player_name
+            .clone()
+            .unwrap_or_else(|| horizon_client::offline_name::load_or_create(game_dir))
     }
     fn read() -> Result<Option<Self>> {
         let sibling = std::env::current_exe()?
@@ -1335,7 +1335,10 @@ impl UiResources {
             size: 1,
             pixels: [12, 16, 24, 255].repeat(6),
         };
-        Ok(Self { atlas, panorama: Arc::new(panorama) })
+        Ok(Self {
+            atlas,
+            panorama: Arc::new(panorama),
+        })
     }
 
     /// From a resource root layering packs over `defaults`, the game's own
@@ -14579,7 +14582,8 @@ impl Progress {
         }
     }
     fn set(&self, stage: u32) {
-        self.download_milli_percent.store(u32::MAX, Ordering::Relaxed);
+        self.download_milli_percent
+            .store(u32::MAX, Ordering::Relaxed);
         self.value.store(stage, Ordering::Relaxed);
     }
     /// Publish first-run archive download progress to the existing loading UI.
@@ -14588,9 +14592,14 @@ impl Progress {
         let progress = if total == 0 {
             0
         } else {
-            downloaded.saturating_mul(1000).checked_div(total).unwrap_or(0).min(1000) as u32
+            downloaded
+                .saturating_mul(1000)
+                .checked_div(total)
+                .unwrap_or(0)
+                .min(1000) as u32
         };
-        self.download_milli_percent.store(progress, Ordering::Relaxed);
+        self.download_milli_percent
+            .store(progress, Ordering::Relaxed);
     }
     fn fraction(&self) -> f32 {
         let download = self.download_milli_percent.load(Ordering::Relaxed);
@@ -15837,7 +15846,12 @@ fn run_loading(
     let (receiver, loader) = startup_menu::spawn_launcher_loader(&vanilla_root)?;
     #[cfg(not(target_os = "ios"))]
     let (receiver, loader) = startup_menu::spawn_loader(
-        &options, &settings, &vanilla_root, &game_dir, started, &progress,
+        &options,
+        &settings,
+        &vanilla_root,
+        &game_dir,
+        started,
+        &progress,
     )?;
     let loading = Loading {
         window: None,
@@ -15910,17 +15924,18 @@ fn ensure_ios_runtime_resources_with_progress(
     }
 
     log::info!("Horizon: prepared resources are missing; installing the pinned runtime archive");
-    let result = horizon_client::runtime_archive::install_pinned_github_release_resources_with_progress(
-        data_dir,
-        |downloaded, total| {
-            if let Some(progress) = progress {
-                progress.set_download(downloaded, total);
-            }
-        },
-    )
-    .map_err(|error| -> Box<dyn std::error::Error> {
-        format!("Не удалось автоматически установить игровые ресурсы: {error}").into()
-    });
+    let result =
+        horizon_client::runtime_archive::install_pinned_github_release_resources_with_progress(
+            data_dir,
+            |downloaded, total| {
+                if let Some(progress) = progress {
+                    progress.set_download(downloaded, total);
+                }
+            },
+        )
+        .map_err(|error| -> Box<dyn std::error::Error> {
+            format!("Не удалось автоматически установить игровые ресурсы: {error}").into()
+        });
     if let Some(progress) = progress {
         progress.set(0);
     }
@@ -16072,7 +16087,10 @@ mod startup_cpu_tests {
         assert!(ui.atlas.width > 0 && ui.atlas.height > 0);
         assert!(ui.atlas.sprites.contains_key("horizon/white"));
         let glyph = ui.atlas.font.glyph('H');
-        assert!(glyph.rect.is_some(), "embedded launcher font must rasterize glyphs");
+        assert!(
+            glyph.rect.is_some(),
+            "embedded launcher font must rasterize glyphs"
+        );
         assert!(glyph.advance > 0.0);
         assert_eq!(ui.panorama.size, 1);
     }
