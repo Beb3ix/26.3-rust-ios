@@ -28,7 +28,11 @@ enum ProfileNameMode {
 }
 
 enum ResourceInstallMessage {
-    Progress { downloaded: u64, total: u64 },
+    Progress {
+        stage: horizon_client::runtime_archive::InstallStage,
+        completed: u64,
+        total: u64,
+    },
     Finished(std::result::Result<u64, String>),
 }
 
@@ -218,8 +222,12 @@ impl StartupMenu {
             let progress_sender = sender.clone();
             let result = horizon_client::runtime_archive::install_pinned_github_release_resources_with_progress(
                 resources_parent,
-                move |downloaded, total| {
-                    let _ = progress_sender.send(ResourceInstallMessage::Progress { downloaded, total });
+                move |stage, completed, total| {
+                    let _ = progress_sender.send(ResourceInstallMessage::Progress {
+                        stage,
+                        completed,
+                        total,
+                    });
                 },
             );
             let _ = sender.send(ResourceInstallMessage::Finished(result));
@@ -240,23 +248,29 @@ impl StartupMenu {
         if let Some(receiver) = self.resource_install.as_ref() {
             loop {
                 match receiver.try_recv() {
-                    Ok(ResourceInstallMessage::Progress { downloaded, total }) => {
-                        if total > 0 && downloaded >= total {
-                            self.resource_install_status =
-                                Some("Архив загружен · проверка SHA-256 и распаковка…".into());
+                    Ok(ResourceInstallMessage::Progress {
+                        stage,
+                        completed,
+                        total,
+                    }) => {
+                        let mib = 1024.0 * 1024.0;
+                        let percent = if total == 0 {
+                            100.0
                         } else {
-                            let mib = 1024.0 * 1024.0;
-                            let percent = if total == 0 {
-                                0.0
-                            } else {
-                                downloaded as f64 * 100.0 / total as f64
-                            };
-                            self.resource_install_status = Some(format!(
+                            completed as f64 * 100.0 / total as f64
+                        };
+                        self.resource_install_status = Some(match stage {
+                            horizon_client::runtime_archive::InstallStage::Download => format!(
                                 "Загрузка ресурсов: {percent:.1}% · {:.0}/{:.0} МБ",
-                                downloaded as f64 / mib,
+                                completed as f64 / mib,
                                 total as f64 / mib,
-                            ));
-                        }
+                            ),
+                            horizon_client::runtime_archive::InstallStage::Extract => format!(
+                                "Распаковка ресурсов: {percent:.1}% · {:.0}/{:.0} МБ",
+                                completed as f64 / mib,
+                                total as f64 / mib,
+                            ),
+                        });
                     }
                     Ok(ResourceInstallMessage::Finished(result)) => {
                         finished = Some(result);
