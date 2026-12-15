@@ -3386,7 +3386,7 @@ impl Loading {
                 false,
             );
         }
-        if self.menu.local_mods.len() > visible.max(1) {
+        if self.menu.profile_error.is_none() && self.menu.local_mods.len() > visible.max(1) {
             let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
             batch.text(
                 atlas,
@@ -3545,7 +3545,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &profile.name,
+                &profile.name.chars().take(24).collect::<String>(),
                 left + 58.0,
                 y + 23.0,
                 horizon_client::hud::rgba(245, 247, 252, 255),
