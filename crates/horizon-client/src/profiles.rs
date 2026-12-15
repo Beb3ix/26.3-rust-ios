@@ -355,9 +355,9 @@ impl ProfileStore {
                     match fs::symlink_metadata(&target) {
                         Ok(existing) if existing.file_type().is_symlink() || !existing.is_dir() => {
                             return Err(format!(
-                "Refusing to copy into unsafe destination {}.",
-                target.display()
-            ));
+                                "Refusing to copy into unsafe destination {}.",
+                                target.display()
+                            ));
                         }
                         Ok(_) => {}
                         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -480,11 +480,6 @@ impl ProfileStore {
         self.update(&profile)?;
         Ok(profile)
     }
-}
-
-fn directory_is_empty(path: &Path) -> Result<bool, String> {
-    let mut entries = fs::read_dir(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(entries.next().is_none())
 }
 
 /// Copy regular files and directories only; do not follow symbolic links
