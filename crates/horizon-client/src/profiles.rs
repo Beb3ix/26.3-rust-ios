@@ -324,7 +324,10 @@ impl ProfileStore {
                 Ok(metadata) if metadata.is_file() => {
                     match fs::symlink_metadata(&target) {
                         Ok(existing) if existing.file_type().is_symlink() => {
-                            return Err(format!("Refusing to write through symbolic link {}.", target.display()));
+                            return Err(format!(
+                                "Refusing to write through symbolic link {}.",
+                                target.display()
+                            ));
                         }
                         Ok(_) => continue,
                         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -352,9 +355,9 @@ impl ProfileStore {
                     match fs::symlink_metadata(&target) {
                         Ok(existing) if existing.file_type().is_symlink() || !existing.is_dir() => {
                             return Err(format!(
-                                "Refusing to copy into unsafe destination {}.",
-                                target.display()
-                            ));
+                "Refusing to copy into unsafe destination {}.",
+                target.display()
+            ));
                         }
                         Ok(_) if !directory_is_empty(&target)? => continue,
                         Ok(_) => {}
