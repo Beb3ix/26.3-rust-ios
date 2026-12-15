@@ -355,9 +355,9 @@ impl ProfileStore {
                     match fs::symlink_metadata(&target) {
                         Ok(existing) if existing.file_type().is_symlink() || !existing.is_dir() => {
                             return Err(format!(
-                                "Refusing to copy into unsafe destination {}.",
-                                target.display()
-                            ));
+                "Refusing to copy into unsafe destination {}.",
+                target.display()
+            ));
                         }
                         Ok(_) => {}
                         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -501,8 +501,8 @@ fn copy_legacy_file(source: &Path, target: &Path) -> Result<(), String> {
     {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            let existing = fs::symlink_metadata(target)
-                .map_err(|e| format!("{}: {e}", target.display()))?;
+            let existing =
+                fs::symlink_metadata(target).map_err(|e| format!("{}: {e}", target.display()))?;
             if existing.file_type().is_symlink() || !existing.is_file() {
                 return Err(format!(
                     "Refusing to copy into unsafe destination {}.",
@@ -915,11 +915,7 @@ mod tests {
         // A retry must merge files that were absent on the first attempt without
         // replacing data already present in the profile.
         fs::create_dir_all(temp.0.join("saves/NewWorld")).unwrap();
-        fs::write(
-            temp.0.join("saves/NewWorld/level.dat"),
-            "new legacy world",
-        )
-        .unwrap();
+        fs::write(temp.0.join("saves/NewWorld/level.dat"), "new legacy world").unwrap();
         let resumed = store.migrate_legacy_data(&profile.id).unwrap();
         assert!(resumed.contains(&"saves".to_owned()));
         assert_eq!(
