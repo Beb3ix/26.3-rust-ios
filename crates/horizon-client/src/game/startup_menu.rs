@@ -60,7 +60,19 @@ fn launcher_home_profile_card_height(height: f32) -> f32 {
 }
 
 fn launcher_build_actions_y(height: f32) -> f32 {
-    height - 52.0 - 12.0
+    if height < 500.0 {
+        height - 58.0 - 12.0 - 52.0
+    } else {
+        height - 52.0 - 12.0
+    }
+}
+
+fn launcher_profile_visible_rows(height: f32, has_status: bool) -> usize {
+    let list_top = 112.0;
+    let card_step = 64.0 + 8.0;
+    let status_space = if has_status { 24.0 } else { 0.0 };
+    ((launcher_build_actions_y(height) - list_top - 8.0 - status_space).max(0.0) / card_step)
+        .floor() as usize
 }
 
 fn launcher_mod_detail_button_y(height: f32) -> f32 {
@@ -1866,7 +1878,9 @@ impl Loading {
         let card_height = 64.0;
         let card_gap = 8.0;
         if self.menu.launcher_page == LauncherPage::Builds && self.menu.cursor.1 >= list_top {
-            let visible = ((height - 187.0).max(0.0) / (card_height + card_gap)).floor() as usize;
+            let has_status =
+                self.menu.profile_error.is_some() && self.menu.profile_name_edit.is_none();
+            let visible = launcher_profile_visible_rows(height, has_status);
             let row = ((self.menu.cursor.1 - list_top) / (card_height + card_gap)).floor() as usize;
             let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
             let index = self.menu.profile_scroll.min(max_scroll) + row;
@@ -3447,7 +3461,8 @@ impl Loading {
         let card_height = 64.0;
         let card_gap = 8.0;
         let list_top = 112.0;
-        let visible = ((height - 187.0).max(0.0) / (card_height + card_gap)).floor() as usize;
+        let has_status = self.menu.profile_error.is_some() && self.menu.profile_name_edit.is_none();
+        let visible = launcher_profile_visible_rows(height, has_status);
         let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
         let scroll = self.menu.profile_scroll.min(max_scroll);
         for (index, profile) in self
@@ -3556,7 +3571,7 @@ impl Loading {
                 atlas,
                 error,
                 left,
-                height - 132.0,
+                launcher_build_actions_y(height) - 18.0,
                 horizon_client::hud::rgba(255, 125, 125, 255),
                 false,
             );
@@ -3924,6 +3939,16 @@ mod tests {
 
             let profile_actions_y = launcher_build_actions_y(height);
             assert!(profile_actions_y + 52.0 <= navigation_top - 12.0);
+            for has_status in [false, true] {
+                let rows = launcher_profile_visible_rows(height, has_status);
+                assert!(rows >= 1);
+                let last_row_bottom = 112.0 + (rows - 1) as f32 * 72.0 + 64.0;
+                let status_space = if has_status { 24.0 } else { 0.0 };
+                assert!(
+                    last_row_bottom + 8.0 + status_space <= profile_actions_y,
+                    "profile rows and status must stay above action buttons"
+                );
+            }
 
             let mod_detail_button_y = launcher_mod_detail_button_y(height);
             assert!(mod_detail_button_y + 42.0 <= navigation_top - 12.0);
