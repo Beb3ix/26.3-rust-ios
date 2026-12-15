@@ -3550,11 +3550,7 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    &launcher_clip_text_to_width(
-                        atlas,
-                        "УСТАНОВИТЬ РЕСУРСЫ",
-                        content_width - 44.0,
-                    ),
+                    &launcher_clip_text_to_width(atlas, "УСТАНОВИТЬ РЕСУРСЫ", content_width - 44.0),
                     left + 22.0,
                     resources_button_y + 20.0,
                     horizon_client::hud::rgba(255, 255, 255, 255),
@@ -3562,11 +3558,7 @@ impl Loading {
                 );
                 if height >= 500.0 {
                     if let Some(status) = &self.menu.resource_install_status {
-                        let status = launcher_clip_text_to_width(
-                            atlas,
-                            status,
-                            content_width,
-                        );
+                        let status = launcher_clip_text_to_width(atlas, status, content_width);
                         batch.text(
                             atlas,
                             &status,
