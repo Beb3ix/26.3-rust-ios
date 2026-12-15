@@ -4038,8 +4038,7 @@ mod tests {
     #[test]
     fn offline_account_card_does_not_overlap_microsoft_section() {
         for height in [375.0, 390.0, 430.0, 667.0, 844.0] {
-            let (card_height, _, button_y, button_height) =
-                launcher_offline_account_layout(height);
+            let (card_height, _, button_y, button_height) = launcher_offline_account_layout(height);
             let (section_y, _, _, _) = launcher_account_layout(height);
             assert!(78.0 + card_height <= section_y - 20.0);
             assert!(button_y >= 78.0);
