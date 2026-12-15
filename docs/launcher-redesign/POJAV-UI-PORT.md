@@ -223,3 +223,11 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Home-shell and navigation-drawer account chips now use a shared truncation helper that appends an ellipsis when a long identity does not fit.
 - Added regression coverage for short labels, long Latin labels, Cyrillic labels and empty labels.
 - This keeps the account identity legible without changing authentication state, account selection or navigation hitboxes.
+
+
+### Home status text fit — 2026-12-15
+
+- Replaced fixed character truncation for resource-install status messages with a width-aware budget for compact, medium and wide launcher cards.
+- Added ellipsis when a status message exceeds the available budget, preventing raw truncation mid-word/line from looking like a broken label.
+- Added regression coverage for all width tiers and the ellipsis behavior.
+- Rendering-only change: resource installation, progress reporting and Play action behavior are unchanged.
