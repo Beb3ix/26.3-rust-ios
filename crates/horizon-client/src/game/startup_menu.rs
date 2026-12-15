@@ -137,6 +137,15 @@ fn launcher_builds_subtitle(count: usize, width: f32) -> String {
     }
 }
 
+/// Clamp the first visible profile to the last complete page.
+fn launcher_profile_scroll_limit(total: usize, visible: usize, scroll: usize) -> usize {
+    scroll.min(total.saturating_sub(visible.max(1)))
+}
+
+fn launcher_profile_name_character_limit(mode: ProfileNameMode) -> usize {
+    if mode == ProfileNameMode::OfflineName { 16 } else { 48 }
+}
+
 
 /// Shared profile-name editor geometry. Keep the dialog, keyboard focus target,
 /// and action hitboxes aligned across compact landscape and portrait layouts.
@@ -1325,7 +1334,7 @@ impl Loading {
                     let has_status =
                         self.menu.profile_error.is_some() && self.menu.profile_name_edit.is_none();
                     let visible = launcher_profile_visible_rows(batch.height, has_status);
-                    let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
+                    let max_scroll = launcher_profile_scroll_limit(self.menu.profiles.len(), visible, usize::MAX);
                     if amount > 0.0 {
                         self.menu.profile_scroll = self
                             .menu
@@ -2034,8 +2043,7 @@ impl Loading {
             let has_status =
                 self.menu.profile_error.is_some() && self.menu.profile_name_edit.is_none();
             let visible = launcher_profile_visible_rows(height, has_status);
-            let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
-            let scroll = self.menu.profile_scroll.min(max_scroll);
+            let scroll = launcher_profile_scroll_limit(self.menu.profiles.len(), visible, self.menu.profile_scroll);
             let index = launcher_profile_row_index(
                 self.menu.cursor.1,
                 scroll,
@@ -3945,9 +3953,13 @@ impl Loading {
         if self.menu.profile_name_edit.is_none()
             && let Some(error) = &self.menu.profile_error
         {
+            let error = error
+                .chars()
+                .take(if content_width < 360.0 { 32 } else { 54 })
+                .collect::<String>();
             batch.text(
                 atlas,
-                error,
+                &error,
                 left,
                 launcher_build_actions_y(height) - 18.0,
                 horizon_client::hud::rgba(255, 125, 125, 255),
@@ -4169,14 +4181,16 @@ impl Loading {
                     false,
                 );
             } else {
+                let limit = launcher_profile_name_character_limit(self.menu.profile_name_mode);
+                let count = name.chars().count();
                 let hint = if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
-                    "1–16 символов"
+                    format!("{count}/{limit} символов · латиница и цифры")
                 } else {
-                    "Введите название"
+                    format!("{count}/{limit} символов · введите название")
                 };
                 batch.text(
                     atlas,
-                    hint,
+                    &hint,
                     dialog_x + 14.0,
                     dialog_y + 82.0,
                     horizon_client::hud::rgba(155, 166, 184, 255),
@@ -4441,6 +4455,23 @@ mod tests {
                 ((mod_detail_button_y - 24.0 - 142.0).max(0.0) / 12.0).floor() as usize
             );
         }
+    }
+
+    #[test]
+    fn profile_scroll_is_clamped_to_a_complete_visible_page() {
+        assert_eq!(launcher_profile_scroll_limit(0, 3, 10), 0);
+        assert_eq!(launcher_profile_scroll_limit(2, 3, 1), 0);
+        assert_eq!(launcher_profile_scroll_limit(10, 3, 4), 4);
+        assert_eq!(launcher_profile_scroll_limit(10, 3, 99), 7);
+        assert_eq!(launcher_profile_scroll_limit(10, 0, 99), 9);
+    }
+
+    #[test]
+    fn profile_editor_character_limits_match_account_and_build_modes() {
+        assert_eq!(launcher_profile_name_character_limit(ProfileNameMode::OfflineName), 16);
+        assert_eq!(launcher_profile_name_character_limit(ProfileNameMode::Create), 48);
+        assert_eq!(launcher_profile_name_character_limit(ProfileNameMode::Rename), 48);
+        assert_eq!(launcher_profile_name_character_limit(ProfileNameMode::Duplicate), 48);
     }
 
     #[test]
