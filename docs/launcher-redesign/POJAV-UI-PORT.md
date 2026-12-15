@@ -254,3 +254,11 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Added distinct neutral, rename, destructive-delete and launch color hierarchies; the disabled state uses a muted neutral gradient.
 - Preserved the four-column layout, button bounds, text baselines, spacing and pointer hit-testing.
 - No profile operation, deletion confirmation or game launch behavior changed.
+
+
+### Build-card metadata hierarchy — 2026-12-15
+
+- Replaced the verbose build-version subtitle with a compact two-part metadata row: a subdued MINECRAFT label and a dedicated version chip.
+- The version chip measures its rendered label, caps its width for compact devices, and clips unusually long version strings rather than expanding the card.
+- Preserved the profile row height, selected-state badge, card spacing and touch target geometry.
+- This is a presentation-only change; profile version values, storage layout and launch selection are unchanged.
