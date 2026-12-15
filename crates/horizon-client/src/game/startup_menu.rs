@@ -226,7 +226,10 @@ fn launcher_profile_summary(profile: &InstanceProfile, width: f32) -> String {
     } else if width < 440.0 {
         format!("HORIZON RUST · {enabled}/{mods} MODS")
     } else {
-        format!("HORIZON IOS · MC {} · {enabled}/{mods} MODS", profile.minecraft_version)
+        format!(
+            "HORIZON IOS · MC {} · {enabled}/{mods} MODS",
+            profile.minecraft_version
+        )
     }
 }
 
@@ -2794,7 +2797,11 @@ impl Loading {
         );
         batch.text(
             atlas,
-            &launcher_clip_text_to_width(atlas, "MINECRAFT 26.3 · RUST EDITION", content_width - 32.0),
+            &launcher_clip_text_to_width(
+                atlas,
+                "MINECRAFT 26.3 · RUST EDITION",
+                content_width - 32.0,
+            ),
             left + 16.0,
             76.0,
             horizon_client::hud::rgba(145, 158, 178, 255),
@@ -3621,7 +3628,13 @@ impl Loading {
                         let y = game_card_y + 48.0 + row as f32 * 30.0;
                         let color = horizon_client::hud::rgba(53, 105, 157, 255);
                         launcher_draw_button(
-                            batch, atlas, x, y, tile_width, 26.0, *color,
+                            batch,
+                            atlas,
+                            x,
+                            y,
+                            tile_width,
+                            26.0,
+                            *color,
                             horizon_client::hud::rgba(35, 69, 106, 255),
                         );
                         batch.text(
@@ -3634,25 +3647,41 @@ impl Loading {
                         );
                     }
                     launcher_draw_button(
-                        batch, atlas, left + 10.0, game_button_y, content_width - 20.0, 28.0,
+                        batch,
+                        atlas,
+                        left + 10.0,
+                        game_button_y,
+                        content_width - 20.0,
+                        28.0,
                         horizon_client::hud::rgba(41, 79, 111, 255),
                         horizon_client::hud::rgba(29, 55, 79, 255),
                     );
                     batch.text(
-                        atlas, "ВСЕ НАСТРОЙКИ MINECRAFT",
-                        left + 22.0, game_button_y + 19.0,
-                        horizon_client::hud::rgba(255, 255, 255, 255), true,
+                        atlas,
+                        "ВСЕ НАСТРОЙКИ MINECRAFT",
+                        left + 22.0,
+                        game_button_y + 19.0,
+                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        true,
                     );
                 } else {
                     launcher_draw_button(
-                        batch, atlas, left + 10.0, game_button_y, content_width - 20.0, 30.0,
+                        batch,
+                        atlas,
+                        left + 10.0,
+                        game_button_y,
+                        content_width - 20.0,
+                        30.0,
                         horizon_client::hud::rgba(53, 105, 157, 255),
                         horizon_client::hud::rgba(35, 69, 106, 255),
                     );
                     batch.text(
-                        atlas, "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT",
-                        left + 22.0, game_button_y + 20.0,
-                        horizon_client::hud::rgba(255, 255, 255, 255), true,
+                        atlas,
+                        "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT",
+                        left + 22.0,
+                        game_button_y + 20.0,
+                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        true,
                     );
                 }
 
@@ -3667,7 +3696,11 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    &launcher_clip_text_to_width(atlas, "ИГРОВЫЕ РЕСУРСЫ · 26.3", content_width - 28.0),
+                    &launcher_clip_text_to_width(
+                        atlas,
+                        "ИГРОВЫЕ РЕСУРСЫ · 26.3",
+                        content_width - 28.0,
+                    ),
                     left + 14.0,
                     resources_card_y + 24.0,
                     horizon_client::hud::rgba(130, 220, 170, 255),
@@ -4882,7 +4915,13 @@ mod tests {
             Some(9)
         );
         assert_eq!(
-            launcher_settings_category_index(first_left + tile_width + 4.0, top + 2.0, left, width, top),
+            launcher_settings_category_index(
+                first_left + tile_width + 4.0,
+                top + 2.0,
+                left,
+                width,
+                top
+            ),
             None,
             "the horizontal gap must not activate either tile"
         );
