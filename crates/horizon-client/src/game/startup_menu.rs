@@ -2479,13 +2479,9 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                if account_kind == "MICROSOFT" {
-                    "ОТКРЫТЬ АККАУНТ · MICROSOFT"
-                } else {
-                    "ОТКРЫТЬ АККАУНТ · ЛОКАЛЬНЫЙ"
-                },
+                account_kind,
                 66.0,
-                footer_y + 49.0,
+                footer_y + 63.0,
                 horizon_client::hud::rgba(145, 158, 178, 255),
                 false,
             );
