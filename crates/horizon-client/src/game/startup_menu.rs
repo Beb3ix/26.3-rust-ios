@@ -3977,10 +3977,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &launcher_clip_label(
-                    &profile.name,
-                    launcher_profile_name_limit(content_width),
-                ),
+                &launcher_clip_label(&profile.name, launcher_profile_name_limit(content_width)),
                 left + 58.0,
                 y + 23.0,
                 horizon_client::hud::rgba(245, 247, 252, 255),
