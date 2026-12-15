@@ -1,6 +1,6 @@
-# PojavLauncher iOS UI port
+# PojavLauncher / Amethyst iOS UI port
 
-This document tracks the direct-source UI port requested for Horizon. It is not a plan to copy Pojav's game/runtime implementation.
+This document tracks the UI reference and port into Horizon. Pojav and Amethyst are UIKit references; Horizon remains a Rust/wgpu launcher and does not import their Java game runtime.
 
 ## Upstream source and license
 
@@ -44,3 +44,37 @@ The port therefore reuses/adapts only the UI implementation patterns and self-co
 - Mark every copied/adapted source file with its upstream path, copyright notice and GPL-3.0 license header.
 - Add the complete upstream GPL-3.0 license text before adding any copied source files.
 - Build and run the iOS target after each UI integration stage; a Rust-only host test is not a substitute for an iPhone layout check.
+
+
+## Amethyst source review
+
+- Upstream: https://github.com/AngelAuraMC/Amethyst-iOS
+- The user-provided source archive was inspected. Its embedded Git revision was not available, so this review is attributed to the supplied source snapshot rather than an invented commit hash.
+- Upstream license: GNU General Public License v3.0 (GPL-3.0).
+- The archive contains the UIKit implementation files listed below. The source is Objective-C/UIKit and is not directly linkable into Horizon's Rust/wgpu renderer.
+
+| Amethyst source | Observed UI pattern | Horizon port target |
+|---|---|---|
+| `Natives/LauncherSplitViewController.m` | Switches between overlay sidebar in portrait and tiled split view in landscape; honors hidden-sidebar preference | Adaptive navigation shell |
+| `Natives/LauncherMenuViewController.m` | Table-driven destinations, selected-row state, account shortcut and status toolbar | Navigation drawer and account shortcut |
+| `Natives/LauncherProfilesViewController.m` | Inset-grouped table, separate instance/profile sections, create menu, profile subtitle and swipe deletion | Builds list and profile actions |
+| `Natives/LauncherProfileEditorViewController.m` | Grouped editor sections, text fields, version picker and Done/Close actions | Build editor |
+| `Natives/AccountListViewController.m` | Account rows with username/type/avatar, add-account row, selection and swipe deletion | Account manager |
+| `Natives/LauncherPreferencesViewController.m` | Grouped preferences and detail navigation | Settings |
+
+### Porting rules
+
+1. Reproduce the screen hierarchy, navigation behavior, grouped lists, editor flows and interaction patterns as closely as the Horizon renderer permits.
+2. Keep Horizon's existing `ProfileStore`, account storage/authentication, per-profile `.hmod` storage, runtime installer and game startup pipeline.
+3. Do not import Amethyst's Java/JNI/JIT/LWJGL runtime, authentication backend, profile model or downloader into Horizon.
+4. Any actual copied/adapted GPL-covered source must retain its copyright notices and be distributed under GPL-3.0-compatible terms, with the complete license and corresponding source obligations handled before distribution. A visual/behavioral reimplementation does not require pretending UIKit source can compile as Rust.
+5. Keep the existing game launch path isolated from launcher UI changes.
+
+## Port progress
+
+- [x] Inspect the supplied Amethyst UIKit source snapshot and identify the navigation, profile, editor, account and preferences controllers.
+- [x] Share one compact-sidebar geometry helper between navigation drawing and pointer hit-testing; add a regression test that checks all five destinations fit in a 291-point landscape viewport.
+- [ ] Replace the fixed-coordinate home screen with responsive grouped layout.
+- [ ] Replace the builds screen with a scrollable grouped profile list and separate profile editor flow.
+- [ ] Rebuild account and settings screens as grouped, scrollable sections.
+- [ ] Validate portrait and landscape layouts on an actual iPhone.
