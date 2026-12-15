@@ -3091,7 +3091,11 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "ИЗМЕНИТЬ ОФЛАЙН-НИК",
+                    &launcher_clip_text_to_width(
+                        atlas,
+                        "ИЗМЕНИТЬ ОФЛАЙН-НИК",
+                        content_width - 44.0,
+                    ),
                     left + 22.0,
                     offline_button_y + 22.0,
                     horizon_client::hud::rgba(255, 255, 255, 255),
@@ -3190,7 +3194,11 @@ impl Loading {
                             Some(horizon_account::SignInState::Starting) => {
                                 batch.text(
                                     atlas,
-                                    "Запрашиваем код входа Microsoft…",
+                                    &launcher_clip_text_to_width(
+                                        atlas,
+                                        "Запрашиваем код входа Microsoft…",
+                                        content_width,
+                                    ),
                                     left,
                                     ms_description_y,
                                     horizon_client::hud::rgba(185, 194, 208, 255),
@@ -3218,7 +3226,11 @@ impl Loading {
                             Some(horizon_account::SignInState::Code(code)) => {
                                 batch.text(
                                     atlas,
-                                    "Откройте microsoft.com/link и введите:",
+                                    &launcher_clip_text_to_width(
+                                        atlas,
+                                        "Откройте microsoft.com/link и введите:",
+                                        content_width,
+                                    ),
                                     left,
                                     ms_description_y,
                                     horizon_client::hud::rgba(185, 194, 208, 255),
@@ -3302,7 +3314,11 @@ impl Loading {
                     {
                         batch.text(
                             atlas,
-                            "Microsoft-вход доступен в iOS-сборке.",
+                            &launcher_clip_text_to_width(
+                                atlas,
+                                "Microsoft-вход доступен в iOS-сборке.",
+                                content_width,
+                            ),
                             left,
                             ms_description_y,
                             horizon_client::hud::rgba(185, 194, 208, 255),
@@ -3345,7 +3361,7 @@ impl Loading {
                     );
                     batch.text(
                         atlas,
-                        name,
+                        &launcher_clip_text_to_width(atlas, name, dialog_width - 40.0),
                         dialog_x + 20.0,
                         dialog_y + 53.0,
                         horizon_client::hud::rgba(255, 255, 255, 255),
