@@ -2683,7 +2683,7 @@ impl Loading {
         );
         batch.text(
             atlas,
-            "HORIZON",
+            &launcher_clip_text_to_width(atlas, "HORIZON", content_width - 32.0),
             left + 16.0,
             51.0,
             horizon_client::hud::rgba(245, 247, 252, 255),
@@ -2691,7 +2691,7 @@ impl Loading {
         );
         batch.text(
             atlas,
-            "MINECRAFT 26.3 · RUST EDITION",
+            &launcher_clip_text_to_width(atlas, "MINECRAFT 26.3 · RUST EDITION", content_width - 32.0),
             left + 16.0,
             76.0,
             horizon_client::hud::rgba(145, 158, 178, 255),
@@ -2820,7 +2820,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "НЕТ ВЫБРАННОЙ СБОРКИ",
+                &launcher_clip_text_to_width(atlas, "НЕТ ВЫБРАННОЙ СБОРКИ", content_width - 32.0),
                 left + 16.0,
                 138.0,
                 horizon_client::hud::rgba(190, 198, 211, 255),
@@ -2828,7 +2828,11 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "Откройте раздел «Сборки», чтобы создать профиль.",
+                &launcher_clip_text_to_width(
+                    atlas,
+                    "Откройте раздел «Сборки», чтобы создать профиль.",
+                    content_width - 32.0,
+                ),
                 left + 16.0,
                 if height < 390.0 { 162.0 } else { 174.0 },
                 horizon_client::hud::rgba(145, 158, 178, 255),
@@ -3034,7 +3038,7 @@ impl Loading {
                     launcher_offline_account_layout(height);
                 batch.text(
                     atlas,
-                    "АККАУНТЫ И ПРОФИЛЬ",
+                    &launcher_clip_text_to_width(atlas, "АККАУНТЫ И ПРОФИЛЬ", content_width),
                     left,
                     52.0,
                     horizon_client::hud::rgba(245, 247, 252, 255),
@@ -3061,7 +3065,7 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "ЛОКАЛЬНЫЙ ПРОФИЛЬ",
+                    &launcher_clip_text_to_width(atlas, "ЛОКАЛЬНЫЙ ПРОФИЛЬ", content_width - 28.0),
                     left + 14.0,
                     104.0,
                     horizon_client::hud::rgba(130, 195, 255, 255),
@@ -3440,7 +3444,7 @@ impl Loading {
                     launcher_settings_layout(height);
                 batch.text(
                     atlas,
-                    "НАСТРОЙКИ HORIZON",
+                    &launcher_clip_text_to_width(atlas, "НАСТРОЙКИ HORIZON", content_width),
                     left,
                     52.0,
                     horizon_client::hud::rgba(245, 247, 252, 255),
@@ -3472,7 +3476,7 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "НАСТРОЙКИ ИГРЫ",
+                    &launcher_clip_text_to_width(atlas, "НАСТРОЙКИ ИГРЫ", content_width - 28.0),
                     left + 14.0,
                     game_card_y + 24.0,
                     horizon_client::hud::rgba(130, 195, 255, 255),
@@ -3526,7 +3530,7 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "ИГРОВЫЕ РЕСУРСЫ · 26.3",
+                    &launcher_clip_text_to_width(atlas, "ИГРОВЫЕ РЕСУРСЫ · 26.3", content_width - 28.0),
                     left + 14.0,
                     resources_card_y + 24.0,
                     horizon_client::hud::rgba(130, 220, 170, 255),
