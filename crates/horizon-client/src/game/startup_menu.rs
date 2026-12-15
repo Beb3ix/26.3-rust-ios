@@ -2748,10 +2748,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &launcher_clip_label(
-                    &profile.name,
-                    launcher_profile_name_limit(content_width),
-                ),
+                &launcher_clip_label(&profile.name, launcher_profile_name_limit(content_width)),
                 left + 68.0,
                 if height < 390.0 { 152.0 } else { 160.0 },
                 horizon_client::hud::rgba(245, 247, 252, 255),
@@ -4489,7 +4486,10 @@ mod tests {
     #[test]
     fn fixed_account_chips_show_ellipsis_when_identity_is_truncated() {
         assert_eq!(launcher_clip_label("Alex", 16), "Alex");
-        assert_eq!(launcher_clip_label("VeryLongPlayerIdentity", 8), "VeryLong…");
+        assert_eq!(
+            launcher_clip_label("VeryLongPlayerIdentity", 8),
+            "VeryLong…"
+        );
         assert_eq!(launcher_clip_label("Железнодорожник", 6), "Железн…");
         assert_eq!(launcher_clip_label("", 4), "");
     }
@@ -4501,10 +4501,7 @@ mod tests {
         assert_eq!(launcher_home_status_char_limit(420.0), 46);
         assert_eq!(launcher_home_status_char_limit(560.0), 60);
         let status = "Загрузка игровых ресурсов ".repeat(4);
-        let clipped = launcher_clip_label(
-            &status,
-            launcher_home_status_char_limit(300.0),
-        );
+        let clipped = launcher_clip_label(&status, launcher_home_status_char_limit(300.0));
         assert_eq!(clipped.chars().count(), 29);
         assert!(clipped.ends_with('…'));
     }
