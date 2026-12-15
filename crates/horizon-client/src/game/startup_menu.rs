@@ -1186,8 +1186,8 @@ impl Loading {
                     }
                 } else if self.menu.profiles_open && self.menu.launcher_page == LauncherPage::Builds
                 {
-                    let has_status = self.menu.profile_error.is_some()
-                        && self.menu.profile_name_edit.is_none();
+                    let has_status =
+                        self.menu.profile_error.is_some() && self.menu.profile_name_edit.is_none();
                     let visible = launcher_profile_visible_rows(batch.height, has_status);
                     let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
                     if amount > 0.0 {
