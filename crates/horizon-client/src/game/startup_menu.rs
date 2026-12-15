@@ -287,6 +287,17 @@ fn launcher_clip_account_text(value: &str, content_width: f32) -> String {
     }
 }
 
+/// Clip fixed-width account chips without silently cutting off the identity.
+fn launcher_clip_label(value: &str, max_chars: usize) -> String {
+    let mut chars = value.chars();
+    let clipped: String = chars.by_ref().take(max_chars).collect();
+    if chars.next().is_some() {
+        format!("{clipped}…")
+    } else {
+        clipped
+    }
+}
+
 fn launcher_profile_row_index(
     y: f32,
     scroll: usize,
@@ -2578,7 +2589,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &account_label.chars().take(22).collect::<String>(),
+                &launcher_clip_label(&account_label, 21),
                 66.0,
                 footer_y + 31.0,
                 horizon_client::hud::rgba(245, 247, 252, 255),
@@ -2659,7 +2670,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &account_label.chars().take(17).collect::<String>(),
+                &launcher_clip_label(&account_label, 16),
                 account_x + 10.0,
                 53.0,
                 horizon_client::hud::rgba(235, 240, 248, 255),
@@ -4461,6 +4472,14 @@ mod tests {
             assert!(code_y < account_button_y);
             assert!(account_button_y + 42.0 <= height);
         }
+    }
+
+    #[test]
+    fn fixed_account_chips_show_ellipsis_when_identity_is_truncated() {
+        assert_eq!(launcher_clip_label("Alex", 16), "Alex");
+        assert_eq!(launcher_clip_label("VeryLongPlayerIdentity", 8), "VeryLong…");
+        assert_eq!(launcher_clip_label("Железнодорожник", 6), "Железн…");
+        assert_eq!(launcher_clip_label("", 4), "");
     }
 
     #[test]
