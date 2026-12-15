@@ -630,11 +630,44 @@ fn copy_legacy_dir(source: &Path, target: &Path) -> Result<(), String> {
 }
 
 fn create_profile_dirs(dir: &Path) -> Result<(), String> {
-    fs::create_dir_all(dir.join("horizon-mods"))
-        .map_err(|e| format!("{}: {e}", dir.join("horizon-mods").display()))?;
-    for child in ["saves", "resourcepacks", "shaderpacks", "config"] {
-        fs::create_dir_all(dir.join(child))
-            .map_err(|e| format!("{}: {e}", dir.join(child).display()))?;
+    let profiles_root = dir
+        .parent()
+        .ok_or_else(|| "Profile directory has no parent.".to_owned())?;
+    let app_root = profiles_root
+        .parent()
+        .ok_or_else(|| "Profiles directory has no app-data parent.".to_owned())?;
+
+    match fs::symlink_metadata(app_root) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+            return Err("The app-data root is not a regular directory.".into());
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir_all(app_root)
+                .map_err(|e| format!("{}: {e}", app_root.display()))?;
+        }
+        Err(error) => return Err(format!("{}: {error}", app_root.display())),
+    }
+
+    match fs::symlink_metadata(profiles_root) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+            return Err("The profiles directory is not a regular directory.".into());
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir(profiles_root)
+                .map_err(|e| format!("{}: {e}", profiles_root.display()))?;
+        }
+        Err(error) => return Err(format!("{}: {error}", profiles_root.display())),
+    }
+
+    fs::create_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for child in ["horizon-mods", "saves", "resourcepacks", "shaderpacks", "config"] {
+        let path = dir.join(child);
+        if let Err(error) = fs::create_dir(&path) {
+            let _ = fs::remove_dir_all(dir);
+            return Err(format!("{}: {error}", path.display()));
+        }
     }
     Ok(())
 }
@@ -1125,6 +1158,21 @@ mod tests {
         )
         .unwrap();
         assert!(selection_store.selected_id().is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn profile_creation_rejects_a_symlinked_profiles_directory() {
+        use std::os::unix::fs::symlink;
+
+        let temp = TestDir::new();
+        let outside = temp.0.join("outside-instances");
+        fs::create_dir_all(&outside).unwrap();
+        symlink(&outside, temp.0.join(PROFILES_DIR)).unwrap();
+
+        let store = ProfileStore::new(&temp.0);
+        assert!(store.create("Must stay inside", "26.3").is_err());
+        assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
     }
 
     #[test]
