@@ -4076,6 +4076,17 @@ mod tests {
     }
 
     #[test]
+    fn compact_landscape_home_separates_profile_and_play_action() {
+        for height in [280.0, 297.0, 320.0, 375.0] {
+            let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
+            let profile_bottom = 112.0 + launcher_home_profile_card_height(height);
+            assert!(play_y >= profile_bottom + 8.0);
+            assert!(play_y + play_height <= height - 58.0);
+            assert!(builds_y > height, "build management moves to the drawer");
+        }
+    }
+
+    #[test]
     fn tall_launcher_home_keeps_original_play_button_scale() {
         let (play_y, play_height, builds_y) = launcher_home_button_layout(844.0);
         assert_eq!(play_y, 844.0_f32.mul_add(0.52, 0.0).max(230.0));
