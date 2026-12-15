@@ -510,6 +510,25 @@ impl ProfileStore {
         Ok(profile)
     }
 
+    /// Enable or disable a selected mod without changing its pinned version.
+    /// The update is persisted atomically with the rest of the profile manifest.
+    pub fn set_mod_enabled(
+        &self,
+        id: &str,
+        project_id: &str,
+        enabled: bool,
+    ) -> Result<InstanceProfile, String> {
+        let mut profile = self.get(id)?;
+        let item = profile
+            .mods
+            .iter_mut()
+            .find(|item| item.project_id == project_id)
+            .ok_or_else(|| format!("Mod {project_id} is not in this profile."))?;
+        item.enabled = enabled;
+        self.update(&profile)?;
+        Ok(profile)
+    }
+
     pub fn remove_mod(&self, id: &str, project_id: &str) -> Result<InstanceProfile, String> {
         let mut profile = self.get(id)?;
         let before = profile.mods.len();
@@ -817,6 +836,28 @@ mod tests {
             .unwrap();
         assert_eq!(store.get(&first.id).unwrap().mods.len(), 1);
         assert!(store.get(&second.id).unwrap().mods.is_empty());
+    }
+
+    #[test]
+    fn mod_enable_state_is_persisted_per_profile() {
+        let temp = TestDir::new();
+        let store = ProfileStore::new(&temp.0);
+        let first = store.create("First", "26.3").unwrap();
+        let second = store.create("Second", "26.3").unwrap();
+        store.add_mod(
+            &first.id,
+            ModSelection {
+                project_id: "sodium".into(),
+                version_id: "1.0.0".into(),
+                enabled: true,
+            },
+        ).unwrap();
+
+        let updated = store.set_mod_enabled(&first.id, "sodium", false).unwrap();
+        assert!(!updated.mods[0].enabled);
+        assert!(!store.get(&first.id).unwrap().mods[0].enabled);
+        assert!(store.get(&second.id).unwrap().mods.is_empty());
+        assert!(store.set_mod_enabled(&first.id, "missing", false).is_err());
     }
 
     #[test]
