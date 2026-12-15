@@ -3047,31 +3047,6 @@ impl Loading {
             }
         }
         let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
-        let progress_label = if self.game_loading_started {
-            let stage = match self.progress.line() {
-                "Загрузка игровых ресурсов" => "Загрузка ресурсов",
-                "Проверка и подготовка архива" => "Проверка архива",
-                "Распаковка игровых ресурсов" => "Распаковка ресурсов",
-                "Проверка и распаковка архива" => "Проверка и распаковка",
-                "Loading menu" => "Подготовка меню",
-                "Loading assets" => "Загрузка текстур",
-                "Loading block facts" => "Подготовка блоков",
-                "Loading biomes" => "Подготовка биомов",
-                "Loading pack tables" => "Подготовка сборки",
-                "Loading collision" => "Подготовка физики",
-                "Loading items" => "Загрузка предметов",
-                "Loading recipes" => "Загрузка рецептов",
-                "Loading world resources" => "Подготовка мира",
-                "World resources ready" => "Ресурсы готовы",
-                other => other,
-            };
-            Some(format!(
-                "{stage} · {:.0}%",
-                self.progress.fraction().clamp(0.0, 1.0) * 100.0
-            ))
-        } else {
-            None
-        };
         let play_label = if self.game_loading_started {
             "ЗАГРУЗКА…"
         } else {
