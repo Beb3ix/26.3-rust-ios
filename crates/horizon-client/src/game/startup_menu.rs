@@ -265,18 +265,35 @@ fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
 /// Responsive vertical geometry for the two settings cards. Both drawing and
 /// pointer handling use this helper so compact landscape screens remain usable.
 fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
-    let card_height = if height < 390.0 { 82.0 } else { 96.0 };
-    let game_card_y = 104.0;
-    let game_button_y = game_card_y + card_height - 38.0;
-    let resources_card_y = game_card_y + card_height + 12.0;
-    let resources_button_y = resources_card_y + card_height - 38.0;
-    (
-        game_card_y,
-        game_button_y,
-        resources_card_y,
-        resources_button_y,
-        card_height,
-    )
+    if height < 350.0 {
+        // Fit both settings actions above the persistent phone navigation bar
+        // on the shortest landscape viewports.
+        let card_height = 68.0;
+        let game_card_y = 86.0;
+        let game_button_y = game_card_y + 34.0;
+        let resources_card_y = game_card_y + card_height + 8.0;
+        let resources_button_y = resources_card_y + 34.0;
+        (
+            game_card_y,
+            game_button_y,
+            resources_card_y,
+            resources_button_y,
+            card_height,
+        )
+    } else {
+        let card_height = if height < 390.0 { 82.0 } else { 96.0 };
+        let game_card_y = 104.0;
+        let game_button_y = game_card_y + card_height - 38.0;
+        let resources_card_y = game_card_y + card_height + 12.0;
+        let resources_button_y = resources_card_y + card_height - 38.0;
+        (
+            game_card_y,
+            game_button_y,
+            resources_card_y,
+            resources_button_y,
+            card_height,
+        )
+    }
 }
 
 fn local_mod_detail_lines(
@@ -4372,10 +4389,13 @@ mod tests {
 
     #[test]
     fn compact_settings_actions_remain_visible_and_have_separate_hit_regions() {
-        for height in [291.0, 320.0, 375.0, 430.0, 844.0] {
-            let (_, game_button_y, _, resources_button_y, _) = launcher_settings_layout(height);
-            assert!(game_button_y + 30.0 < resources_button_y);
-            assert!(resources_button_y + 30.0 <= height - 6.0);
+        for height in [280.0, 291.0, 320.0, 349.0, 350.0, 375.0, 430.0, 844.0] {
+            let (_, game_button_y, resources_card_y, resources_button_y, card_height) =
+                launcher_settings_layout(height);
+            assert!(game_button_y + 30.0 <= resources_card_y);
+            assert!(resources_button_y + 30.0 <= height - 58.0);
+            assert!(resources_button_y >= resources_card_y);
+            assert!(card_height >= 68.0);
         }
     }
 
