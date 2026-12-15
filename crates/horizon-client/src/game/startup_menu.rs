@@ -2408,7 +2408,8 @@ impl Loading {
                     &status.chars().take(44).collect::<String>(),
                     left,
                     play_y - 16.0,
-                    if status.starts_with("Ошибка") || status.starts_with("Не удалось") {
+                    if status.starts_with("Ошибка") || status.starts_with("Не удалось")
+                    {
                         horizon_client::hud::rgba(255, 145, 145, 255)
                     } else {
                         horizon_client::hud::rgba(130, 195, 255, 255)
