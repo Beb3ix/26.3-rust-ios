@@ -2735,11 +2735,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &launcher_clip_text_to_width(
-                    atlas,
-                    &account_label,
-                    account_width - 20.0,
-                ),
+                &launcher_clip_text_to_width(atlas, &account_label, account_width - 20.0),
                 account_x + 10.0,
                 if compact { 61.0 } else { 53.0 },
                 horizon_client::hud::rgba(235, 240, 248, 255),
@@ -4245,16 +4241,7 @@ impl Loading {
                     horizon_client::hud::rgba(39, 44, 54, 255),
                 )
             };
-            launcher_draw_button(
-                batch,
-                atlas,
-                x,
-                actions_y,
-                action_width,
-                52.0,
-                top,
-                bottom,
-            );
+            launcher_draw_button(batch, atlas, x, actions_y, action_width, 52.0, top, bottom);
             let text_width = HudBatch::text_width(atlas, label);
             batch.text(
                 atlas,
