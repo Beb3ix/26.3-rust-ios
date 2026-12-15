@@ -283,7 +283,13 @@ fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
 fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
     if height < 390.0 {
         let section_y = 184.0;
-        let button_y = (height - 50.0).max(section_y + 59.0);
+        // On compact screens with enough room, keep the primary action above
+        // bottom navigation. Extremely short layouts retain the content-first fallback.
+        let button_y = if height >= 350.0 {
+            height - 58.0 - 42.0 - 12.0
+        } else {
+            (height - 50.0).max(section_y + 59.0)
+        };
         (section_y, section_y + 26.0, section_y + 50.0, button_y)
     } else {
         let section_y = 216.0;
@@ -3010,7 +3016,10 @@ impl Loading {
                     );
                     batch.text(
                         atlas,
-                        &launcher_clip_account_text(&format!("Подключён: {}", account.name), content_width),
+                        &launcher_clip_account_text(
+                            &format!("Подключён: {}", account.name),
+                            content_width,
+                        ),
                         left,
                         ms_description_y,
                         horizon_client::hud::rgba(245, 247, 252, 255),
@@ -4599,7 +4608,7 @@ mod tests {
 
     #[test]
     fn builds_subtitle_adapts_to_compact_widths() {
-        assert_eq!(launcher_builds_subtitle(2, 320.0), "2 сборок");
+        assert_eq!(launcher_builds_subtitle(2, 320.0), "Сборок: 2");
         assert_eq!(launcher_builds_subtitle(2, 390.0), "2 сборок · Rust 26.3");
         assert_eq!(
             launcher_builds_subtitle(2, 568.0),
