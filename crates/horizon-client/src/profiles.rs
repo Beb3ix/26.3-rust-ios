@@ -54,10 +54,7 @@ impl InstanceProfile {
             ));
         }
         validate_id(&self.id)?;
-        let name = self.name.trim();
-        if name.is_empty() || name.chars().count() > 48 {
-            return Err("Profile name must contain 1–48 characters.".into());
-        }
+        validate_profile_name(&self.name)?;
         if !SUPPORTED_MINECRAFT_VERSIONS.contains(&self.minecraft_version.as_str()) {
             return Err(format!(
                 "Minecraft {} is not supported by this iOS client. Available: {}.",
@@ -289,10 +286,8 @@ impl ProfileStore {
     }
 
     pub fn create(&self, name: &str, minecraft_version: &str) -> Result<InstanceProfile, String> {
+        validate_profile_name(name)?;
         let name = name.trim();
-        if name.is_empty() || name.chars().count() > 48 {
-            return Err("Profile name must contain 1–48 characters.".into());
-        }
         if !SUPPORTED_MINECRAFT_VERSIONS.contains(&minecraft_version) {
             return Err(format!(
                 "Minecraft {minecraft_version} is not supported. Available: {}.",
@@ -323,10 +318,8 @@ impl ProfileStore {
     /// profile gets empty data directories; no world or mod file is shared.
     pub fn duplicate(&self, id: &str, name: &str) -> Result<InstanceProfile, String> {
         let source = self.get(id)?;
+        validate_profile_name(name)?;
         let name = name.trim();
-        if name.is_empty() || name.chars().count() > 48 {
-            return Err("Profile name must contain 1–48 characters.".into());
-        }
         let mut copy = source;
         copy.id = unique_id(name);
         copy.name = name.to_owned();
@@ -434,10 +427,8 @@ impl ProfileStore {
 
     /// Rename a profile without changing its stable ID, selected state or game data.
     pub fn rename(&self, id: &str, name: &str) -> Result<InstanceProfile, String> {
+        validate_profile_name(name)?;
         let name = name.trim();
-        if name.is_empty() || name.chars().count() > 48 {
-            return Err("Profile name must contain 1–48 characters.".into());
-        }
         let mut profile = self.get(id)?;
         profile.name = name.to_owned();
         self.update(&profile)?;
@@ -635,6 +626,19 @@ fn write_profile(dir: &Path, profile: &InstanceProfile) -> Result<(), String> {
     let text = serde_json::to_string_pretty(profile).map_err(|e| e.to_string())?;
     fs::write(&temp, text).map_err(|e| format!("{}: {e}", temp.display()))?;
     fs::rename(&temp, &path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Reject names that render inconsistently or inject control characters
+/// into profile labels and diagnostics. Names remain display metadata, never paths.
+fn validate_profile_name(name: &str) -> Result<(), String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() || trimmed.chars().count() > 48 {
+        return Err("Profile name must contain 1–48 characters.".into());
+    }
+    if trimmed.chars().any(char::is_control) {
+        return Err("Profile name must not contain control characters.".into());
+    }
+    Ok(())
 }
 
 fn validate_id(id: &str) -> Result<(), String> {
@@ -1078,6 +1082,23 @@ mod tests {
         )
         .unwrap();
         assert!(selection_store.selected_id().is_err());
+    }
+
+    #[test]
+    fn profile_names_reject_empty_overlong_and_control_characters() {
+        assert!(validate_profile_name("   ").is_err());
+        assert!(validate_profile_name(&"x".repeat(49)).is_err());
+        assert!(validate_profile_name("Survival\\nAdmin").is_err());
+        assert!(validate_profile_name("Survival\\u{001b}[31m").is_err());
+        assert!(validate_profile_name("  Survival  ").is_ok());
+
+        let temp = TestDir::new();
+        let store = ProfileStore::new(&temp.0);
+        assert!(store.create("Bad\\nName", "26.3").is_err());
+        let profile = store.create("Valid", "26.3").unwrap();
+        assert!(store.rename(&profile.id, "Bad\\tName").is_err());
+        assert!(store.duplicate(&profile.id, "Bad\\rName").is_err());
+        assert_eq!(store.get(&profile.id).unwrap().name, "Valid");
     }
 
     #[test]
