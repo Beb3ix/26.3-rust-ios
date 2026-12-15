@@ -2284,7 +2284,7 @@ impl Loading {
             }
         }
         if self.menu.launcher_page == LauncherPage::Account {
-            let content_width = (width - 40.0).clamp(280.0, 560.0);
+            let content_width: f32 = (width - 40.0).clamp(280.0, 560.0);
             let left = (width - content_width) / 2.0;
             let (_, _, _, account_button_y) = launcher_account_layout(height);
             if self.menu.cursor.0 < left || self.menu.cursor.0 > left + content_width {
