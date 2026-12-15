@@ -1814,11 +1814,7 @@ impl Loading {
             }
             _ => {
                 if let (Some(name), Some(text)) = (&mut self.menu.profile_name_edit, &event.text) {
-                    let limit = if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
-                        16
-                    } else {
-                        48
-                    };
+                    let limit = launcher_profile_name_character_limit(self.menu.profile_name_mode);
                     for character in text.chars().filter(|c| !c.is_control()) {
                         if name.chars().count() < limit {
                             name.push(character);
@@ -1930,24 +1926,37 @@ impl Loading {
         };
         match result {
             Ok(profile) => {
-                if let Some(existing) = self.menu.profiles.iter_mut().find(|p| p.id == profile.id) {
-                    *existing = profile.clone();
-                } else {
-                    self.menu.profiles.push(profile.clone());
-                }
                 if let Some(store) = &self.menu.profile_store {
-                    if let Err(error) = store.select(&profile.id) {
-                        self.menu.profile_error = Some(error);
-                    } else {
-                        self.menu.selected_profile = Some(profile.id.clone());
-                        self.settings = store
-                            .options_path(&profile.id)
-                            .map(|path| Settings::load(&path))
-                            .unwrap_or_default();
-                        self.menu.reload_packs = true;
-                        self.menu.profile_error = None;
-                        self.apply_menu_settings();
+                    // Re-read the canonical store after every mutation. This keeps
+                    // the visible list, ordering and selected profile in sync with
+                    // persisted state rather than relying on a local push/update.
+                    match store.list() {
+                        Ok(profiles) => self.menu.profiles = profiles,
+                        Err(error) => {
+                            self.menu.profile_error =
+                                Some(format!("Сборка сохранена, но список не обновлён: {error}"));
+                        }
                     }
+                    match store.select(&profile.id) {
+                        Ok(()) => {
+                            self.menu.selected_profile = Some(profile.id.clone());
+                            self.settings = store
+                                .options_path(&profile.id)
+                                .map(|path| Settings::load(&path))
+                                .unwrap_or_default();
+                            self.menu.reload_packs = true;
+                            if self.menu.profile_error.is_none() {
+                                self.menu.profile_error = None;
+                            }
+                            self.apply_menu_settings();
+                        }
+                        Err(error) => self.menu.profile_error = Some(error),
+                    }
+                    self.menu.profile_scroll = launcher_profile_scroll_limit(
+                        self.menu.profiles.len(),
+                        launcher_profile_visible_rows(self.menu_size().1, false),
+                        self.menu.profile_scroll,
+                    );
                 }
             }
             Err(error) => {
