@@ -137,6 +137,19 @@ fn launcher_home_builds_height(height: f32) -> f32 {
     if height < 500.0 { 42.0 } else { 48.0 }
 }
 
+fn launcher_home_account_chip_layout(
+    width: f32,
+    left: f32,
+    content_width: f32,
+) -> Option<(f32, f32)> {
+    if width < 420.0 {
+        return None;
+    }
+    let chip_width = if width < 520.0 { 126.0 } else { 154.0 };
+    let x = left + content_width - chip_width - 12.0;
+    Some((x, chip_width))
+}
+
 fn launcher_home_progress_layout(height: f32) -> (f32, f32) {
     let (play_y, _, _) = launcher_home_button_layout(height);
     let label_y = (play_y - 28.0).max(196.0);
@@ -2347,6 +2360,16 @@ impl Loading {
             let left = (width - content_width) / 2.0;
             let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
             if self.menu.launcher_page == LauncherPage::Home {
+                if let Some((account_x, account_width)) =
+                    launcher_home_account_chip_layout(width, left, content_width)
+                {
+                    if (account_x..=account_x + account_width).contains(&self.menu.cursor.0)
+                        && (38.0..=80.0).contains(&self.menu.cursor.1)
+                    {
+                        self.menu.launcher_page = LauncherPage::Account;
+                        return;
+                    }
+                }
                 if self.menu.cursor.1 >= play_y
                     && self.menu.cursor.1 <= play_y + play_height
                     && self.menu.selected_profile.is_some()
@@ -2697,35 +2720,41 @@ impl Loading {
         } else {
             "ЛОКАЛЬНЫЙ АККАУНТ"
         };
-        let account_x = (left + content_width - 174.0)
-            .min(width - 240.0)
-            .max(left + 220.0);
-        if width >= 520.0 {
+        if let Some((account_x, account_width)) =
+            launcher_home_account_chip_layout(width, left, content_width)
+        {
+            let compact = account_width < 140.0;
             launcher_draw_card(
                 batch,
                 atlas,
                 account_x,
-                38.0,
-                154.0,
-                38.0,
+                if compact { 42.0 } else { 38.0 },
+                account_width,
+                if compact { 30.0 } else { 38.0 },
                 horizon_client::hud::rgba(75, 190, 178, 255),
             );
             batch.text(
                 atlas,
-                &launcher_clip_label(&account_label, 16),
+                &launcher_clip_text_to_width(
+                    atlas,
+                    &account_label,
+                    account_width - 20.0,
+                ),
                 account_x + 10.0,
-                53.0,
+                if compact { 61.0 } else { 53.0 },
                 horizon_client::hud::rgba(235, 240, 248, 255),
                 true,
             );
-            batch.text(
-                atlas,
-                account_kind,
-                account_x + 10.0,
-                68.0,
-                horizon_client::hud::rgba(145, 158, 178, 255),
-                false,
-            );
+            if !compact {
+                batch.text(
+                    atlas,
+                    account_kind,
+                    account_x + 10.0,
+                    68.0,
+                    horizon_client::hud::rgba(145, 158, 178, 255),
+                    false,
+                );
+            }
         }
         if let Some(profile) = self
             .menu
@@ -4516,6 +4545,20 @@ impl Loading {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn home_account_chip_is_available_and_inside_header_on_supported_widths() {
+        assert_eq!(launcher_home_account_chip_layout(390.0, 20.0, 350.0), None);
+        for (width, expected_chip_width) in [(420.0, 126.0), (480.0, 126.0), (520.0, 154.0), (844.0, 154.0)] {
+            let content_width = (width - 40.0).clamp(280.0, 560.0);
+            let left = (width - content_width) / 2.0;
+            let (x, chip_width) =
+                launcher_home_account_chip_layout(width, left, content_width).unwrap();
+            assert_eq!(chip_width, expected_chip_width);
+            assert!(x >= left + 210.0, "account chip must not cover the Horizon title");
+            assert!(x + chip_width <= left + content_width - 12.0);
+        }
+    }
 
     #[test]
     fn compact_sidebar_keeps_all_destinations_inside_the_viewport() {
