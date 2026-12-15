@@ -180,3 +180,13 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Reused the same clipping helper for both signed-in and sign-in-pending/error states.
 - Added regression coverage for compact, medium and wide card widths, including ellipsis behavior.
 - No authentication flow, token handling, account persistence or runtime behavior was changed.
+
+
+### Visual system pass — 2026-12-15
+
+- Introduced a shared deep-navy page background with a restrained top-to-bottom gradient and subtle upper highlight.
+- Added reusable card and action-surface drawing helpers so the home header, selected build, build rows, account panels, settings panels, navigation drawer and primary actions share one visual language.
+- Shifted the accent system from mixed charcoal/green panels toward a consistent teal/blue hierarchy while retaining clear status colors for errors and enabled/disabled states.
+- Preserved existing geometry and pointer hit regions; this pass changes rendering only.
+- No mod functionality, authentication flow, resource installation or game runtime behavior was changed.
+- Remaining visual work: unify secondary buttons and modal surfaces, improve typography/spacing hierarchy on every page, and verify on physical iPhone portrait/landscape layouts.
