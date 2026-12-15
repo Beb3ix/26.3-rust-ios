@@ -4549,13 +4549,21 @@ mod tests {
     #[test]
     fn home_account_chip_is_available_and_inside_header_on_supported_widths() {
         assert_eq!(launcher_home_account_chip_layout(390.0, 20.0, 350.0), None);
-        for (width, expected_chip_width) in [(420.0, 126.0), (480.0, 126.0), (520.0, 154.0), (844.0, 154.0)] {
+        for (width, expected_chip_width) in [
+            (420.0, 126.0),
+            (480.0, 126.0),
+            (520.0, 154.0),
+            (844.0, 154.0),
+        ] {
             let content_width = (width - 40.0).clamp(280.0, 560.0);
             let left = (width - content_width) / 2.0;
             let (x, chip_width) =
                 launcher_home_account_chip_layout(width, left, content_width).unwrap();
             assert_eq!(chip_width, expected_chip_width);
-            assert!(x >= left + 210.0, "account chip must not cover the Horizon title");
+            assert!(
+                x >= left + 210.0,
+                "account chip must not cover the Horizon title"
+            );
             assert!(x + chip_width <= left + content_width - 12.0);
         }
     }
