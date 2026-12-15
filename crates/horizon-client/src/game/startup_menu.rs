@@ -94,8 +94,7 @@ fn launcher_mod_folder_button_y(height: f32) -> f32 {
 fn launcher_mod_visible_rows(height: f32) -> usize {
     let list_top = 140.0;
     let row_step = 72.0 + 8.0;
-    ((launcher_mod_folder_button_y(height) - list_top - 8.0).max(0.0) / row_step).floor()
-        as usize
+    ((launcher_mod_folder_button_y(height) - list_top - 8.0).max(0.0) / row_step).floor() as usize
 }
 
 fn launcher_mod_detail_visible_lines(height: f32) -> usize {
@@ -1856,8 +1855,7 @@ impl Loading {
                 && self.menu.cursor.0 <= left + content_width
                 && row < visible.max(1)
                 && index < self.menu.local_mods.len()
-                && self.menu.cursor.1
-                    < list_top + row as f32 * (row_height + row_gap) + row_height
+                && self.menu.cursor.1 < list_top + row as f32 * (row_height + row_gap) + row_height
             {
                 let (mod_id, problem) = {
                     let item = &self.menu.local_mods[index];
@@ -3982,8 +3980,7 @@ mod tests {
             let mod_folder_button_y = launcher_mod_folder_button_y(height);
             let visible_mod_rows = launcher_mod_visible_rows(height);
             assert!(visible_mod_rows >= 1);
-            let last_mod_row_bottom =
-                140.0 + (visible_mod_rows - 1) as f32 * 80.0 + 72.0;
+            let last_mod_row_bottom = 140.0 + (visible_mod_rows - 1) as f32 * 80.0 + 72.0;
             assert!(last_mod_row_bottom + 8.0 <= mod_folder_button_y);
             assert!(
                 mod_folder_button_y + 26.0 <= navigation_top - 6.0,
