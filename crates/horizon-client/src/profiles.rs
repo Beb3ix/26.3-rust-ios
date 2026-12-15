@@ -1088,16 +1088,16 @@ mod tests {
     fn profile_names_reject_empty_overlong_and_control_characters() {
         assert!(validate_profile_name("   ").is_err());
         assert!(validate_profile_name(&"x".repeat(49)).is_err());
-        assert!(validate_profile_name("Survival\\nAdmin").is_err());
-        assert!(validate_profile_name("Survival\\u{001b}[31m").is_err());
+        assert!(validate_profile_name("Survival\nAdmin").is_err());
+        assert!(validate_profile_name("Survival\u{001b}[31m").is_err());
         assert!(validate_profile_name("  Survival  ").is_ok());
 
         let temp = TestDir::new();
         let store = ProfileStore::new(&temp.0);
-        assert!(store.create("Bad\\nName", "26.3").is_err());
+        assert!(store.create("Bad\nName", "26.3").is_err());
         let profile = store.create("Valid", "26.3").unwrap();
-        assert!(store.rename(&profile.id, "Bad\\tName").is_err());
-        assert!(store.duplicate(&profile.id, "Bad\\rName").is_err());
+        assert!(store.rename(&profile.id, "Bad\tName").is_err());
+        assert!(store.duplicate(&profile.id, "Bad\rName").is_err());
         assert_eq!(store.get(&profile.id).unwrap().name, "Valid");
     }
 
