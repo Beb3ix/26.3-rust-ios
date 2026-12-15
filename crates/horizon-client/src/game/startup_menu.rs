@@ -92,7 +92,6 @@ fn launcher_draw_button(
     );
 }
 
-
 enum ResourceInstallMessage {
     Progress {
         stage: horizon_client::runtime_archive::InstallStage,
