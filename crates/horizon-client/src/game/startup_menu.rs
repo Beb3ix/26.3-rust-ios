@@ -3985,6 +3985,10 @@ mod tests {
             let last_mod_row_bottom =
                 140.0 + (visible_mod_rows - 1) as f32 * 80.0 + 72.0;
             assert!(last_mod_row_bottom + 8.0 <= mod_folder_button_y);
+            assert!(
+                mod_folder_button_y + 26.0 <= navigation_top - 6.0,
+                "the mod folder action must stay above bottom navigation"
+            );
             assert!(mod_folder_button_y + 26.0 <= navigation_top - 6.0);
             assert_eq!(
                 launcher_mod_detail_visible_lines(height),
