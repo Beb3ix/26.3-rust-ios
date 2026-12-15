@@ -176,8 +176,9 @@ fn launcher_build_actions_y(height: f32) -> f32 {
 
 /// Exact action-bar geometry shared by the Builds renderer and pointer handler.
 fn launcher_build_action_index(x: f32, left: f32, content_width: f32) -> Option<usize> {
-    let gap = 6.0;
-    let action_width = (content_width - gap * 4.0) / 5.0;
+    // Keep pointer hit regions identical to the five buttons drawn below.
+    let gap = 8.0;
+    let action_width = (content_width - gap * 3.0) / 4.0;
     (0..5).find(|index| {
         let start = left + *index as f32 * (action_width + gap);
         (start..=start + action_width).contains(&x)
@@ -5165,9 +5166,9 @@ mod tests {
     fn build_action_hit_testing_matches_visual_gaps_and_card_bounds() {
         let left = 20.0;
         let width = 560.0;
-        let action_width = (width - 24.0) / 4.0;
+        let action_width = (width - 8.0 * 3.0) / 4.0;
         let gap = 8.0;
-        for index in 0..4 {
+        for index in 0..5 {
             let start = left + index as f32 * (action_width + gap);
             assert_eq!(
                 launcher_build_action_index(start + 1.0, left, width),
@@ -5180,7 +5181,7 @@ mod tests {
         }
         let first_end = left + action_width;
         assert_eq!(
-            launcher_build_action_index(first_end + 4.0, left, width),
+            launcher_build_action_index(first_end + gap / 2.0, left, width),
             None
         );
         assert_eq!(launcher_build_action_index(left - 1.0, left, width), None);
