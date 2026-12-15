@@ -200,6 +200,28 @@ fn launcher_profile_name_limit(content_width: f32) -> usize {
     }
 }
 
+/// Keep account labels and authentication errors within the visible card width.
+fn launcher_account_text_limit(content_width: f32) -> usize {
+    if content_width < 360.0 {
+        34
+    } else if content_width < 440.0 {
+        46
+    } else {
+        64
+    }
+}
+
+fn launcher_clip_account_text(value: &str, content_width: f32) -> String {
+    let limit = launcher_account_text_limit(content_width);
+    let mut chars = value.chars();
+    let clipped: String = chars.by_ref().take(limit).collect();
+    if chars.next().is_some() {
+        format!("{clipped}…")
+    } else {
+        clipped
+    }
+}
+
 fn launcher_profile_row_index(
     y: f32,
     scroll: usize,
@@ -2988,7 +3010,7 @@ impl Loading {
                     );
                     batch.text(
                         atlas,
-                        &format!("Подключён: {}", account.name),
+                        &launcher_clip_account_text(&format!("Подключён: {}", account.name), content_width),
                         left,
                         ms_description_y,
                         horizon_client::hud::rgba(245, 247, 252, 255),
@@ -2998,7 +3020,10 @@ impl Loading {
                     let account_error = self.menu.account_error.as_deref();
                     #[cfg(not(target_os = "ios"))]
                     let account_error: Option<&str> = None;
-                    let hint = account_error.unwrap_or("Для серверов с online-mode=true.");
+                    let hint = launcher_clip_account_text(
+                        account_error.unwrap_or("Для серверов с online-mode=true."),
+                        content_width,
+                    );
                     batch.text(
                         atlas,
                         hint,
@@ -3112,7 +3137,7 @@ impl Loading {
                                     .unwrap_or("Войти для серверов с online-mode=true.");
                                 batch.text(
                                     atlas,
-                                    hint,
+                                    &launcher_clip_account_text(hint, content_width),
                                     left,
                                     ms_description_y,
                                     if self.menu.account_error.is_some() {
@@ -4382,6 +4407,17 @@ mod tests {
             assert!(code_y < account_button_y);
             assert!(account_button_y + 42.0 <= height);
         }
+    }
+
+    #[test]
+    fn account_labels_are_clipped_to_width_aware_character_budgets() {
+        assert_eq!(launcher_account_text_limit(320.0), 34);
+        assert_eq!(launcher_account_text_limit(390.0), 46);
+        assert_eq!(launcher_account_text_limit(568.0), 64);
+        assert_eq!(launcher_clip_account_text("Player", 320.0), "Player");
+        let clipped = launcher_clip_account_text(&"A".repeat(80), 320.0);
+        assert_eq!(clipped.chars().count(), 35);
+        assert!(clipped.ends_with('…'));
     }
 
     #[test]
