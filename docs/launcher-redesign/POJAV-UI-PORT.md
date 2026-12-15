@@ -124,3 +124,12 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - [x] Turn the account footer into an explicit shortcut; its tap region now routes to the Account page.
 - [x] Keep the five primary destination hit regions and compact-landscape geometry aligned.
 - [ ] Verify drawer gestures, tap targets and footer shortcut on physical iPhone sizes.
+
+
+### Builds page interaction pass — 2026-12-15
+
+- Unified build action hit-testing with the actual four-card layout: the 8 px visual gaps are no longer treated as clickable action areas.
+- Create action hitbox now uses the same explicit 104 px card bounds as its rendered button.
+- Selected-build actions render in a disabled visual state when no profile is selected; tapping the bar reports that a build must be selected rather than opening a misleading action.
+- Added regression coverage for all four action cards, their edges, inter-card gaps, and out-of-bounds taps.
+- No mod-management behavior was changed.
