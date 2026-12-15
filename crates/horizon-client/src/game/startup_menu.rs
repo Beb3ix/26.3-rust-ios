@@ -3078,7 +3078,11 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    &format!("Игровой ник: {offline_name}"),
+                    &launcher_clip_text_to_width(
+                        atlas,
+                        &format!("Игровой ник: {offline_name}"),
+                        content_width - 28.0,
+                    ),
                     left + 14.0,
                     offline_name_y,
                     horizon_client::hud::rgba(245, 247, 252, 255),
@@ -3122,7 +3126,8 @@ impl Loading {
                     );
                     batch.text(
                         atlas,
-                        &launcher_clip_account_text(
+                        &launcher_clip_text_to_width(
+                            atlas,
                             &format!("Подключён: {}", account.name),
                             content_width,
                         ),
@@ -3418,7 +3423,11 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "Параметры приложения и игрового окружения",
+                    &launcher_clip_text_to_width(
+                        atlas,
+                        "Параметры приложения и игрового окружения",
+                        content_width,
+                    ),
                     left,
                     78.0,
                     horizon_client::hud::rgba(145, 158, 178, 255),
@@ -3447,7 +3456,11 @@ impl Loading {
                 if height >= 350.0 {
                     batch.text(
                         atlas,
-                        "Графика, управление, звук и язык",
+                        &launcher_clip_text_to_width(
+                            atlas,
+                            "Графика, управление, звук и язык",
+                            content_width - 28.0,
+                        ),
                         left + 14.0,
                         game_card_y + 45.0,
                         horizon_client::hud::rgba(185, 194, 208, 255),
@@ -3466,7 +3479,11 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT",
+                    &launcher_clip_text_to_width(
+                        atlas,
+                        "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT",
+                        content_width - 44.0,
+                    ),
                     left + 22.0,
                     game_button_y + 20.0,
                     horizon_client::hud::rgba(255, 255, 255, 255),
@@ -3490,17 +3507,14 @@ impl Loading {
                     horizon_client::hud::rgba(130, 220, 170, 255),
                     true,
                 );
-                let resource_hint = self
-                    .menu
-                    .resource_install_status
-                    .as_deref()
-                    .map(|status| {
-                        status
-                            .chars()
-                            .take(if height < 390.0 { 30 } else { 42 })
-                            .collect::<String>()
-                    })
-                    .unwrap_or_else(|| "Загрузка начинается только по вашему запросу.".into());
+                let resource_hint = launcher_clip_text_to_width(
+                    atlas,
+                    self.menu
+                        .resource_install_status
+                        .as_deref()
+                        .unwrap_or("Загрузка начинается только по вашему запросу."),
+                    content_width - 28.0,
+                );
                 if height >= 350.0 {
                     batch.text(
                         atlas,
@@ -3523,7 +3537,11 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "УСТАНОВИТЬ РЕСУРСЫ",
+                    &launcher_clip_text_to_width(
+                        atlas,
+                        "УСТАНОВИТЬ РЕСУРСЫ",
+                        content_width - 44.0,
+                    ),
                     left + 22.0,
                     resources_button_y + 20.0,
                     horizon_client::hud::rgba(255, 255, 255, 255),
