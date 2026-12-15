@@ -4153,7 +4153,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "СБОРОК ПОКА НЕТ",
+                &launcher_clip_text_to_width(atlas, "СБОРОК ПОКА НЕТ", content_width - 32.0),
                 left + 16.0,
                 list_top + 30.0,
                 horizon_client::hud::rgba(240, 244, 250, 255),
@@ -4209,7 +4209,7 @@ impl Loading {
         if self.menu.profile_name_edit.is_none()
             && let Some(error) = &self.menu.profile_error
         {
-            let error = launcher_clip_label(error, launcher_account_text_limit(content_width));
+            let error = launcher_clip_text_to_width(atlas, error, content_width);
             batch.text(
                 atlas,
                 &error,
