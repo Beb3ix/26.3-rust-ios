@@ -78,3 +78,16 @@ The port therefore reuses/adapts only the UI implementation patterns and self-co
 - [ ] Replace the builds screen with a scrollable grouped profile list and separate profile editor flow.
 - [ ] Rebuild account and settings screens as grouped, scrollable sections.
 - [ ] Validate portrait and landscape layouts on an actual iPhone.
+
+
+## 2026-12-15 UI-only iteration
+
+The current user priority is launcher interface work only. Mod-manager feature work is paused; do not start new .hmod functionality until the UI pass is complete.
+
+- [x] Replace the misleading "Minecraft Java" home subtitle with the actual Horizon Rust 26.3 identity.
+- [x] Add an active-account identity chip to the home header on sufficiently wide layouts, while keeping it clear of the hamburger navigation control.
+- [x] Add a compact initial/avatar tile to the selected-build card.
+- [ ] Continue with a responsive Pojav-style home layout and clear profile/Play hierarchy.
+- [ ] Rebuild the profile list/editor, account screen and categorized settings.
+- [ ] Verify portrait and landscape layouts and all hit targets on a physical iPhone.
+- [ ] Run formatting, Rust and launcher regression checks after the UI changes.
