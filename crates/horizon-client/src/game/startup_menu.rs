@@ -178,7 +178,7 @@ fn launcher_build_actions_y(height: f32) -> f32 {
 fn launcher_build_action_index(x: f32, left: f32, content_width: f32) -> Option<usize> {
     // Keep pointer hit regions identical to the five buttons drawn below.
     let gap = 8.0;
-    let action_width = (content_width - gap * 3.0) / 4.0;
+    let action_width = (content_width - gap * 4.0) / 5.0;
     (0..5).find(|index| {
         let start = left + *index as f32 * (action_width + gap);
         (start..=start + action_width).contains(&x)
@@ -4421,7 +4421,7 @@ impl Loading {
 
         let actions_y = launcher_build_actions_y(height);
         let action_gap = 8.0;
-        let action_width = (content_width - action_gap * 3.0) / 4.0;
+        let action_width = (content_width - action_gap * 4.0) / 5.0;
         let has_selected_profile = self.menu.selected_profile.is_some();
         let actions = [
             (
@@ -5166,7 +5166,7 @@ mod tests {
     fn build_action_hit_testing_matches_visual_gaps_and_card_bounds() {
         let left = 20.0;
         let width = 560.0;
-        let action_width = (width - 8.0 * 3.0) / 4.0;
+        let action_width = (width - 8.0 * 4.0) / 5.0;
         let gap = 8.0;
         for index in 0..5 {
             let start = left + index as f32 * (action_width + gap);
