@@ -3026,7 +3026,7 @@ impl Loading {
                     );
                     batch.text(
                         atlas,
-                        hint,
+                        &hint,
                         left,
                         ms_code_y,
                         if account_error.is_some() {
