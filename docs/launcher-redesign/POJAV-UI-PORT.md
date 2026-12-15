@@ -216,3 +216,10 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Applied the shared card surface to the offline-name editor input field, including its blue focus/accent rail.
 - Kept all element bounds, text baselines, touch hit regions and action callbacks unchanged; this is rendering-only.
 - No account, profile, resource-installation, mod or game-runtime behavior was modified.
+
+
+### Account identity labels — 2026-12-15
+
+- Home-shell and navigation-drawer account chips now use a shared truncation helper that appends an ellipsis when a long identity does not fit.
+- Added regression coverage for short labels, long Latin labels, Cyrillic labels and empty labels.
+- This keeps the account identity legible without changing authentication state, account selection or navigation hitboxes.
