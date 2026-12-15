@@ -155,7 +155,6 @@ fn launcher_profile_name_character_limit(mode: ProfileNameMode) -> usize {
     }
 }
 
-
 /// Shared profile-name editor geometry. Keep the dialog, keyboard focus target,
 /// and action hitboxes aligned across compact landscape and portrait layouts.
 fn launcher_profile_name_dialog_layout(
@@ -1753,8 +1752,7 @@ impl Loading {
                 let row_step = row_height + row_gap;
                 let x = self.menu.cursor.0;
                 let y = self.menu.cursor.1;
-                if x <= drawer_width && height >= 440.0 && y >= height - 92.0 && y <= height
-                {
+                if x <= drawer_width && height >= 440.0 && y >= height - 92.0 && y <= height {
                     self.menu.launcher_page = LauncherPage::Account;
                 } else if x <= drawer_width
                     && (nav_top..nav_top + 5.0 * row_step - row_gap).contains(&y)
