@@ -2369,7 +2369,9 @@ impl Loading {
         } else {
             "ЛОКАЛЬНЫЙ АККАУНТ"
         };
-        let account_x = (left + content_width - 174.0).max(left + 220.0);
+        let account_x = (left + content_width - 174.0)
+            .min(width - 240.0)
+            .max(left + 220.0);
         if width >= 520.0 {
             batch.fill(
                 atlas,
