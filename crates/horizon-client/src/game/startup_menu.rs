@@ -1844,7 +1844,7 @@ impl Loading {
                 }
                 return;
             }
-            let list_top = 112.0;
+            let list_top = 140.0;
             let row_height = 72.0;
             let row_gap = 8.0;
             let visible = launcher_mod_visible_rows(height);
@@ -1856,7 +1856,8 @@ impl Loading {
                 && self.menu.cursor.0 <= left + content_width
                 && row < visible.max(1)
                 && index < self.menu.local_mods.len()
-                && self.menu.cursor.1 < list_top + visible.max(1) as f32 * (row_height + row_gap)
+                && self.menu.cursor.1
+                    < list_top + row as f32 * (row_height + row_gap) + row_height
             {
                 let (mod_id, problem) = {
                     let item = &self.menu.local_mods[index];
@@ -3979,8 +3980,11 @@ mod tests {
             let mod_detail_button_y = launcher_mod_detail_button_y(height);
             assert!(mod_detail_button_y + 42.0 <= navigation_top - 12.0);
             let mod_folder_button_y = launcher_mod_folder_button_y(height);
-            let visible_mod_rows = ((height - 232.0).max(0.0) / 80.0).floor() as usize;
-            assert!(mod_folder_button_y >= 112.0 + visible_mod_rows.max(1) as f32 * 80.0);
+            let visible_mod_rows = launcher_mod_visible_rows(height);
+            assert!(visible_mod_rows >= 1);
+            let last_mod_row_bottom =
+                140.0 + (visible_mod_rows - 1) as f32 * 80.0 + 72.0;
+            assert!(last_mod_row_bottom + 8.0 <= mod_folder_button_y);
             assert!(mod_folder_button_y + 26.0 <= navigation_top - 6.0);
             assert_eq!(
                 launcher_mod_detail_visible_lines(height),
