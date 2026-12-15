@@ -91,3 +91,12 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - [ ] Rebuild the profile list/editor, account screen and categorized settings.
 - [ ] Verify portrait and landscape layouts and all hit targets on a physical iPhone.
 - [ ] Run formatting, Rust and launcher regression checks after the UI changes.
+
+
+### Follow-up: compact account and settings layouts
+
+- [x] Reflow the Horizon settings cards on short landscape screens; the game-settings and resource-install actions now use shared geometry for drawing and hit-testing.
+- [x] Compress the local-account card on compact landscape screens and move the Microsoft section below it, preventing the sign-in/sign-out action from overlapping the section heading.
+- [x] Add regression tests for compact account-section bounds and settings action visibility/hit-region separation.
+- [ ] Continue replacing fixed-position page content with shared responsive layout helpers.
+- [ ] Complete the profile editor and account/settings visual pass, then run formatter and Rust tests in CI or a local Rust environment.
