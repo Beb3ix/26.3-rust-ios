@@ -1169,10 +1169,7 @@ impl Loading {
                             }
                         }
                     } else {
-                        let row_height = 72.0;
-                        let row_gap = 8.0;
-                        let visible = ((batch.height - 232.0).max(0.0) / (row_height + row_gap))
-                            .floor() as usize;
+                        let visible = launcher_mod_visible_rows(batch.height);
                         let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
                         if amount > 0.0 {
                             self.menu.local_mod_scroll = self
@@ -1189,10 +1186,9 @@ impl Loading {
                     }
                 } else if self.menu.profiles_open && self.menu.launcher_page == LauncherPage::Builds
                 {
-                    let card_height = 54.0;
-                    let card_gap = 10.0;
-                    let visible = ((batch.height - 245.0).max(0.0) / (card_height + card_gap))
-                        .floor() as usize;
+                    let has_status = self.menu.profile_error.is_some()
+                        && self.menu.profile_name_edit.is_none();
+                    let visible = launcher_profile_visible_rows(batch.height, has_status);
                     let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
                     if amount > 0.0 {
                         self.menu.profile_scroll = self
