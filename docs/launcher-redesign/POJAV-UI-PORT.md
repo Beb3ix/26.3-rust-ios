@@ -231,3 +231,10 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Added ellipsis when a status message exceeds the available budget, preventing raw truncation mid-word/line from looking like a broken label.
 - Added regression coverage for all width tiers and the ellipsis behavior.
 - Rendering-only change: resource installation, progress reporting and Play action behavior are unchanged.
+
+
+### Home profile label fit — 2026-12-15
+
+- Reused the launcher ellipsis helper for the selected build name on Home, so long names are clipped visibly rather than cut off mid-string.
+- The width-tier character budget remains shared with the existing profile label layout.
+- Rendering-only; selected profile state, navigation, build actions and runtime behavior are unchanged.
