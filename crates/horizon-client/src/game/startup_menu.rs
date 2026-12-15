@@ -92,6 +92,23 @@ fn launcher_profile_visible_rows(height: f32, has_status: bool) -> usize {
         .floor() as usize
 }
 
+
+/// Shared profile-name editor geometry. Keep the dialog, keyboard focus target,
+/// and action hitboxes aligned across compact landscape and portrait layouts.
+fn launcher_profile_name_dialog_layout(
+    width: f32,
+    height: f32,
+    content_width: f32,
+) -> (f32, f32, f32, f32, f32, f32) {
+    let dialog_width = (content_width - 24.0).max(240.0).min(width - 16.0);
+    let dialog_height = 156.0;
+    let dialog_x = (width - dialog_width) / 2.0;
+    let dialog_y = (height - dialog_height) / 2.0;
+    let button_y = dialog_y + 112.0;
+    let button_width = (dialog_width - 32.0) / 2.0;
+    (dialog_x, dialog_y, dialog_width, dialog_height, button_y, button_width)
+}
+
 fn launcher_profile_name_limit(content_width: f32) -> usize {
     if content_width < 360.0 { 14 } else if content_width < 440.0 { 18 } else { 24 }
 }
@@ -1521,11 +1538,8 @@ impl Loading {
         let width = batch.width;
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
-        let dialog_width = (content_width - 24.0).max(240.0);
-        let dialog_x = (width - dialog_width) / 2.0;
-        let dialog_y = (height - 156.0) / 2.0;
-        let button_y = dialog_y + 112.0;
-        let button_width = (dialog_width - 32.0) / 2.0;
+        let (dialog_x, dialog_y, dialog_width, _, button_y, button_width) =
+            launcher_profile_name_dialog_layout(width, height, content_width);
         let first_x = dialog_x + 12.0;
         let second_x = first_x + button_width + 8.0;
         let x = self.menu.cursor.0;
@@ -3906,15 +3920,22 @@ impl Loading {
             );
         }
         if let Some(name) = &self.menu.profile_name_edit {
-            let dialog_width = (content_width - 24.0).max(240.0);
-            let dialog_x = (width - dialog_width) / 2.0;
-            let dialog_y = (height - 156.0) / 2.0;
+            let (dialog_x, dialog_y, dialog_width, dialog_height, button_y, button_width) =
+                launcher_profile_name_dialog_layout(width, height, content_width);
+            batch.fill(
+                atlas,
+                0.0,
+                0.0,
+                width,
+                height,
+                horizon_client::hud::rgba(0, 0, 0, 176),
+            );
             batch.fill(
                 atlas,
                 dialog_x,
                 dialog_y,
                 dialog_width,
-                156.0,
+                dialog_height,
                 horizon_client::hud::rgba(20, 27, 39, 250),
             );
             let heading = match self.menu.profile_name_mode {
@@ -3973,8 +3994,6 @@ impl Loading {
                 );
             }
 
-            let button_y = dialog_y + 112.0;
-            let button_width = (dialog_width - 32.0) / 2.0;
             let cancel_x = dialog_x + 12.0;
             let save_x = cancel_x + button_width + 8.0;
             batch.fill(
@@ -4110,6 +4129,22 @@ mod tests {
             let (_, game_button_y, _, resources_button_y, _) = launcher_settings_layout(height);
             assert!(game_button_y + 30.0 < resources_button_y);
             assert!(resources_button_y + 30.0 <= height - 6.0);
+        }
+    }
+
+    #[test]
+    fn profile_name_dialog_geometry_keeps_actions_and_input_inside_viewport() {
+        for (width, height) in [(568.0, 291.0), (667.0, 375.0), (844.0, 390.0), (390.0, 844.0)] {
+            let content_width = (width - 40.0).clamp(280.0, 560.0);
+            let (x, y, dialog_width, dialog_height, button_y, button_width) =
+                launcher_profile_name_dialog_layout(width, height, content_width);
+            assert!(x >= 8.0);
+            assert!(x + dialog_width <= width - 8.0);
+            assert!(y >= 0.0);
+            assert!(y + dialog_height <= height);
+            assert!(button_y >= y + 100.0);
+            assert!(button_y + 32.0 <= y + dialog_height);
+            assert!(button_width >= 100.0);
         }
     }
 
