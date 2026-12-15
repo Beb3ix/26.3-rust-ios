@@ -142,20 +142,28 @@ fn launcher_mod_detail_visible_lines(height: f32) -> usize {
 
 fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
     if height < 390.0 {
-        (92.0, 124.0, 132.0, 32.0)
+        // Compress the local-profile card so the Microsoft section can follow
+        // it without covering the offline-name action on landscape phones.
+        (82.0, 119.0, 126.0, 28.0)
     } else {
         (108.0, 132.0, 144.0, 34.0)
     }
 }
 
 fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
-    let section_y = if height < 390.0 { 192.0 } else { 216.0 };
-    let button_y = if height < 500.0 {
-        height - 58.0 - 42.0 - 12.0
+    if height < 390.0 {
+        let section_y = 184.0;
+        let button_y = (height - 48.0).max(section_y + 59.0);
+        (section_y, section_y + 26.0, section_y + 50.0, button_y)
     } else {
-        286.0
-    };
-    (section_y, section_y + 26.0, section_y + 50.0, button_y)
+        let section_y = 216.0;
+        let button_y = if height < 500.0 {
+            height - 58.0 - 42.0 - 12.0
+        } else {
+            286.0
+        };
+        (section_y, section_y + 26.0, section_y + 50.0, button_y)
+    }
 }
 
 /// Responsive vertical geometry for the two settings cards. Both drawing and
