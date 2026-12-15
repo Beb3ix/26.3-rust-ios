@@ -2479,7 +2479,11 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                account_kind,
+                if account_kind == "MICROSOFT" {
+                    "ОТКРЫТЬ АККАУНТ · MICROSOFT"
+                } else {
+                    "ОТКРЫТЬ АККАУНТ · ЛОКАЛЬНЫЙ"
+                },
                 66.0,
                 footer_y + 49.0,
                 horizon_client::hud::rgba(145, 158, 178, 255),
@@ -2628,7 +2632,11 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &profile.name,
+                &profile
+                    .name
+                    .chars()
+                    .take(launcher_profile_name_limit(content_width))
+                    .collect::<String>(),
                 left + 68.0,
                 if height < 390.0 { 152.0 } else { 160.0 },
                 horizon_client::hud::rgba(245, 247, 252, 255),
@@ -4378,10 +4386,10 @@ mod tests {
     #[test]
     fn profile_name_dialog_geometry_keeps_actions_and_input_inside_viewport() {
         for (width, height) in [
-            (568.0, 291.0),
-            (667.0, 375.0),
-            (844.0, 390.0),
-            (390.0, 844.0),
+            (568.0_f32, 291.0_f32),
+            (667.0_f32, 375.0_f32),
+            (844.0_f32, 390.0_f32),
+            (390.0_f32, 844.0_f32),
         ] {
             let content_width = (width - 40.0).clamp(280.0, 560.0);
             let (x, y, dialog_width, dialog_height, button_y, button_width) =
