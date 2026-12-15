@@ -102,6 +102,41 @@ fn launcher_profile_visible_rows(height: f32, has_status: bool) -> usize {
         .floor() as usize
 }
 
+/// Scrollbar thumb geometry for the Builds list. Returns (top, height).
+fn launcher_profile_scrollbar_layout(
+    height: f32,
+    has_status: bool,
+    total: usize,
+    scroll: usize,
+) -> Option<(f32, f32)> {
+    let visible = launcher_profile_visible_rows(height, has_status).max(1);
+    if total <= visible {
+        return None;
+    }
+    let track_top = 112.0;
+    let track_bottom = launcher_build_actions_y(height) - 12.0;
+    let track_height = (track_bottom - track_top).max(24.0);
+    let thumb_height = (track_height * visible as f32 / total as f32)
+        .max(22.0)
+        .min(track_height);
+    let max_scroll = total.saturating_sub(visible);
+    let progress = scroll.min(max_scroll) as f32 / max_scroll.max(1) as f32;
+    Some((
+        track_top + (track_height - thumb_height) * progress,
+        thumb_height,
+    ))
+}
+
+fn launcher_builds_subtitle(count: usize, width: f32) -> String {
+    if width < 360.0 {
+        format!("{count} сборок")
+    } else if width < 430.0 {
+        format!("{count} сборок · Rust 26.3")
+    } else {
+        format!("{count} профилей запуска · Horizon Rust 26.3")
+    }
+}
+
 
 /// Shared profile-name editor geometry. Keep the dialog, keyboard focus target,
 /// and action hitboxes aligned across compact landscape and portrait layouts.
@@ -3733,10 +3768,7 @@ impl Loading {
         );
         batch.text(
             atlas,
-            &format!(
-                "{} профилей запуска · Horizon Rust 26.3",
-                self.menu.profiles.len()
-            ),
+            &launcher_builds_subtitle(self.menu.profiles.len(), width),
             28.0,
             66.0,
             horizon_client::hud::rgba(155, 166, 184, 255),
@@ -3844,13 +3876,70 @@ impl Loading {
             }
         }
         if self.menu.profiles.is_empty() {
+            batch.fill(
+                atlas,
+                left,
+                list_top,
+                content_width,
+                112.0,
+                horizon_client::hud::rgba(32, 36, 44, 255),
+            );
+            batch.fill(
+                atlas,
+                left,
+                list_top,
+                3.0,
+                112.0,
+                horizon_client::hud::rgba(78, 132, 190, 255),
+            );
             batch.text(
                 atlas,
-                "Сборок пока нет",
-                left + 12.0,
-                list_top + 18.0,
-                horizon_client::hud::rgba(190, 198, 211, 255),
+                "СБОРОК ПОКА НЕТ",
+                left + 16.0,
+                list_top + 30.0,
+                horizon_client::hud::rgba(240, 244, 250, 255),
+                true,
+            );
+            batch.text(
+                atlas,
+                "Создайте профиль кнопкой «СОЗДАТЬ» выше.",
+                left + 16.0,
+                list_top + 58.0,
+                horizon_client::hud::rgba(165, 177, 195, 255),
                 false,
+            );
+            batch.text(
+                atlas,
+                "Для каждой сборки будут отдельные настройки и миры.",
+                left + 16.0,
+                list_top + 80.0,
+                horizon_client::hud::rgba(135, 149, 169, 255),
+                false,
+            );
+        }
+        if let Some((thumb_y, thumb_height)) = launcher_profile_scrollbar_layout(
+            height,
+            has_status,
+            self.menu.profiles.len(),
+            scroll,
+        ) {
+            let track_top = 112.0;
+            let track_bottom = launcher_build_actions_y(height) - 12.0;
+            batch.fill(
+                atlas,
+                left + content_width - 3.0,
+                track_top,
+                3.0,
+                (track_bottom - track_top).max(24.0),
+                horizon_client::hud::rgba(52, 58, 68, 255),
+            );
+            batch.fill(
+                atlas,
+                left + content_width - 3.0,
+                thumb_y,
+                3.0,
+                thumb_height,
+                horizon_client::hud::rgba(112, 145, 180, 255),
             );
         }
         if self.menu.profile_name_edit.is_none()
@@ -3886,8 +3975,8 @@ impl Loading {
         );
         batch.text(
             atlas,
-            "СОЗДАТЬ",
-            create_x + 36.0,
+            if width < 360.0 { "НОВАЯ" } else { "СОЗДАТЬ" },
+            create_x + if width < 360.0 { 36.0 } else { 36.0 },
             84.0,
             horizon_client::hud::rgba(230, 240, 252, 255),
             true,
@@ -4352,6 +4441,29 @@ mod tests {
                 ((mod_detail_button_y - 24.0 - 142.0).max(0.0) / 12.0).floor() as usize
             );
         }
+    }
+
+    #[test]
+    fn builds_subtitle_adapts_to_compact_widths() {
+        assert_eq!(launcher_builds_subtitle(2, 320.0), "2 сборок");
+        assert_eq!(launcher_builds_subtitle(2, 390.0), "2 сборок · Rust 26.3");
+        assert_eq!(
+            launcher_builds_subtitle(2, 568.0),
+            "2 профилей запуска · Horizon Rust 26.3"
+        );
+    }
+
+    #[test]
+    fn profile_scrollbar_tracks_scroll_position_and_disappears_when_not_needed() {
+        assert_eq!(launcher_profile_scrollbar_layout(844.0, false, 1, 0), None);
+        let visible = launcher_profile_visible_rows(844.0, false).max(1);
+        let max_scroll = 20usize.saturating_sub(visible);
+        let first = launcher_profile_scrollbar_layout(844.0, false, 20, 0).unwrap();
+        let last = launcher_profile_scrollbar_layout(844.0, false, 20, max_scroll).unwrap();
+        assert!(first.0 < last.0);
+        assert_eq!(first.1, last.1);
+        assert!(first.1 >= 22.0);
+        assert!(last.0 + last.1 <= launcher_build_actions_y(844.0) - 12.0 + 0.01);
     }
 
     #[test]
