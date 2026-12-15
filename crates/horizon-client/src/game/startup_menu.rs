@@ -76,11 +76,26 @@ fn launcher_profile_visible_rows(height: f32, has_status: bool) -> usize {
 }
 
 fn launcher_mod_detail_button_y(height: f32) -> f32 {
-    height - 42.0 - 12.0
+    if height < 500.0 {
+        height - 58.0 - 12.0 - 42.0
+    } else {
+        height - 42.0 - 12.0
+    }
 }
 
 fn launcher_mod_folder_button_y(height: f32) -> f32 {
-    height - 38.0
+    if height < 500.0 {
+        height - 58.0 - 6.0 - 26.0
+    } else {
+        height - 38.0
+    }
+}
+
+fn launcher_mod_visible_rows(height: f32) -> usize {
+    let list_top = 140.0;
+    let row_step = 72.0 + 8.0;
+    ((launcher_mod_folder_button_y(height) - list_top - 8.0).max(0.0) / row_step).floor()
+        as usize
 }
 
 fn launcher_mod_detail_visible_lines(height: f32) -> usize {
@@ -1832,7 +1847,7 @@ impl Loading {
             let list_top = 112.0;
             let row_height = 72.0;
             let row_gap = 8.0;
-            let visible = ((height - 174.0).max(0.0) / (row_height + row_gap)).floor() as usize;
+            let visible = launcher_mod_visible_rows(height);
             let row = ((self.menu.cursor.1 - list_top) / (row_height + row_gap)).floor() as usize;
             let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
             let index = self.menu.local_mod_scroll.min(max_scroll) + row;
@@ -2998,9 +3013,18 @@ impl Loading {
                     horizon_client::hud::rgba(130, 220, 170, 255),
                     true,
                 );
+                let resource_hint = if height < 500.0 {
+                    self.menu
+                        .resource_install_status
+                        .as_deref()
+                        .map(|status| status.chars().take(42).collect::<String>())
+                        .unwrap_or_else(|| "Загрузка начинается только по вашему запросу.".into())
+                } else {
+                    "Загрузка начинается только по вашему запросу.".into()
+                };
                 batch.text(
                     atlas,
-                    "Загрузка начинается только по вашему запросу.",
+                    &resource_hint,
                     left + 14.0,
                     260.0,
                     horizon_client::hud::rgba(185, 194, 208, 255),
@@ -3022,16 +3046,18 @@ impl Loading {
                     horizon_client::hud::rgba(255, 255, 255, 255),
                     true,
                 );
-                if let Some(status) = &self.menu.resource_install_status {
-                    let status = status.chars().take(68).collect::<String>();
-                    batch.text(
-                        atlas,
-                        &status,
-                        left,
-                        330.0,
-                        horizon_client::hud::rgba(130, 195, 255, 255),
-                        false,
-                    );
+                if height >= 500.0 {
+                    if let Some(status) = &self.menu.resource_install_status {
+                        let status = status.chars().take(68).collect::<String>();
+                        batch.text(
+                            atlas,
+                            &status,
+                            left,
+                            330.0,
+                            horizon_client::hud::rgba(130, 195, 255, 255),
+                            false,
+                        );
+                    }
                 }
             }
             _ => {}
@@ -3253,7 +3279,7 @@ impl Loading {
         let list_top = 140.0;
         let row_height = 72.0;
         let row_gap = 8.0;
-        let visible = ((height - 232.0).max(0.0) / (row_height + row_gap)).floor() as usize;
+        let visible = launcher_mod_visible_rows(height);
         let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
         let scroll = self.menu.local_mod_scroll.min(max_scroll);
         for (index, item) in self
