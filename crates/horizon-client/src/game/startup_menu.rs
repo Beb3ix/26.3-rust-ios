@@ -271,7 +271,7 @@ fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
         let card_height = 68.0;
         let game_card_y = 86.0;
         let game_button_y = game_card_y + 34.0;
-        let resources_card_y = game_card_y + card_height + 8.0;
+        let resources_card_y = game_card_y + card_height + 4.0;
         let resources_button_y = resources_card_y + 34.0;
         (
             game_card_y,
