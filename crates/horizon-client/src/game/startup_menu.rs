@@ -636,15 +636,40 @@ impl StartupMenu {
             self.local_mod_scroll = 0;
             return;
         };
-        self.local_mods = self
-            .profile_store
-            .as_ref()
-            .and_then(|store| store.mods_dir(&id).ok())
-            .map(|dir| {
-                let _ = std::fs::create_dir_all(&dir);
-                horizon_client::mod_list::discover_local(&dir, &settings.mods)
-            })
-            .unwrap_or_default();
+        let Some(store) = self.profile_store.as_ref() else {
+            self.local_mods.clear();
+            self.local_mods_profile = Some(id);
+            self.profile_error = Some("Хранилище сборок недоступно.".into());
+            self.local_mod_scroll = 0;
+            self.pending_mod_toggle = None;
+            self.pending_mod_delete = None;
+            self.mod_details_scroll = 0;
+            return;
+        };
+        let dir = match store.mods_dir(&id) {
+            Ok(dir) => dir,
+            Err(error) => {
+                self.local_mods.clear();
+                self.local_mods_profile = Some(id);
+                self.profile_error = Some(format!("Не удалось открыть папку модов: {error}"));
+                self.local_mod_scroll = 0;
+                self.pending_mod_toggle = None;
+                self.pending_mod_delete = None;
+                self.mod_details_scroll = 0;
+                return;
+            }
+        };
+        if let Err(error) = std::fs::create_dir_all(&dir) {
+            self.local_mods.clear();
+            self.local_mods_profile = Some(id);
+            self.profile_error = Some(format!("Не удалось создать папку модов: {error}"));
+            self.local_mod_scroll = 0;
+            self.pending_mod_toggle = None;
+            self.pending_mod_delete = None;
+            self.mod_details_scroll = 0;
+            return;
+        }
+        self.local_mods = horizon_client::mod_list::discover_local(&dir, &settings.mods);
         self.local_mods_profile = Some(id);
         self.local_mod_scroll = 0;
         self.pending_mod_toggle = None;
