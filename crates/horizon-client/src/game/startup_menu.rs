@@ -438,8 +438,20 @@ impl StartupMenu {
     /// resource worker has stopped using the shared game directory.
     pub(super) fn activate_selected_profile(&mut self, settings: &mut Settings) -> Result<()> {
         if let (Some(store), Some(id)) = (&self.profile_store, &self.selected_profile) {
-            let profile_dir = store.profile_dir(id).map_err(std::io::Error::other)?;
-            std::fs::create_dir_all(profile_dir.join("saves"))?;
+            let profile_dir = store.game_dir(id).map_err(std::io::Error::other)?;
+            let saves_dir = profile_dir.join("saves");
+            match std::fs::symlink_metadata(&saves_dir) {
+                Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+                    return Err(std::io::Error::other(
+                        "The selected profile saves path is not a regular directory.",
+                    ));
+                }
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                    std::fs::create_dir(&saves_dir)?;
+                }
+                Err(error) => return Err(error.into()),
+            }
             std::env::set_current_dir(&profile_dir)?;
             *settings = Settings::load(&profile_dir.join("options.txt"));
             self.title = Some(Title::new(profile_dir.join("saves"), &self.root));
