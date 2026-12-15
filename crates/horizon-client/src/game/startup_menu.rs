@@ -217,6 +217,19 @@ fn launcher_profile_scrollbar_layout(
     ))
 }
 
+/// Compact, truthful profile metadata shown in the Builds list.
+fn launcher_profile_summary(profile: &InstanceProfile, width: f32) -> String {
+    let mods = profile.mods.len();
+    let enabled = profile.mods.iter().filter(|item| item.enabled).count();
+    if width < 360.0 {
+        format!("RUST · {enabled}/{mods} MODS")
+    } else if width < 440.0 {
+        format!("HORIZON RUST · {enabled}/{mods} MODS")
+    } else {
+        format!("HORIZON IOS · MC {} · {enabled}/{mods} MODS", profile.minecraft_version)
+    }
+}
+
 fn launcher_builds_subtitle(count: usize, width: f32) -> String {
     if width < 360.0 {
         format!("Сборок: {count}")
@@ -4206,10 +4219,14 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &launcher_clip_text_to_width(atlas, "MINECRAFT", content_width - 70.0),
+                &launcher_clip_text_to_width(
+                    atlas,
+                    &launcher_profile_summary(profile, content_width),
+                    (content_width - 70.0 - if selected { 88.0 } else { 12.0 }).max(24.0),
+                ),
                 left + 58.0,
                 y + 45.0,
-                horizon_client::hud::rgba(139, 158, 183, 255),
+                horizon_client::hud::rgba(139, 178, 193, 255),
                 false,
             );
             let version_label = format!("MC {}", profile.minecraft_version);
@@ -5045,6 +5062,39 @@ mod tests {
         assert_eq!(
             launcher_profile_name_character_limit(ProfileNameMode::Duplicate),
             48
+        );
+    }
+
+    #[test]
+    fn profile_summary_reports_runtime_version_and_enabled_mod_count() {
+        let profile = InstanceProfile {
+            schema_version: horizon_client::profiles::PROFILE_SCHEMA_VERSION,
+            id: "summary-test".into(),
+            name: "Summary".into(),
+            minecraft_version: "26.3".into(),
+            runtime_id: horizon_client::profiles::CURRENT_RUNTIME_ID.into(),
+            mods: vec![
+                horizon_client::profiles::ModSelection {
+                    project_id: "one".into(),
+                    version_id: "1".into(),
+                    enabled: true,
+                },
+                horizon_client::profiles::ModSelection {
+                    project_id: "two".into(),
+                    version_id: "1".into(),
+                    enabled: false,
+                },
+            ],
+            created_at_unix_ms: 0,
+        };
+        assert_eq!(launcher_profile_summary(&profile, 320.0), "RUST · 1/2 MODS");
+        assert_eq!(
+            launcher_profile_summary(&profile, 390.0),
+            "HORIZON RUST · 1/2 MODS"
+        );
+        assert_eq!(
+            launcher_profile_summary(&profile, 560.0),
+            "HORIZON IOS · MC 26.3 · 1/2 MODS"
         );
     }
 
