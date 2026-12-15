@@ -4082,7 +4082,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "MINECRAFT",
+                &launcher_clip_text_to_width(atlas, "MINECRAFT", content_width - 70.0),
                 left + 58.0,
                 y + 45.0,
                 horizon_client::hud::rgba(139, 158, 183, 255),
@@ -4121,7 +4121,7 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "ВЫБРАНА",
+                    &launcher_clip_text_to_width(atlas, "ВЫБРАНА", 60.0),
                     left + content_width - 76.0,
                     y + 28.0,
                     horizon_client::hud::rgba(160, 224, 164, 255),
@@ -4156,7 +4156,11 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "Нажмите «СОЗДАТЬ», чтобы начать.",
+                &launcher_clip_text_to_width(
+                    atlas,
+                    "Нажмите «СОЗДАТЬ», чтобы начать.",
+                    content_width - 32.0,
+                ),
                 left + 16.0,
                 list_top + 58.0,
                 horizon_client::hud::rgba(165, 177, 195, 255),
@@ -4164,7 +4168,11 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "Настройки и миры хранятся отдельно.",
+                &launcher_clip_text_to_width(
+                    atlas,
+                    "Настройки и миры хранятся отдельно.",
+                    content_width - 32.0,
+                ),
                 left + 16.0,
                 list_top + 80.0,
                 horizon_client::hud::rgba(135, 149, 169, 255),
@@ -4337,7 +4345,11 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "Миры, настройки и файлы этой сборки",
+                &launcher_clip_text_to_width(
+                    atlas,
+                    "Миры, настройки и файлы этой сборки",
+                    dialog_width - 28.0,
+                ),
                 dialog_x + 14.0,
                 dialog_y + 78.0,
                 horizon_client::hud::rgba(185, 194, 208, 255),
@@ -4345,7 +4357,11 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "будут удалены без возможности восстановления.",
+                &launcher_clip_text_to_width(
+                    atlas,
+                    "будут удалены без возможности восстановления.",
+                    dialog_width - 28.0,
+                ),
                 dialog_x + 14.0,
                 dialog_y + 98.0,
                 horizon_client::hud::rgba(185, 194, 208, 255),
@@ -4380,7 +4396,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "УДАЛИТЬ",
+                &launcher_clip_text_to_width(atlas, "УДАЛИТЬ", button_width - 16.0),
                 delete_button_x + 8.0,
                 button_y + 23.0,
                 horizon_client::hud::rgba(255, 255, 255, 255),
@@ -4415,7 +4431,7 @@ impl Loading {
             };
             batch.text(
                 atlas,
-                heading,
+                &launcher_clip_text_to_width(atlas, heading, dialog_width - 28.0),
                 dialog_x + 14.0,
                 dialog_y + 20.0,
                 horizon_client::hud::rgba(245, 247, 252, 255),
@@ -4431,7 +4447,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                name,
+                &launcher_clip_text_to_width(atlas, name, dialog_width - 40.0),
                 dialog_x + 20.0,
                 dialog_y + 53.0,
                 horizon_client::hud::rgba(255, 255, 255, 255),
