@@ -238,3 +238,11 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Reused the launcher ellipsis helper for the selected build name on Home, so long names are clipped visibly rather than cut off mid-string.
 - The width-tier character budget remains shared with the existing profile label layout.
 - Rendering-only; selected profile state, navigation, build actions and runtime behavior are unchanged.
+
+
+### Pixel-accurate build typography — 2026-12-15
+
+- Added a glyph-width clipping helper that measures the rendered atlas text instead of estimating fit by character count.
+- Applied it to the selected build name on Home, build names in the Builds list, and build version/detail labels.
+- Reserved the selected-state badge width before clipping build names, preventing the name and badge from competing for the same horizontal space.
+- This improves fit across Cyrillic/Latin labels and narrow phone widths without changing card geometry, hitboxes, profile selection, or launch behavior.
