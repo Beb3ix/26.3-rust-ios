@@ -298,6 +298,19 @@ fn launcher_clip_label(value: &str, max_chars: usize) -> String {
     }
 }
 
+/// Approximate a safe HUD text budget from the available logical card width.
+fn launcher_home_status_char_limit(content_width: f32) -> usize {
+    if content_width < 320.0 {
+        28
+    } else if content_width < 380.0 {
+        36
+    } else if content_width < 460.0 {
+        46
+    } else {
+        60
+    }
+}
+
 fn launcher_profile_row_index(
     y: f32,
     scroll: usize,
@@ -2842,7 +2855,7 @@ impl Loading {
             if height >= 500.0 {
                 batch.text(
                     atlas,
-                    &status.chars().take(68).collect::<String>(),
+                    &launcher_clip_label(&status, launcher_home_status_char_limit(content_width)),
                     left,
                     246.0,
                     horizon_client::hud::rgba(129, 199, 132, 255),
@@ -2852,7 +2865,7 @@ impl Loading {
                 let (play_y, _, _) = launcher_home_button_layout(height);
                 batch.text(
                     atlas,
-                    &status.chars().take(44).collect::<String>(),
+                    &launcher_clip_label(&status, launcher_home_status_char_limit(content_width)),
                     left,
                     play_y - 16.0,
                     if status.starts_with("Ошибка") || status.starts_with("Не удалось")
@@ -4480,6 +4493,21 @@ mod tests {
         assert_eq!(launcher_clip_label("VeryLongPlayerIdentity", 8), "VeryLong…");
         assert_eq!(launcher_clip_label("Железнодорожник", 6), "Железн…");
         assert_eq!(launcher_clip_label("", 4), "");
+    }
+
+    #[test]
+    fn home_status_text_uses_width_aware_budget_and_ellipsis() {
+        assert_eq!(launcher_home_status_char_limit(300.0), 28);
+        assert_eq!(launcher_home_status_char_limit(350.0), 36);
+        assert_eq!(launcher_home_status_char_limit(420.0), 46);
+        assert_eq!(launcher_home_status_char_limit(560.0), 60);
+        let status = "Загрузка игровых ресурсов ".repeat(4);
+        let clipped = launcher_clip_label(
+            &status,
+            launcher_home_status_char_limit(300.0),
+        );
+        assert_eq!(clipped.chars().count(), 29);
+        assert!(clipped.ends_with('…'));
     }
 
     #[test]
