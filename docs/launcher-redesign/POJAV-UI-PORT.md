@@ -246,3 +246,11 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Applied it to the selected build name on Home, build names in the Builds list, and build version/detail labels.
 - Reserved the selected-state badge width before clipping build names, preventing the name and badge from competing for the same horizontal space.
 - This improves fit across Cyrillic/Latin labels and narrow phone widths without changing card geometry, hitboxes, profile selection, or launch behavior.
+
+
+### Builds action-bar visual pass — 2026-12-15
+
+- Replaced the four flat build-management action fills with the shared raised gradient button primitive.
+- Added distinct neutral, rename, destructive-delete and launch color hierarchies; the disabled state uses a muted neutral gradient.
+- Preserved the four-column layout, button bounds, text baselines, spacing and pointer hit-testing.
+- No profile operation, deletion confirmation or game launch behavior changed.
