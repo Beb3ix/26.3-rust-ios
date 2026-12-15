@@ -2681,7 +2681,7 @@ impl Loading {
                     launcher_offline_account_layout(height);
                 batch.text(
                     atlas,
-                    "АККАУНТЫ",
+                    "АККАУНТЫ И ПРОФИЛЬ",
                     left,
                     52.0,
                     horizon_client::hud::rgba(245, 247, 252, 255),
@@ -2715,7 +2715,7 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "ОФЛАЙН-АККАУНТ",
+                    "ЛОКАЛЬНЫЙ ПРОФИЛЬ",
                     left + 14.0,
                     104.0,
                     horizon_client::hud::rgba(130, 195, 255, 255),
@@ -3038,7 +3038,7 @@ impl Loading {
             LauncherPage::Settings => {
                 batch.text(
                     atlas,
-                    "НАСТРОЙКИ",
+                    "НАСТРОЙКИ HORIZON",
                     left,
                     52.0,
                     horizon_client::hud::rgba(245, 247, 252, 255),
@@ -3046,7 +3046,7 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "Управление лаунчером и игровыми ресурсами",
+                    "Параметры приложения и игрового окружения",
                     left,
                     78.0,
                     horizon_client::hud::rgba(145, 158, 178, 255),
@@ -3072,7 +3072,7 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "ИГРОВЫЕ ПАРАМЕТРЫ",
+                    "НАСТРОЙКИ ИГРЫ",
                     left + 14.0,
                     128.0,
                     horizon_client::hud::rgba(130, 195, 255, 255),
@@ -3121,7 +3121,7 @@ impl Loading {
                 );
                 batch.text(
                     atlas,
-                    "РЕСУРСЫ MINECRAFT 26.3",
+                    "ИГРОВЫЕ РЕСУРСЫ · 26.3",
                     left + 14.0,
                     238.0,
                     horizon_client::hud::rgba(130, 220, 170, 255),
