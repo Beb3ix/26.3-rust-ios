@@ -123,6 +123,15 @@ impl ProfileStore {
             return Ok(None);
         }
         validate_id(id)?;
+        let profiles_dir = self.profiles_dir();
+        match fs::symlink_metadata(&profiles_dir) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+                return Err("The profiles directory is not a regular directory.".into());
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(format!("{}: {error}", profiles_dir.display())),
+        }
         let manifest = self.profile_dir(id)?.join("profile.json");
         match fs::symlink_metadata(&manifest) {
             Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
@@ -151,6 +160,12 @@ impl ProfileStore {
     /// Root directory used as the game's working directory for this instance.
     /// All relative game paths (saves/, options.txt, horizon-mods/, packs) resolve here.
     pub fn game_dir(&self, id: &str) -> Result<PathBuf, String> {
+        let profiles_dir = self.profiles_dir();
+        let profiles_metadata = fs::symlink_metadata(&profiles_dir)
+            .map_err(|e| format!("{}: {e}", profiles_dir.display()))?;
+        if profiles_metadata.file_type().is_symlink() || !profiles_metadata.is_dir() {
+            return Err("The profiles directory is not a regular directory.".into());
+        }
         let dir = self.profile_dir(id)?;
         let directory = fs::symlink_metadata(&dir)
             .map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -986,6 +1001,49 @@ mod tests {
             fs::read_to_string(outside.join("keep.txt")).unwrap(),
             "untouched"
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn profile_store_rejects_symlinked_roots_manifests_and_selection() {
+        use std::os::unix::fs::symlink;
+
+        // The instances root itself must not redirect profile reads outside the app data root.
+        let root_temp = TestDir::new();
+        let root_store = ProfileStore::new(&root_temp.0);
+        let root_profile = root_store.create("Root link", "26.3").unwrap();
+        root_store.select(&root_profile.id).unwrap();
+        let outside_root = root_temp.0.join("outside-instances");
+        fs::create_dir_all(&outside_root).unwrap();
+        fs::rename(root_store.profiles_dir(), root_temp.0.join("instances-real")).unwrap();
+        symlink(&outside_root, root_store.profiles_dir()).unwrap();
+        assert!(root_store.list().is_err());
+        assert!(root_store.game_dir(&root_profile.id).is_err());
+        assert!(root_store.selected_id().is_err());
+
+        // A manifest symlink must not be read as a profile's metadata.
+        let manifest_temp = TestDir::new();
+        let manifest_store = ProfileStore::new(&manifest_temp.0);
+        let profile = manifest_store.create("Manifest link", "26.3").unwrap();
+        let profile_dir = manifest_store.profile_dir(&profile.id).unwrap();
+        let outside_manifest = manifest_temp.0.join("outside-profile.json");
+        fs::write(&outside_manifest, serde_json::to_string(&profile).unwrap()).unwrap();
+        fs::remove_file(profile_dir.join("profile.json")).unwrap();
+        symlink(&outside_manifest, profile_dir.join("profile.json")).unwrap();
+        assert!(manifest_store.get(&profile.id).is_err());
+        assert!(manifest_store.game_dir(&profile.id).is_err());
+        assert!(manifest_store.list().is_err());
+
+        // The selected-instance pointer is also data, not a path to follow.
+        let selection_temp = TestDir::new();
+        let selection_store = ProfileStore::new(&selection_temp.0);
+        let selected = selection_store.create("Selection link", "26.3").unwrap();
+        selection_store.select(&selected.id).unwrap();
+        let outside_selection = selection_temp.0.join("outside-selection");
+        fs::write(&outside_selection, selected.id.as_bytes()).unwrap();
+        fs::remove_file(selection_temp.0.join("selected-instance")).unwrap();
+        symlink(&outside_selection, selection_temp.0.join("selected-instance")).unwrap();
+        assert!(selection_store.selected_id().is_err());
     }
 
     #[test]
