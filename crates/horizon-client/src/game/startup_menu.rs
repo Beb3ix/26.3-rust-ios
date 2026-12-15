@@ -2346,19 +2346,56 @@ impl Loading {
         batch.text(
             atlas,
             "HORIZON",
-            left + 14.0,
-            52.0,
+            left + 16.0,
+            51.0,
             horizon_client::hud::rgba(245, 247, 252, 255),
             true,
         );
         batch.text(
             atlas,
-            "MINECRAFT JAVA · iOS",
-            left + 14.0,
+            "MINECRAFT 26.3 · RUST EDITION",
+            left + 16.0,
             76.0,
             horizon_client::hud::rgba(145, 158, 178, 255),
             false,
         );
+        // Show the active identity in the launcher shell so the account
+        // destination is discoverable without opening the drawer first.
+        let account_label = horizon_client::auth::current()
+            .map(|account| account.name.clone())
+            .unwrap_or_else(|| "Офлайн-профиль".to_owned());
+        let account_kind = if horizon_client::auth::current().is_some() {
+            "MICROSOFT"
+        } else {
+            "ЛОКАЛЬНЫЙ АККАУНТ"
+        };
+        let account_x = (left + content_width - 174.0).max(left + 220.0);
+        if width >= 520.0 {
+            batch.fill(
+                atlas,
+                account_x,
+                38.0,
+                154.0,
+                38.0,
+                horizon_client::hud::rgba(42, 48, 59, 255),
+            );
+            batch.text(
+                atlas,
+                &account_label.chars().take(17).collect::<String>(),
+                account_x + 10.0,
+                53.0,
+                horizon_client::hud::rgba(235, 240, 248, 255),
+                true,
+            );
+            batch.text(
+                atlas,
+                account_kind,
+                account_x + 10.0,
+                68.0,
+                horizon_client::hud::rgba(145, 158, 178, 255),
+                false,
+            );
+        }
         if let Some(profile) = self
             .menu
             .selected_profile
@@ -2382,10 +2419,27 @@ impl Loading {
                 profile_card_height,
                 horizon_client::hud::rgba(76, 175, 80, 255),
             );
+            batch.fill(
+                atlas,
+                left + 14.0,
+                126.0,
+                42.0,
+                42.0,
+                horizon_client::hud::rgba(45, 68, 47, 255),
+            );
+            let profile_initial = profile.name.chars().next().unwrap_or('H').to_uppercase().to_string();
+            batch.text(
+                atlas,
+                &profile_initial,
+                left + 27.0,
+                153.0,
+                horizon_client::hud::rgba(220, 245, 224, 255),
+                true,
+            );
             batch.text(
                 atlas,
                 "ВЫБРАННАЯ СБОРКА",
-                left + 14.0,
+                left + 68.0,
                 134.0,
                 horizon_client::hud::rgba(129, 199, 132, 255),
                 true,
@@ -2393,20 +2447,19 @@ impl Loading {
             batch.text(
                 atlas,
                 &profile.name,
-                left + 14.0,
+                left + 68.0,
                 if height < 390.0 { 152.0 } else { 160.0 },
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
             );
             let details = format!(
-                "Minecraft Java {} · {} модов",
-                profile.minecraft_version,
+                "Horizon Rust 26.3 · {} модов",
                 profile.mods.len()
             );
             batch.text(
                 atlas,
                 &details,
-                left + 14.0,
+                left + 68.0,
                 if height < 390.0 { 174.0 } else { 184.0 },
                 horizon_client::hud::rgba(165, 177, 195, 255),
                 false,
