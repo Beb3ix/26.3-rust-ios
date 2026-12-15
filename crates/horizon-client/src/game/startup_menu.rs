@@ -158,6 +158,23 @@ fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
     (section_y, section_y + 26.0, section_y + 50.0, button_y)
 }
 
+/// Responsive vertical geometry for the two settings cards. Both drawing and
+/// pointer handling use this helper so compact landscape screens remain usable.
+fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
+    let card_height = if height < 390.0 { 82.0 } else { 96.0 };
+    let game_card_y = 104.0;
+    let game_button_y = game_card_y + card_height - 38.0;
+    let resources_card_y = game_card_y + card_height + 12.0;
+    let resources_button_y = resources_card_y + card_height - 38.0;
+    (
+        game_card_y,
+        game_button_y,
+        resources_card_y,
+        resources_button_y,
+        card_height,
+    )
+}
+
 fn local_mod_detail_lines(
     item: &horizon_client::mod_list::LocalMod,
     atlas: &HudAtlas,
@@ -2088,10 +2105,14 @@ impl Loading {
                 && self.menu.cursor.0 >= left
                 && self.menu.cursor.0 <= left + content_width
             {
-                if self.menu.cursor.1 >= 160.0 && self.menu.cursor.1 <= 194.0 {
+                let (_, game_button_y, _, resources_button_y, _) =
+                    launcher_settings_layout(height);
+                if (game_button_y..=game_button_y + 30.0).contains(&self.menu.cursor.1) {
                     self.menu.options.open_at(false, Page::Main);
                     self.menu.options_open = true;
-                } else if self.menu.cursor.1 >= 276.0 && self.menu.cursor.1 <= 310.0 {
+                } else if (resources_button_y..=resources_button_y + 30.0)
+                    .contains(&self.menu.cursor.1)
+                {
                     self.menu.start_resource_install();
                 }
             }
@@ -3036,6 +3057,8 @@ impl Loading {
                 }
             }
             LauncherPage::Settings => {
+                let (game_card_y, game_button_y, resources_card_y, resources_button_y, card_height) =
+                    launcher_settings_layout(height);
                 batch.text(
                     atlas,
                     "НАСТРОЙКИ HORIZON",
@@ -3053,28 +3076,29 @@ impl Loading {
                     false,
                 );
 
-                // Separate launcher actions from Minecraft's in-game options.
+                // Settings are grouped into separate cards, with compact
+                // geometry on landscape iPhones to keep both actions visible.
                 batch.fill(
                     atlas,
                     left,
-                    104.0,
+                    game_card_y,
                     content_width,
-                    96.0,
+                    card_height,
                     horizon_client::hud::rgba(27, 34, 47, 255),
                 );
                 batch.fill(
                     atlas,
                     left,
-                    104.0,
+                    game_card_y,
                     3.0,
-                    96.0,
+                    card_height,
                     horizon_client::hud::rgba(92, 170, 255, 255),
                 );
                 batch.text(
                     atlas,
                     "НАСТРОЙКИ ИГРЫ",
                     left + 14.0,
-                    128.0,
+                    game_card_y + 24.0,
                     horizon_client::hud::rgba(130, 195, 255, 255),
                     true,
                 );
@@ -3082,23 +3106,23 @@ impl Loading {
                     atlas,
                     "Графика, управление, звук и язык",
                     left + 14.0,
-                    151.0,
+                    game_card_y + 45.0,
                     horizon_client::hud::rgba(185, 194, 208, 255),
                     false,
                 );
                 batch.fill(
                     atlas,
                     left + 10.0,
-                    160.0,
+                    game_button_y,
                     content_width - 20.0,
-                    34.0,
+                    30.0,
                     horizon_client::hud::rgba(39, 68, 105, 255),
                 );
                 batch.text(
                     atlas,
                     "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT",
                     left + 22.0,
-                    183.0,
+                    game_button_y + 20.0,
                     horizon_client::hud::rgba(255, 255, 255, 255),
                     true,
                 );
@@ -3106,57 +3130,54 @@ impl Loading {
                 batch.fill(
                     atlas,
                     left,
-                    214.0,
+                    resources_card_y,
                     content_width,
-                    96.0,
+                    card_height,
                     horizon_client::hud::rgba(27, 34, 47, 255),
                 );
                 batch.fill(
                     atlas,
                     left,
-                    214.0,
+                    resources_card_y,
                     3.0,
-                    96.0,
+                    card_height,
                     horizon_client::hud::rgba(65, 170, 125, 255),
                 );
                 batch.text(
                     atlas,
                     "ИГРОВЫЕ РЕСУРСЫ · 26.3",
                     left + 14.0,
-                    238.0,
+                    resources_card_y + 24.0,
                     horizon_client::hud::rgba(130, 220, 170, 255),
                     true,
                 );
-                let resource_hint = if height < 500.0 {
-                    self.menu
-                        .resource_install_status
-                        .as_deref()
-                        .map(|status| status.chars().take(42).collect::<String>())
-                        .unwrap_or_else(|| "Загрузка начинается только по вашему запросу.".into())
-                } else {
-                    "Загрузка начинается только по вашему запросу.".into()
-                };
+                let resource_hint = self
+                    .menu
+                    .resource_install_status
+                    .as_deref()
+                    .map(|status| status.chars().take(if height < 390.0 { 30 } else { 42 }).collect::<String>())
+                    .unwrap_or_else(|| "Загрузка начинается только по вашему запросу.".into());
                 batch.text(
                     atlas,
                     &resource_hint,
                     left + 14.0,
-                    260.0,
+                    resources_card_y + 45.0,
                     horizon_client::hud::rgba(185, 194, 208, 255),
                     false,
                 );
                 batch.fill(
                     atlas,
                     left + 10.0,
-                    276.0,
+                    resources_button_y,
                     content_width - 20.0,
-                    34.0,
+                    30.0,
                     horizon_client::hud::rgba(39, 105, 78, 255),
                 );
                 batch.text(
                     atlas,
                     "УСТАНОВИТЬ РЕСУРСЫ",
                     left + 22.0,
-                    299.0,
+                    resources_button_y + 20.0,
                     horizon_client::hud::rgba(255, 255, 255, 255),
                     true,
                 );
@@ -3167,7 +3188,7 @@ impl Loading {
                             atlas,
                             &status,
                             left,
-                            330.0,
+                            resources_card_y + card_height + 20.0,
                             horizon_client::hud::rgba(130, 195, 255, 255),
                             false,
                         );
