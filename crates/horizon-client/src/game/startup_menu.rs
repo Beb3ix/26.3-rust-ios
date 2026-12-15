@@ -3982,7 +3982,10 @@ mod tests {
         let (top, row_height, gap) = launcher_sidebar_layout(height);
         let bottom = top + 5.0 * row_height + 4.0 * gap;
         assert!(top >= 82.0, "sidebar items must remain below the header");
-        assert!(bottom <= height - 12.0, "last navigation item must remain visible");
+        assert!(
+            bottom <= height - 12.0,
+            "last navigation item must remain visible"
+        );
         assert!(row_height >= 26.0, "navigation rows must remain tappable");
     }
 
@@ -4028,7 +4031,10 @@ mod tests {
             assert!(play_y >= 204.0);
             assert!(play_y + play_height <= builds_y);
             if height < 390.0 {
-                assert!(builds_y > height, "landscape moves build management into the drawer");
+                assert!(
+                    builds_y > height,
+                    "landscape moves build management into the drawer"
+                );
             } else {
                 assert!(builds_y + launcher_home_builds_height(height) <= navigation_top);
             }
