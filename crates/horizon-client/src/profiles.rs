@@ -132,7 +132,16 @@ impl ProfileStore {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
             Err(error) => return Err(format!("{}: {error}", profiles_dir.display())),
         }
-        let manifest = self.profile_dir(id)?.join("profile.json");
+        let profile_dir = self.profile_dir(id)?;
+        match fs::symlink_metadata(&profile_dir) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+                return Err(format!("Profile {id} is not a regular directory."));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(format!("{}: {error}", profile_dir.display())),
+        }
+        let manifest = profile_dir.join("profile.json");
         match fs::symlink_metadata(&manifest) {
             Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
                 Err(format!("Profile {id} has an unsafe manifest."))
@@ -1024,6 +1033,23 @@ mod tests {
         assert!(root_store.list().is_err());
         assert!(root_store.game_dir(&root_profile.id).is_err());
         assert!(root_store.selected_id().is_err());
+
+        // A profile-directory symlink must not redirect selected-profile checks.
+        let profile_temp = TestDir::new();
+        let profile_store = ProfileStore::new(&profile_temp.0);
+        let linked_profile = profile_store.create("Profile link", "26.3").unwrap();
+        profile_store.select(&linked_profile.id).unwrap();
+        let outside_profile = profile_temp.0.join("outside-profile");
+        fs::create_dir_all(&outside_profile).unwrap();
+        fs::write(
+            outside_profile.join("profile.json"),
+            serde_json::to_string(&linked_profile).unwrap(),
+        )
+        .unwrap();
+        let profile_dir = profile_store.profile_dir(&linked_profile.id).unwrap();
+        fs::rename(&profile_dir, profile_temp.0.join("profile-real")).unwrap();
+        symlink(&outside_profile, &profile_dir).unwrap();
+        assert!(profile_store.selected_id().is_err());
 
         // A manifest symlink must not be read as a profile's metadata.
         let manifest_temp = TestDir::new();
