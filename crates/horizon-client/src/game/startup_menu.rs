@@ -436,11 +436,11 @@ fn launcher_settings_category_index(
     let tile_width = (content_width - inset * 2.0 - gap) / 2.0;
     let row_step = 30.0;
     let tile_height = 26.0;
-    if y < top || y > top + row_step + tile_height {
+    if y < top || y > top + row_step * 3.0 + tile_height {
         return None;
     }
     let row = ((y - top) / row_step).floor() as usize;
-    if row >= 2 || y > top + row as f32 * row_step + tile_height {
+    if row >= 4 || y > top + row as f32 * row_step + tile_height {
         return None;
     }
     let first_left = left + inset;
@@ -473,11 +473,11 @@ fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
     } else if height >= 500.0 {
         // Portrait layouts expose direct category shortcuts inside the game
         // settings card; compact landscape keeps the single-row fallback.
-        let card_height = 142.0;
+        let card_height = 202.0;
         let game_card_y = 104.0;
-        let game_button_y = game_card_y + 106.0;
+        let game_button_y = game_card_y + 166.0;
         let resources_card_y = game_card_y + card_height + 12.0;
-        let resources_button_y = resources_card_y + card_height - 38.0;
+        let resources_button_y = resources_card_y + 44.0;
         (
             game_card_y,
             game_button_y,
@@ -2454,7 +2454,11 @@ impl Loading {
                             0 => Page::Graphics,
                             1 => Page::Sound,
                             2 => Page::Controls,
-                            _ => Page::Touch,
+                            3 => Page::Touch,
+                            4 => Page::Chat,
+                            5 => Page::Accessibility,
+                            6 => Page::Controller,
+                            _ => Page::Language,
                         };
                         self.menu.options.open_at(false, page);
                         self.menu.options_open = true;
@@ -3573,18 +3577,23 @@ impl Loading {
                 }
                 if height >= 500.0 {
                     let categories = [
-                        ("ГРАФИКА", Page::Graphics, horizon_client::hud::rgba(53, 105, 157, 255)),
-                        ("ЗВУК", Page::Sound, horizon_client::hud::rgba(53, 105, 157, 255)),
-                        ("УПРАВЛЕНИЕ", Page::Controls, horizon_client::hud::rgba(53, 105, 157, 255)),
-                        ("СЕНСОРНОЕ УПРАВЛЕНИЕ", Page::Touch, horizon_client::hud::rgba(53, 105, 157, 255)),
+                        ("ГРАФИКА", Page::Graphics),
+                        ("ЗВУК", Page::Sound),
+                        ("УПРАВЛЕНИЕ", Page::Controls),
+                        ("СЕНСОРНОЕ УПРАВЛЕНИЕ", Page::Touch),
+                        ("ЧАТ", Page::Chat),
+                        ("ДОСТУПНОСТЬ", Page::Accessibility),
+                        ("КОНТРОЛЛЕР", Page::Controller),
+                        ("ЯЗЫК", Page::Language),
                     ];
                     let gap = 8.0;
-                    let tile_width = (content_width - 28.0) / 2.0;
-                    for (index, (label, _, color)) in categories.iter().enumerate() {
+                    let tile_width = (content_width - 36.0) / 2.0;
+                    for (index, (label, _)) in categories.iter().enumerate() {
                         let column = index % 2;
                         let row = index / 2;
                         let x = left + 14.0 + column as f32 * (tile_width + gap);
                         let y = game_card_y + 48.0 + row as f32 * 30.0;
+                        let color = horizon_client::hud::rgba(53, 105, 157, 255);
                         launcher_draw_button(
                             batch, atlas, x, y, tile_width, 26.0, *color,
                             horizon_client::hud::rgba(35, 69, 106, 255),
@@ -3627,7 +3636,7 @@ impl Loading {
                     left,
                     resources_card_y,
                     content_width,
-                    card_height,
+                    if height >= 500.0 { 82.0 } else { card_height },
                     horizon_client::hud::rgba(75, 190, 178, 255),
                 );
                 batch.text(
@@ -3651,7 +3660,7 @@ impl Loading {
                         atlas,
                         &resource_hint,
                         left + 14.0,
-                        resources_card_y + 45.0,
+                        resources_card_y + 35.0,
                         horizon_client::hud::rgba(185, 194, 208, 255),
                         false,
                     );
@@ -4817,6 +4826,22 @@ mod tests {
         assert_eq!(
             launcher_settings_category_index(second_left + 2.0, top + 32.0, left, width, top),
             Some(3)
+        );
+        assert_eq!(
+            launcher_settings_category_index(first_left + 2.0, top + 62.0, left, width, top),
+            Some(4)
+        );
+        assert_eq!(
+            launcher_settings_category_index(second_left + 2.0, top + 62.0, left, width, top),
+            Some(5)
+        );
+        assert_eq!(
+            launcher_settings_category_index(first_left + 2.0, top + 92.0, left, width, top),
+            Some(6)
+        );
+        assert_eq!(
+            launcher_settings_category_index(second_left + 2.0, top + 92.0, left, width, top),
+            Some(7)
         );
         assert_eq!(
             launcher_settings_category_index(first_left + tile_width + 4.0, top + 2.0, left, width, top),
