@@ -2455,8 +2455,7 @@ impl Loading {
                 true,
             );
             let details = format!(
-                "Horizon Rust 26.3 · {} модов",
-                profile.mods.len()
+                "Horizon Rust 26.3 · выбранный профиль",
             );
             batch.text(
                 atlas,
@@ -3589,7 +3588,7 @@ impl Loading {
         batch.text(
             atlas,
             &format!(
-                "{} профилей · отдельные настройки и моды",
+                "{} профилей запуска · Horizon Rust 26.3",
                 self.menu.profiles.len()
             ),
             28.0,
@@ -3672,9 +3671,8 @@ impl Loading {
                 true,
             );
             let detail = format!(
-                "Minecraft Java {}  ·  {} модов",
-                profile.minecraft_version,
-                profile.mods.len()
+                "Horizon Rust {}  ·  профиль запуска",
+                profile.minecraft_version
             );
             batch.text(
                 atlas,
