@@ -4555,10 +4555,10 @@ mod tests {
     fn home_account_chip_is_available_and_inside_header_on_supported_widths() {
         assert_eq!(launcher_home_account_chip_layout(390.0, 20.0, 350.0), None);
         for (width, expected_chip_width) in [
-            (420.0, 126.0),
-            (480.0, 126.0),
-            (520.0, 154.0),
-            (844.0, 154.0),
+            (420.0_f32, 126.0_f32),
+            (480.0_f32, 126.0_f32),
+            (520.0_f32, 154.0_f32),
+            (844.0_f32, 154.0_f32),
         ] {
             let content_width = (width - 40.0).clamp(280.0, 560.0);
             let left = (width - content_width) / 2.0;
