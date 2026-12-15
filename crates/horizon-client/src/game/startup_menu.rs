@@ -438,8 +438,23 @@ fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
             resources_button_y,
             card_height,
         )
+    } else if height >= 500.0 {
+        // Portrait layouts expose direct category shortcuts inside the game
+        // settings card; compact landscape keeps the single-row fallback.
+        let card_height = 142.0;
+        let game_card_y = 104.0;
+        let game_button_y = game_card_y + 106.0;
+        let resources_card_y = game_card_y + card_height + 12.0;
+        let resources_button_y = resources_card_y + card_height - 38.0;
+        (
+            game_card_y,
+            game_button_y,
+            resources_card_y,
+            resources_button_y,
+            card_height,
+        )
     } else {
-        let card_height = if height < 390.0 { 82.0 } else { 96.0 };
+        let card_height = 82.0;
         let game_card_y = 104.0;
         let game_button_y = game_card_y + card_height - 38.0;
         let resources_card_y = game_card_y + card_height + 12.0;
@@ -2392,8 +2407,50 @@ impl Loading {
                 && self.menu.cursor.0 >= left
                 && self.menu.cursor.0 <= left + content_width
             {
-                let (_, game_button_y, _, resources_button_y, _) = launcher_settings_layout(height);
-                if (game_button_y..=game_button_y + 30.0).contains(&self.menu.cursor.1) {
+                let (game_card_y, game_button_y, _, resources_button_y, _) =
+                    launcher_settings_layout(height);
+                if height >= 500.0 {
+                    let gap = 8.0;
+                    let tile_width = (content_width - 28.0) / 2.0;
+                    let category_top = game_card_y + 48.0;
+                    let row_height = 26.0;
+                    let row_step = 30.0;
+                    if (category_top..=category_top + row_step + row_height)
+                        .contains(&self.menu.cursor.1)
+                    {
+                        let row = ((self.menu.cursor.1 - category_top) / row_step).floor() as usize;
+                        let column = if self.menu.cursor.0 < left + 14.0 + tile_width {
+                            0
+                        } else if self.menu.cursor.0 >= left + 14.0 + tile_width + gap
+                            && self.menu.cursor.0 <= left + content_width - 14.0
+                        {
+                            1
+                        } else {
+                            2
+                        };
+                        if row < 2 && column < 2 {
+                            let page = match row * 2 + column {
+                                0 => Some(Page::Graphics),
+                                1 => Some(Page::Sound),
+                                2 => Some(Page::Controls),
+                                _ => Some(Page::Touch),
+                            };
+                            if let Some(page) = page {
+                                self.menu.options.open_at(false, page);
+                                self.menu.options_open = true;
+                                return;
+                            }
+                        }
+                    }
+                    if (game_button_y..=game_button_y + 28.0).contains(&self.menu.cursor.1) {
+                        self.menu.options.open_at(false, Page::Main);
+                        self.menu.options_open = true;
+                    } else if (resources_button_y..=resources_button_y + 30.0)
+                        .contains(&self.menu.cursor.1)
+                    {
+                        self.menu.start_resource_install();
+                    }
+                } else if (game_button_y..=game_button_y + 30.0).contains(&self.menu.cursor.1) {
                     self.menu.options.open_at(false, Page::Main);
                     self.menu.options_open = true;
                 } else if (resources_button_y..=resources_button_y + 30.0)
@@ -3496,28 +3553,55 @@ impl Loading {
                         false,
                     );
                 }
-                launcher_draw_button(
-                    batch,
-                    atlas,
-                    left + 10.0,
-                    game_button_y,
-                    content_width - 20.0,
-                    30.0,
-                    horizon_client::hud::rgba(53, 105, 157, 255),
-                    horizon_client::hud::rgba(35, 69, 106, 255),
-                );
-                batch.text(
-                    atlas,
-                    &launcher_clip_text_to_width(
-                        atlas,
-                        "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT",
-                        content_width - 44.0,
-                    ),
-                    left + 22.0,
-                    game_button_y + 20.0,
-                    horizon_client::hud::rgba(255, 255, 255, 255),
-                    true,
-                );
+                if height >= 500.0 {
+                    let categories = [
+                        ("ГРАФИКА", Page::Graphics, horizon_client::hud::rgba(53, 105, 157, 255)),
+                        ("ЗВУК", Page::Sound, horizon_client::hud::rgba(53, 105, 157, 255)),
+                        ("УПРАВЛЕНИЕ", Page::Controls, horizon_client::hud::rgba(53, 105, 157, 255)),
+                        ("СЕНСОРНОЕ УПРАВЛЕНИЕ", Page::Touch, horizon_client::hud::rgba(53, 105, 157, 255)),
+                    ];
+                    let gap = 8.0;
+                    let tile_width = (content_width - 28.0) / 2.0;
+                    for (index, (label, _, color)) in categories.iter().enumerate() {
+                        let column = index % 2;
+                        let row = index / 2;
+                        let x = left + 14.0 + column as f32 * (tile_width + gap);
+                        let y = game_card_y + 48.0 + row as f32 * 30.0;
+                        launcher_draw_button(
+                            batch, atlas, x, y, tile_width, 26.0, *color,
+                            horizon_client::hud::rgba(35, 69, 106, 255),
+                        );
+                        batch.text(
+                            atlas,
+                            &launcher_clip_text_to_width(atlas, label, tile_width - 12.0),
+                            x + 6.0,
+                            y + 18.0,
+                            horizon_client::hud::rgba(255, 255, 255, 255),
+                            true,
+                        );
+                    }
+                    launcher_draw_button(
+                        batch, atlas, left + 10.0, game_button_y, content_width - 20.0, 28.0,
+                        horizon_client::hud::rgba(41, 79, 111, 255),
+                        horizon_client::hud::rgba(29, 55, 79, 255),
+                    );
+                    batch.text(
+                        atlas, "ВСЕ НАСТРОЙКИ MINECRAFT",
+                        left + 22.0, game_button_y + 19.0,
+                        horizon_client::hud::rgba(255, 255, 255, 255), true,
+                    );
+                } else {
+                    launcher_draw_button(
+                        batch, atlas, left + 10.0, game_button_y, content_width - 20.0, 30.0,
+                        horizon_client::hud::rgba(53, 105, 157, 255),
+                        horizon_client::hud::rgba(35, 69, 106, 255),
+                    );
+                    batch.text(
+                        atlas, "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT",
+                        left + 22.0, game_button_y + 20.0,
+                        horizon_client::hud::rgba(255, 255, 255, 255), true,
+                    );
+                }
 
                 launcher_draw_card(
                     batch,
