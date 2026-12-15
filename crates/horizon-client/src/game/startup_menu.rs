@@ -1679,24 +1679,30 @@ impl Loading {
                 let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
                 let (nav_top, row_height, row_gap) = launcher_sidebar_layout(height);
                 let row_step = row_height + row_gap;
-                if self.menu.cursor.0 <= drawer_width
-                    && (nav_top..nav_top + 5.0 * row_step - row_gap).contains(&self.menu.cursor.1)
+                let x = self.menu.cursor.0;
+                let y = self.menu.cursor.1;
+                if x <= drawer_width
+                    && height >= 440.0
+                    && y >= height - 92.0
+                    && y <= height
                 {
-                    let index = ((self.menu.cursor.1 - nav_top) / row_step).floor() as usize;
+                    self.menu.launcher_page = LauncherPage::Account;
+                } else if x <= drawer_width
+                    && (nav_top..nav_top + 5.0 * row_step - row_gap).contains(&y)
+                {
+                    let index = ((y - nav_top) / row_step).floor() as usize;
                     let row_y = nav_top + index as f32 * row_step;
-                    if self.menu.cursor.1 > row_y + row_height {
-                        self.menu.launcher_sidebar_open = false;
-                        return;
-                    }
-                    self.menu.launcher_page = match index {
-                        0 => LauncherPage::Home,
-                        1 => LauncherPage::Builds,
-                        2 => LauncherPage::Mods,
-                        3 => LauncherPage::Account,
-                        _ => LauncherPage::Settings,
-                    };
-                    if self.menu.launcher_page == LauncherPage::Mods {
-                        self.menu.local_mods_profile = None;
+                    if y <= row_y + row_height {
+                        self.menu.launcher_page = match index {
+                            0 => LauncherPage::Home,
+                            1 => LauncherPage::Builds,
+                            2 => LauncherPage::Mods,
+                            3 => LauncherPage::Account,
+                            _ => LauncherPage::Settings,
+                        };
+                        if self.menu.launcher_page == LauncherPage::Mods {
+                            self.menu.local_mods_profile = None;
+                        }
                     }
                 }
                 self.menu.launcher_sidebar_open = false;
@@ -2247,7 +2253,7 @@ impl Loading {
         );
         batch.text(
             atlas,
-            "MINECRAFT LAUNCHER",
+            "MINECRAFT RUST · 26.3",
             20.0,
             64.0,
             horizon_client::hud::rgba(145, 158, 178, 255),
@@ -2260,6 +2266,30 @@ impl Loading {
             drawer_width - 32.0,
             1.0,
             horizon_client::hud::rgba(65, 77, 96, 255),
+        );
+        batch.fill(
+            atlas,
+            18.0,
+            96.0,
+            drawer_width - 36.0,
+            28.0,
+            horizon_client::hud::rgba(30, 39, 53, 255),
+        );
+        batch.fill(
+            atlas,
+            18.0,
+            96.0,
+            3.0,
+            28.0,
+            horizon_client::hud::rgba(76, 175, 80, 255),
+        );
+        batch.text(
+            atlas,
+            "ЛАУНЧЕР ГОТОВ",
+            30.0,
+            115.0,
+            horizon_client::hud::rgba(129, 199, 132, 255),
+            true,
         );
 
         let labels = ["Главная", "Сборки", "Моды", "Аккаунт", "Настройки"];
@@ -2293,10 +2323,23 @@ impl Loading {
                     horizon_client::hud::rgba(76, 175, 80, 255),
                 );
             }
+            let marker_color = if index == selected {
+                horizon_client::hud::rgba(129, 199, 132, 255)
+            } else {
+                horizon_client::hud::rgba(94, 108, 129, 255)
+            };
+            batch.fill(
+                atlas,
+                22.0,
+                y + (row_height - 8.0) / 2.0,
+                8.0,
+                8.0,
+                marker_color,
+            );
             batch.text(
                 atlas,
                 label,
-                28.0,
+                42.0,
                 y + row_height * 0.66,
                 if index == selected {
                     horizon_client::hud::rgba(129, 199, 132, 255)
@@ -2348,6 +2391,14 @@ impl Loading {
                 footer_y + 31.0,
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
+            );
+            batch.text(
+                atlas,
+                "ОТКРЫТЬ АККАУНТ",
+                66.0,
+                footer_y + 49.0,
+                horizon_client::hud::rgba(129, 199, 132, 255),
+                false,
             );
             batch.text(
                 atlas,
