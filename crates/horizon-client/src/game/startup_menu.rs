@@ -298,6 +298,35 @@ fn launcher_clip_label(value: &str, max_chars: usize) -> String {
     }
 }
 
+/// Clip rendered labels against their actual glyph width, not an estimated
+/// character count. This keeps Cyrillic and Latin labels aligned on every font.
+fn launcher_clip_text_to_width(atlas: &HudAtlas, value: &str, max_width: f32) -> String {
+    if max_width <= 0.0 {
+        return String::new();
+    }
+    if HudBatch::text_width(atlas, value) <= max_width {
+        return value.to_owned();
+    }
+
+    let ellipsis = "…";
+    if HudBatch::text_width(atlas, ellipsis) > max_width {
+        return String::new();
+    }
+
+    let mut clipped = String::new();
+    for character in value.chars() {
+        let mut candidate = clipped.clone();
+        candidate.push(character);
+        candidate.push_str(ellipsis);
+        if HudBatch::text_width(atlas, &candidate) > max_width {
+            break;
+        }
+        clipped.push(character);
+    }
+    clipped.push_str(ellipsis);
+    clipped
+}
+
 /// Approximate a safe HUD text budget from the available logical card width.
 fn launcher_home_status_char_limit(content_width: f32) -> usize {
     if content_width < 320.0 {
@@ -2748,7 +2777,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &launcher_clip_label(&profile.name, launcher_profile_name_limit(content_width)),
+                &launcher_clip_text_to_width(atlas, &profile.name, (content_width - 88.0).max(24.0)),
                 left + 68.0,
                 if height < 390.0 { 152.0 } else { 160.0 },
                 horizon_client::hud::rgba(245, 247, 252, 255),
@@ -3977,7 +4006,11 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &launcher_clip_label(&profile.name, launcher_profile_name_limit(content_width)),
+                &launcher_clip_text_to_width(
+                    atlas,
+                    &profile.name,
+                    (content_width - 58.0 - if selected { 88.0 } else { 12.0 }).max(24.0),
+                ),
                 left + 58.0,
                 y + 23.0,
                 horizon_client::hud::rgba(245, 247, 252, 255),
@@ -3989,7 +4022,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &detail,
+                &launcher_clip_text_to_width(atlas, &detail, (content_width - 70.0).max(24.0)),
                 left + 58.0,
                 y + 45.0,
                 horizon_client::hud::rgba(165, 177, 195, 255),
