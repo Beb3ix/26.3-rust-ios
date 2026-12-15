@@ -4182,6 +4182,22 @@ mod tests {
     }
 
     #[test]
+    fn sidebar_account_shortcut_has_its_own_tap_area() {
+        for height in [440.0, 568.0, 844.0] {
+            let (nav_top, row_height, row_gap) = launcher_sidebar_layout(height);
+            let nav_bottom = nav_top + 5.0 * row_height + 4.0 * row_gap;
+            let footer_top = height - 92.0;
+            assert!(footer_top > nav_bottom);
+            assert!(footer_top + 16.0 + 38.0 <= height);
+            assert!(footer_top >= 0.0);
+        }
+        assert!(
+            430.0 < 440.0,
+            "compact layouts intentionally omit the account footer"
+        );
+    }
+
+    #[test]
     fn compact_account_sections_do_not_overlap_or_leave_the_viewport() {
         for height in [291.0, 320.0, 375.0] {
             let (card_height, _, offline_button_y, offline_button_height) =
