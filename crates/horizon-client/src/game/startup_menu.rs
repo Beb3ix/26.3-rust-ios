@@ -3002,13 +3002,15 @@ impl Loading {
                     horizon_client::hud::rgba(245, 247, 252, 255),
                     true,
                 );
-                batch.fill(
+                launcher_draw_button(
+                    batch,
                     atlas,
                     left + 10.0,
                     offline_button_y,
                     content_width - 20.0,
                     offline_button_height,
-                    horizon_client::hud::rgba(39, 68, 105, 255),
+                    horizon_client::hud::rgba(53, 105, 157, 255),
+                    horizon_client::hud::rgba(35, 69, 106, 255),
                 );
                 batch.text(
                     atlas,
@@ -3067,13 +3069,15 @@ impl Loading {
                         },
                         false,
                     );
-                    batch.fill(
+                    launcher_draw_button(
+                        batch,
                         atlas,
                         left,
                         account_button_y,
                         content_width,
                         42.0,
-                        horizon_client::hud::rgba(100, 54, 60, 255),
+                        horizon_client::hud::rgba(139, 66, 75, 255),
+                        horizon_client::hud::rgba(91, 43, 52, 255),
                     );
                     batch.text(
                         atlas,
@@ -3356,13 +3360,15 @@ impl Loading {
                         false,
                     );
                 }
-                batch.fill(
+                launcher_draw_button(
+                    batch,
                     atlas,
                     left + 10.0,
                     game_button_y,
                     content_width - 20.0,
                     30.0,
-                    horizon_client::hud::rgba(39, 68, 105, 255),
+                    horizon_client::hud::rgba(53, 105, 157, 255),
+                    horizon_client::hud::rgba(35, 69, 106, 255),
                 );
                 batch.text(
                     atlas,
@@ -3411,13 +3417,15 @@ impl Loading {
                         false,
                     );
                 }
-                batch.fill(
+                launcher_draw_button(
+                    batch,
                     atlas,
                     left + 10.0,
                     resources_button_y,
                     content_width - 20.0,
                     30.0,
-                    horizon_client::hud::rgba(39, 105, 78, 255),
+                    horizon_client::hud::rgba(44, 153, 125, 255),
+                    horizon_client::hud::rgba(29, 94, 82, 255),
                 );
                 batch.text(
                     atlas,
