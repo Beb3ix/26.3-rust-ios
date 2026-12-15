@@ -109,8 +109,13 @@ impl ProfileStore {
 
     pub fn selected_id(&self) -> Result<Option<String>, String> {
         let path = self.root.join("selected-instance");
-        if !path.is_file() {
-            return Ok(None);
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+                return Err("The selected profile pointer is not a regular file.".into());
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(format!("{}: {error}", path.display())),
         }
         let id = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let id = id.trim();
@@ -118,10 +123,14 @@ impl ProfileStore {
             return Ok(None);
         }
         validate_id(id)?;
-        if self.profile_dir(id)?.join("profile.json").is_file() {
-            Ok(Some(id.to_owned()))
-        } else {
-            Ok(None)
+        let manifest = self.profile_dir(id)?.join("profile.json");
+        match fs::symlink_metadata(&manifest) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+                Err(format!("Profile {id} has an unsafe manifest."))
+            }
+            Ok(_) => Ok(Some(id.to_owned())),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(format!("{}: {error}", manifest.display())),
         }
     }
 
@@ -143,8 +152,16 @@ impl ProfileStore {
     /// All relative game paths (saves/, options.txt, horizon-mods/, packs) resolve here.
     pub fn game_dir(&self, id: &str) -> Result<PathBuf, String> {
         let dir = self.profile_dir(id)?;
-        if !dir.join("profile.json").is_file() {
-            return Err(format!("Profile {id} does not exist."));
+        let directory = fs::symlink_metadata(&dir)
+            .map_err(|e| format!("{}: {e}", dir.display()))?;
+        if directory.file_type().is_symlink() || !directory.is_dir() {
+            return Err(format!("Profile {id} is not a regular directory."));
+        }
+        let manifest = dir.join("profile.json");
+        let metadata = fs::symlink_metadata(&manifest)
+            .map_err(|e| format!("{}: {e}", manifest.display()))?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(format!("Profile {id} has an unsafe manifest."));
         }
         Ok(dir)
     }
@@ -196,8 +213,13 @@ impl ProfileStore {
 
     pub fn list(&self) -> Result<Vec<InstanceProfile>, String> {
         let dir = self.profiles_dir();
-        if !dir.exists() {
-            return Ok(Vec::new());
+        match fs::symlink_metadata(&dir) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+                return Err("The profiles directory is not a regular directory.".into());
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(format!("{}: {error}", dir.display())),
         }
         let entries = fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let mut profiles = Vec::new();
@@ -207,8 +229,13 @@ impl ProfileStore {
                 continue;
             }
             let path = entry.path().join("profile.json");
-            if !path.is_file() {
-                continue;
+            match fs::symlink_metadata(&path) {
+                Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+                    return Err(format!("Unsafe profile manifest: {}", path.display()));
+                }
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(format!("{}: {error}", path.display())),
             }
             let raw = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             let profile: InstanceProfile =
@@ -225,7 +252,8 @@ impl ProfileStore {
     }
 
     pub fn get(&self, id: &str) -> Result<InstanceProfile, String> {
-        let path = self.profile_dir(id)?.join("profile.json");
+        let dir = self.game_dir(id)?;
+        let path = dir.join("profile.json");
         let raw = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let profile: InstanceProfile =
             serde_json::from_str(&raw).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -376,10 +404,7 @@ impl ProfileStore {
 
     pub fn update(&self, profile: &InstanceProfile) -> Result<(), String> {
         profile.validate()?;
-        let dir = self.profile_dir(&profile.id)?;
-        if !dir.is_dir() {
-            return Err(format!("Profile {} does not exist.", profile.id));
-        }
+        let dir = self.game_dir(&profile.id)?;
         write_profile(&dir, profile)
     }
 
