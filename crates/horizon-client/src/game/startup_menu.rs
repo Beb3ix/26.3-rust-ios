@@ -4081,10 +4081,7 @@ impl Loading {
         if self.menu.profile_name_edit.is_none()
             && let Some(error) = &self.menu.profile_error
         {
-            let error = error
-                .chars()
-                .take(if content_width < 360.0 { 32 } else { 54 })
-                .collect::<String>();
+            let error = launcher_clip_label(error, launcher_account_text_limit(content_width));
             batch.text(
                 atlas,
                 &error,
