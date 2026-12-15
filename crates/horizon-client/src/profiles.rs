@@ -167,14 +167,14 @@ impl ProfileStore {
             return Err("The profiles directory is not a regular directory.".into());
         }
         let dir = self.profile_dir(id)?;
-        let directory = fs::symlink_metadata(&dir)
-            .map_err(|e| format!("{}: {e}", dir.display()))?;
+        let directory =
+            fs::symlink_metadata(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         if directory.file_type().is_symlink() || !directory.is_dir() {
             return Err(format!("Profile {id} is not a regular directory."));
         }
         let manifest = dir.join("profile.json");
-        let metadata = fs::symlink_metadata(&manifest)
-            .map_err(|e| format!("{}: {e}", manifest.display()))?;
+        let metadata =
+            fs::symlink_metadata(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
         if metadata.file_type().is_symlink() || !metadata.is_file() {
             return Err(format!("Profile {id} has an unsafe manifest."));
         }
@@ -1015,7 +1015,11 @@ mod tests {
         root_store.select(&root_profile.id).unwrap();
         let outside_root = root_temp.0.join("outside-instances");
         fs::create_dir_all(&outside_root).unwrap();
-        fs::rename(root_store.profiles_dir(), root_temp.0.join("instances-real")).unwrap();
+        fs::rename(
+            root_store.profiles_dir(),
+            root_temp.0.join("instances-real"),
+        )
+        .unwrap();
         symlink(&outside_root, root_store.profiles_dir()).unwrap();
         assert!(root_store.list().is_err());
         assert!(root_store.game_dir(&root_profile.id).is_err());
@@ -1042,7 +1046,11 @@ mod tests {
         let outside_selection = selection_temp.0.join("outside-selection");
         fs::write(&outside_selection, selected.id.as_bytes()).unwrap();
         fs::remove_file(selection_temp.0.join("selected-instance")).unwrap();
-        symlink(&outside_selection, selection_temp.0.join("selected-instance")).unwrap();
+        symlink(
+            &outside_selection,
+            selection_temp.0.join("selected-instance"),
+        )
+        .unwrap();
         assert!(selection_store.selected_id().is_err());
     }
 
