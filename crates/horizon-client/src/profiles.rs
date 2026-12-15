@@ -844,14 +844,16 @@ mod tests {
         let store = ProfileStore::new(&temp.0);
         let first = store.create("First", "26.3").unwrap();
         let second = store.create("Second", "26.3").unwrap();
-        store.add_mod(
-            &first.id,
-            ModSelection {
-                project_id: "sodium".into(),
-                version_id: "1.0.0".into(),
-                enabled: true,
-            },
-        ).unwrap();
+        store
+            .add_mod(
+                &first.id,
+                ModSelection {
+                    project_id: "sodium".into(),
+                    version_id: "1.0.0".into(),
+                    enabled: true,
+                },
+            )
+            .unwrap();
 
         let updated = store.set_mod_enabled(&first.id, "sodium", false).unwrap();
         assert!(!updated.mods[0].enabled);
