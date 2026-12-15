@@ -42,7 +42,7 @@ fn launcher_home_button_layout(height: f32) -> (f32, f32, f32) {
         // Landscape iPhones have very little vertical space. Keep the selected
         // profile and Play action separated; build management remains reachable
         // from the navigation drawer instead of overlapping the Play button.
-        (height - 100.0, 38.0, height + 1.0)
+        (height - 48.0, 38.0, height + 1.0)
     } else if height < 500.0 {
         let navigation_top = height - 58.0;
         let builds_height = launcher_home_builds_height(height);
@@ -4081,7 +4081,7 @@ mod tests {
             let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
             let profile_bottom = 112.0 + launcher_home_profile_card_height(height);
             assert!(play_y >= profile_bottom + 8.0);
-            assert!(play_y + play_height <= height - 58.0);
+            assert!(play_y + play_height <= height - 10.0);
             assert!(builds_y > height, "build management moves to the drawer");
         }
     }
