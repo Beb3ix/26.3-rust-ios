@@ -359,7 +359,6 @@ impl ProfileStore {
                 target.display()
             ));
                         }
-                        Ok(_) if !directory_is_empty(&target)? => continue,
                         Ok(_) => {}
                         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
                         Err(error) => return Err(format!("{}: {error}", target.display())),
@@ -500,11 +499,25 @@ fn copy_legacy_file(source: &Path, target: &Path) -> Result<(), String> {
         ));
     }
     let mut input = fs::File::open(source).map_err(|e| format!("{}: {e}", source.display()))?;
-    let mut output = fs::OpenOptions::new()
+    let mut output = match fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .open(target)
-        .map_err(|e| format!("{}: {e}", target.display()))?;
+    {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            let existing = fs::symlink_metadata(target)
+                .map_err(|e| format!("{}: {e}", target.display()))?;
+            if existing.file_type().is_symlink() || !existing.is_file() {
+                return Err(format!(
+                    "Refusing to copy into unsafe destination {}.",
+                    target.display()
+                ));
+            }
+            return Ok(());
+        }
+        Err(error) => return Err(format!("{}: {error}", target.display())),
+    };
     if let Err(error) = std::io::copy(&mut input, &mut output) {
         let _ = fs::remove_file(target);
         return Err(format!(
