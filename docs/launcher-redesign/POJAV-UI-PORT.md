@@ -262,3 +262,11 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - The version chip measures its rendered label, caps its width for compact devices, and clips unusually long version strings rather than expanding the card.
 - Preserved the profile row height, selected-state badge, card spacing and touch target geometry.
 - This is a presentation-only change; profile version values, storage layout and launch selection are unchanged.
+
+### Responsive Home account shortcut — 2026-12-15
+
+- Made the active-account chip available from the Home header on medium-width iPhone layouts, not only wide screens.
+- Compact layouts use a single-line identity chip with pixel-accurate clipping; wider layouts retain the account-type caption.
+- The chip now opens the Account page directly. Drawing and pointer handling share one geometry helper so the visible surface and tap target stay aligned.
+- Added regression coverage for supported viewport widths, chip sizing and separation from the Horizon title.
+- Authentication state, offline nickname storage and Microsoft sign-in behavior are unchanged.
