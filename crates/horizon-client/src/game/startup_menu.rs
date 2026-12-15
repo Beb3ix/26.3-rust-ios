@@ -2540,15 +2540,12 @@ impl Loading {
                 return;
             }
             if action == 0 {
-                if self.menu.selected_profile.is_some() {
-                    self.menu.profile_name_mode = ProfileNameMode::Duplicate;
-                    self.menu.profile_name_edit =
-                        Some(format!("Копия {}", self.menu.profiles.len() + 1));
-                    self.menu.profile_error = None;
-                    if let Some(window) = &self.window {
-                        window.set_ime_allowed(true);
-                    }
-                }
+                // Open the selected profile's actual in-game settings. This is
+                // the useful build-editor entry point: OptionsUi persists into
+                // the selected profile's isolated options.txt via apply_menu_settings.
+                self.menu.options.open_at(false, Page::Main);
+                self.menu.options_open = true;
+                self.menu.profile_error = None;
             } else if action == 1 {
                 if let Some(id) = selected_id {
                     if let Some(profile) = self.menu.profiles.iter().find(|p| p.id == id) {
@@ -4420,7 +4417,7 @@ impl Loading {
         let has_selected_profile = self.menu.selected_profile.is_some();
         let actions = [
             (
-                "Копия",
+                "Настройки",
                 horizon_client::hud::rgba(78, 93, 117, 255),
                 horizon_client::hud::rgba(49, 62, 82, 255),
             ),
