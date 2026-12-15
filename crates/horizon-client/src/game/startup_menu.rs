@@ -3277,13 +3277,15 @@ impl Loading {
                     let button_width = (dialog_width - 32.0) / 2.0;
                     let cancel_x = dialog_x + 12.0;
                     let save_x = cancel_x + button_width + 8.0;
-                    batch.fill(
+                    launcher_draw_button(
+                        batch,
                         atlas,
                         cancel_x,
                         button_y,
                         button_width,
                         32.0,
-                        horizon_client::hud::rgba(65, 77, 96, 255),
+                        horizon_client::hud::rgba(83, 100, 124, 255),
+                        horizon_client::hud::rgba(48, 61, 80, 255),
                     );
                     batch.text(
                         atlas,
@@ -3293,13 +3295,15 @@ impl Loading {
                         horizon_client::hud::rgba(255, 255, 255, 255),
                         true,
                     );
-                    batch.fill(
+                    launcher_draw_button(
+                        batch,
                         atlas,
                         save_x,
                         button_y,
                         button_width,
                         32.0,
-                        horizon_client::hud::rgba(47, 132, 91, 255),
+                        horizon_client::hud::rgba(49, 166, 119, 255),
+                        horizon_client::hud::rgba(31, 105, 80, 255),
                     );
                     batch.text(
                         atlas,
