@@ -2781,7 +2781,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "ВЫБРАННАЯ СБОРКА",
+                &launcher_clip_text_to_width(atlas, "ВЫБРАННАЯ СБОРКА", content_width - 88.0),
                 left + 68.0,
                 134.0,
                 horizon_client::hud::rgba(129, 199, 132, 255),
