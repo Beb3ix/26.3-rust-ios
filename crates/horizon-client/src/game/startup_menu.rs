@@ -340,19 +340,6 @@ fn launcher_clip_text_to_width(atlas: &HudAtlas, value: &str, max_width: f32) ->
     clipped
 }
 
-/// Approximate a safe HUD text budget from the available logical card width.
-fn launcher_home_status_char_limit(content_width: f32) -> usize {
-    if content_width < 320.0 {
-        28
-    } else if content_width < 380.0 {
-        36
-    } else if content_width < 460.0 {
-        46
-    } else {
-        60
-    }
-}
-
 fn launcher_profile_row_index(
     y: f32,
     scroll: usize,
@@ -2815,7 +2802,7 @@ impl Loading {
             let details = format!("Версия 26.3  ·  отдельная папка профиля");
             batch.text(
                 atlas,
-                &details,
+                &launcher_clip_text_to_width(atlas, &details, content_width - 82.0),
                 left + 68.0,
                 if height < 390.0 { 174.0 } else { 184.0 },
                 horizon_client::hud::rgba(165, 177, 195, 255),
@@ -2909,7 +2896,7 @@ impl Loading {
             if height >= 500.0 {
                 batch.text(
                     atlas,
-                    &launcher_clip_label(&status, launcher_home_status_char_limit(content_width)),
+                    &launcher_clip_text_to_width(atlas, &status, content_width),
                     left,
                     246.0,
                     horizon_client::hud::rgba(129, 199, 132, 255),
@@ -2919,7 +2906,7 @@ impl Loading {
                 let (play_y, _, _) = launcher_home_button_layout(height);
                 batch.text(
                     atlas,
-                    &launcher_clip_label(&status, launcher_home_status_char_limit(content_width)),
+                    &launcher_clip_text_to_width(atlas, &status, content_width),
                     left,
                     play_y - 16.0,
                     if status.starts_with("Ошибка") || status.starts_with("Не удалось")
@@ -3019,7 +3006,11 @@ impl Loading {
         if height >= 500.0 {
             batch.text(
                 atlas,
-                "HORIZON LAUNCHER iOS  ·  MINECRAFT RUST 26.3",
+                &launcher_clip_text_to_width(
+                    atlas,
+                    "HORIZON LAUNCHER iOS  ·  MINECRAFT RUST 26.3",
+                    content_width,
+                ),
                 left,
                 height - 78.0,
                 horizon_client::hud::rgba(125, 138, 158, 255),
