@@ -2641,7 +2641,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &launcher_clip_label(&account_label, 21),
+                &launcher_clip_text_to_width(atlas, &account_label, drawer_width - 82.0),
                 66.0,
                 footer_y + 31.0,
                 horizon_client::hud::rgba(245, 247, 252, 255),
@@ -2657,7 +2657,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                account_kind,
+                &launcher_clip_text_to_width(atlas, account_kind, drawer_width - 82.0),
                 66.0,
                 footer_y + 63.0,
                 horizon_client::hud::rgba(145, 158, 178, 255),
@@ -3352,7 +3352,7 @@ impl Loading {
                         false,
                     );
                     if let Some(error) = &self.menu.profile_error {
-                        let error = error.chars().take(48).collect::<String>();
+                        let error = launcher_clip_text_to_width(atlas, error, dialog_width - 28.0);
                         batch.text(
                             atlas,
                             &error,
@@ -4422,7 +4422,7 @@ impl Loading {
                 false,
             );
             if let Some(error) = &self.menu.profile_error {
-                let error = error.chars().take(48).collect::<String>();
+                let error = launcher_clip_text_to_width(atlas, error, dialog_width - 28.0);
                 batch.text(
                     atlas,
                     &error,
