@@ -3304,14 +3304,16 @@ impl Loading {
                     horizon_client::hud::rgba(130, 195, 255, 255),
                     true,
                 );
-                batch.text(
-                    atlas,
-                    "Графика, управление, звук и язык",
-                    left + 14.0,
-                    game_card_y + 45.0,
-                    horizon_client::hud::rgba(185, 194, 208, 255),
-                    false,
-                );
+                if height >= 350.0 {
+                    batch.text(
+                        atlas,
+                        "Графика, управление, звук и язык",
+                        left + 14.0,
+                        game_card_y + 45.0,
+                        horizon_client::hud::rgba(185, 194, 208, 255),
+                        false,
+                    );
+                }
                 batch.fill(
                     atlas,
                     left + 10.0,
@@ -3364,14 +3366,16 @@ impl Loading {
                             .collect::<String>()
                     })
                     .unwrap_or_else(|| "Загрузка начинается только по вашему запросу.".into());
-                batch.text(
-                    atlas,
-                    &resource_hint,
-                    left + 14.0,
-                    resources_card_y + 45.0,
-                    horizon_client::hud::rgba(185, 194, 208, 255),
-                    false,
-                );
+                if height >= 350.0 {
+                    batch.text(
+                        atlas,
+                        &resource_hint,
+                        left + 14.0,
+                        resources_card_y + 45.0,
+                        horizon_client::hud::rgba(185, 194, 208, 255),
+                        false,
+                    );
+                }
                 batch.fill(
                     atlas,
                     left + 10.0,
