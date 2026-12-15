@@ -2413,13 +2413,11 @@ impl Loading {
             height,
             horizon_client::hud::rgba(0, 0, 0, 155),
         );
-        batch.fill(
+        batch.fill_gradient(
             atlas,
-            0.0,
-            0.0,
-            drawer_width,
-            height,
-            horizon_client::hud::rgba(18, 24, 35, 255),
+            (0.0, 0.0, drawer_width, height),
+            horizon_client::hud::rgba(28, 42, 60, 255),
+            horizon_client::hud::rgba(14, 22, 34, 255),
         );
         batch.text(
             atlas,
@@ -2484,21 +2482,14 @@ impl Loading {
         for (index, label) in labels.iter().enumerate() {
             let y = nav_top + index as f32 * (row_height + row_gap);
             if index == selected {
-                batch.fill(
+                launcher_draw_card(
+                    batch,
                     atlas,
                     10.0,
                     y,
                     drawer_width - 20.0,
                     row_height,
-                    horizon_client::hud::rgba(45, 68, 47, 255),
-                );
-                batch.fill(
-                    atlas,
-                    10.0,
-                    y + 5.0,
-                    3.0,
-                    row_height - 10.0,
-                    horizon_client::hud::rgba(76, 175, 80, 255),
+                    horizon_client::hud::rgba(75, 190, 178, 255),
                 );
             }
             let marker_color = if index == selected {
@@ -2950,19 +2941,12 @@ impl Loading {
                     })
                     .filter(|name| horizon_client::offline_name::is_valid(name))
                     .unwrap_or_else(|| "Player".to_owned());
-                batch.fill(
+                launcher_draw_card(
+                    batch,
                     atlas,
                     left,
                     78.0,
                     content_width,
-                    offline_card_height,
-                    horizon_client::hud::rgba(27, 34, 47, 255),
-                );
-                batch.fill(
-                    atlas,
-                    left,
-                    78.0,
-                    3.0,
                     offline_card_height,
                     horizon_client::hud::rgba(92, 170, 255, 255),
                 );
@@ -2998,21 +2982,14 @@ impl Loading {
                     horizon_client::hud::rgba(255, 255, 255, 255),
                     true,
                 );
-                batch.fill(
+                launcher_draw_card(
+                    batch,
                     atlas,
                     left,
                     ms_heading_y - 20.0,
                     content_width,
                     account_button_y + 50.0 - (ms_heading_y - 20.0),
-                    horizon_client::hud::rgba(27, 34, 47, 255),
-                );
-                batch.fill(
-                    atlas,
-                    left,
-                    ms_heading_y - 20.0,
-                    3.0,
-                    account_button_y + 50.0 - (ms_heading_y - 20.0),
-                    horizon_client::hud::rgba(65, 170, 125, 255),
+                    horizon_client::hud::rgba(75, 190, 178, 255),
                 );
                 if let Some(account) = horizon_client::auth::current() {
                     batch.text(
@@ -3316,19 +3293,12 @@ impl Loading {
 
                 // Settings are grouped into separate cards, with compact
                 // geometry on landscape iPhones to keep both actions visible.
-                batch.fill(
+                launcher_draw_card(
+                    batch,
                     atlas,
                     left,
                     game_card_y,
                     content_width,
-                    card_height,
-                    horizon_client::hud::rgba(27, 34, 47, 255),
-                );
-                batch.fill(
-                    atlas,
-                    left,
-                    game_card_y,
-                    3.0,
                     card_height,
                     horizon_client::hud::rgba(92, 170, 255, 255),
                 );
@@ -3367,21 +3337,14 @@ impl Loading {
                     true,
                 );
 
-                batch.fill(
+                launcher_draw_card(
+                    batch,
                     atlas,
                     left,
                     resources_card_y,
                     content_width,
                     card_height,
-                    horizon_client::hud::rgba(27, 34, 47, 255),
-                );
-                batch.fill(
-                    atlas,
-                    left,
-                    resources_card_y,
-                    3.0,
-                    card_height,
-                    horizon_client::hud::rgba(65, 170, 125, 255),
+                    horizon_client::hud::rgba(75, 190, 178, 255),
                 );
                 batch.text(
                     atlas,
@@ -3673,7 +3636,26 @@ impl Loading {
             } else {
                 horizon_client::hud::rgba(27, 34, 47, 255)
             };
-            batch.fill(atlas, left, y, content_width, row_height, fill);
+            batch.fill_gradient(
+                atlas,
+                (left, y, content_width, row_height),
+                if item.problem.is_some() {
+                    horizon_client::hud::rgba(60, 40, 47, 255)
+                } else if item.enabled {
+                    horizon_client::hud::rgba(34, 61, 55, 255)
+                } else {
+                    horizon_client::hud::rgba(36, 48, 65, 255)
+                },
+                fill,
+            );
+            batch.fill(
+                atlas,
+                left,
+                y,
+                content_width,
+                1.0,
+                horizon_client::hud::rgba(75, 94, 117, 255),
+            );
             let accent = if item.problem.is_some() {
                 horizon_client::hud::rgba(220, 92, 92, 255)
             } else if item.enabled {
