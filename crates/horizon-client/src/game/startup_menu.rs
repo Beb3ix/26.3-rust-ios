@@ -1355,11 +1355,7 @@ impl Loading {
                 if self.menu.profiles_open && self.menu.profile_name_edit.is_some() =>
             {
                 if let Some(name) = &mut self.menu.profile_name_edit {
-                    let limit = if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
-                        16
-                    } else {
-                        48
-                    };
+                    let limit = launcher_profile_name_character_limit(self.menu.profile_name_mode);
                     for character in text.chars().filter(|c| !c.is_control()) {
                         if name.chars().count() < limit {
                             name.push(character);
@@ -3873,13 +3869,21 @@ impl Loading {
                 false,
             );
             if selected {
+                batch.fill(
+                    atlas,
+                    left + content_width - 82.0,
+                    y + 12.0,
+                    72.0,
+                    24.0,
+                    horizon_client::hud::rgba(39, 78, 47, 255),
+                );
                 batch.text(
                     atlas,
                     "ВЫБРАНА",
                     left + content_width - 76.0,
-                    y + 23.0,
-                    horizon_client::hud::rgba(129, 199, 132, 255),
-                    false,
+                    y + 28.0,
+                    horizon_client::hud::rgba(160, 224, 164, 255),
+                    true,
                 );
             }
         }
