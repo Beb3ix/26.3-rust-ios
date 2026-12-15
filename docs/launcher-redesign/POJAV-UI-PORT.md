@@ -133,3 +133,16 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Selected-build actions render in a disabled visual state when no profile is selected; tapping the bar reports that a build must be selected rather than opening a misleading action.
 - Added regression coverage for all four action cards, their edges, inter-card gaps, and out-of-bounds taps.
 - No mod-management behavior was changed.
+
+
+### Builds screen — responsive list and editor feedback
+
+- Added width-aware Builds subtitles so the profile count does not collide with the Create action on narrow iPhones.
+- Replaced the empty-list placeholder with a structured empty-state card that explains how to create the first build and what profile isolation means.
+- Added a proportional scrollbar thumb for long profile lists; its geometry follows the visible-row count and current scroll offset.
+- Centralized profile scroll clamping and reused it for wheel scrolling, drawing and row hit-testing so viewport changes cannot leave the list on an invalid page.
+- Made the selected profile state more legible with a compact badge surface.
+- Added live character-count feedback to the profile-name/offline-name editor and unified the input limit used by IME input with the displayed limit.
+- Long status messages are clipped to a width-aware character budget rather than spilling across the screen.
+- Added regression tests for responsive subtitles, scrollbar bounds/progress, scroll clamping and editor character limits.
+- Scope remains UI-only: no mod-manager behavior or game startup path was changed.
