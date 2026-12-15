@@ -4020,17 +4020,32 @@ impl Loading {
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
             );
-            let detail = format!(
-                "Horizon Rust {}  ·  профиль запуска",
-                profile.minecraft_version
+            batch.text(
+                atlas,
+                "MINECRAFT",
+                left + 58.0,
+                y + 45.0,
+                horizon_client::hud::rgba(139, 158, 183, 255),
+                false,
+            );
+            let version_label = format!("MC {}", profile.minecraft_version);
+            let version_width = (HudBatch::text_width(atlas, &version_label) + 16.0).max(52.0);
+            let version_x = left + content_width - version_width - 12.0;
+            batch.fill(
+                atlas,
+                version_x,
+                y + 36.0,
+                version_width,
+                20.0,
+                horizon_client::hud::rgba(35, 57, 78, 255),
             );
             batch.text(
                 atlas,
-                &launcher_clip_text_to_width(atlas, &detail, (content_width - 70.0).max(24.0)),
-                left + 58.0,
-                y + 45.0,
-                horizon_client::hud::rgba(165, 177, 195, 255),
-                false,
+                &version_label,
+                version_x + (version_width - HudBatch::text_width(atlas, &version_label)) / 2.0,
+                y + 50.0,
+                horizon_client::hud::rgba(173, 205, 235, 255),
+                true,
             );
             if selected {
                 batch.fill(
