@@ -38,7 +38,12 @@ enum ResourceInstallMessage {
 
 /// Keep launcher actions clear of the persistent bottom navigation bar.
 fn launcher_home_button_layout(height: f32) -> (f32, f32, f32) {
-    if height < 500.0 {
+    if height < 390.0 {
+        // Landscape iPhones have very little vertical space. Keep the selected
+        // profile and Play action separated; build management remains reachable
+        // from the navigation drawer instead of overlapping the Play button.
+        (height - 100.0, 38.0, height + 1.0)
+    } else if height < 500.0 {
         let navigation_top = height - 58.0;
         let builds_height = launcher_home_builds_height(height);
         let builds_y = navigation_top - 12.0 - builds_height;
@@ -1617,10 +1622,19 @@ impl Loading {
             }
             if self.menu.launcher_sidebar_open {
                 let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
+                let nav_top = if height < 390.0 { 90.0 } else { 98.0 };
+                let row_height = if height < 390.0 { 34.0 } else { 46.0 };
+                let row_gap = if height < 390.0 { 3.0 } else { 8.0 };
+                let row_step = row_height + row_gap;
                 if self.menu.cursor.0 <= drawer_width
-                    && (98.0..98.0 + 5.0 * 54.0).contains(&self.menu.cursor.1)
+                    && (nav_top..nav_top + 5.0 * row_step - row_gap).contains(&self.menu.cursor.1)
                 {
-                    let index = ((self.menu.cursor.1 - 98.0) / 54.0).floor() as usize;
+                    let index = ((self.menu.cursor.1 - nav_top) / row_step).floor() as usize;
+                    let row_y = nav_top + index as f32 * row_step;
+                    if self.menu.cursor.1 > row_y + row_height {
+                        self.menu.launcher_sidebar_open = false;
+                        return;
+                    }
                     self.menu.launcher_page = match index {
                         0 => LauncherPage::Home,
                         1 => LauncherPage::Builds,
@@ -2200,23 +2214,28 @@ impl Loading {
             LauncherPage::Account => 3,
             LauncherPage::Settings => 4,
         };
+        // Fit every destination inside short landscape viewports. The old
+        // fixed 54pt row step pushed Account and Settings below the screen.
+        let nav_top = if height < 390.0 { 90.0 } else { 98.0 };
+        let row_height = if height < 390.0 { 34.0 } else { 46.0 };
+        let row_gap = if height < 390.0 { 3.0 } else { 8.0 };
         for (index, label) in labels.iter().enumerate() {
-            let y = 98.0 + index as f32 * 54.0;
+            let y = nav_top + index as f32 * (row_height + row_gap);
             if index == selected {
                 batch.fill(
                     atlas,
                     10.0,
                     y,
                     drawer_width - 20.0,
-                    46.0,
+                    row_height,
                     horizon_client::hud::rgba(39, 68, 105, 255),
                 );
                 batch.fill(
                     atlas,
                     10.0,
-                    y + 7.0,
+                    y + 5.0,
                     3.0,
-                    32.0,
+                    row_height - 10.0,
                     horizon_client::hud::rgba(92, 170, 255, 255),
                 );
             }
@@ -2224,7 +2243,7 @@ impl Loading {
                 atlas,
                 label,
                 28.0,
-                y + 28.0,
+                y + row_height * 0.66,
                 if index == selected {
                     horizon_client::hud::rgba(130, 195, 255, 255)
                 } else {
@@ -2543,7 +2562,7 @@ impl Loading {
                 horizon_client::hud::rgba(112, 205, 158, 255),
             );
         }
-        if !self.game_loading_started {
+        if !self.game_loading_started && height >= 390.0 {
             let builds_height = launcher_home_builds_height(height);
             batch.fill(
                 atlas,
