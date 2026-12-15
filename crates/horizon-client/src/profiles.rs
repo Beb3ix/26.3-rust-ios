@@ -916,6 +916,25 @@ mod tests {
             fs::read_to_string(temp.0.join("options.txt")).unwrap(),
             "lang:de_de"
         );
+
+        // A retry must merge files that were absent on the first attempt without
+        // replacing data already present in the profile.
+        fs::create_dir_all(temp.0.join("saves/NewWorld")).unwrap();
+        fs::write(
+            temp.0.join("saves/NewWorld/level.dat"),
+            "new legacy world",
+        )
+        .unwrap();
+        let resumed = store.migrate_legacy_data(&profile.id).unwrap();
+        assert!(resumed.contains(&"saves".to_owned()));
+        assert_eq!(
+            fs::read_to_string(target.join("saves/NewWorld/level.dat")).unwrap(),
+            "new legacy world"
+        );
+        assert_eq!(
+            fs::read_to_string(target.join("saves/OldWorld/level.dat")).unwrap(),
+            "legacy world"
+        );
     }
 
     #[cfg(unix)]
