@@ -70,6 +70,28 @@ fn launcher_draw_card(
     batch.fill(atlas, x, y, 3.0, height, accent);
 }
 
+/// Raised action surface with a subtle top highlight; hitboxes remain unchanged.
+fn launcher_draw_button(
+    batch: &mut HudBatch,
+    atlas: &HudAtlas,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    top: u32,
+    bottom: u32,
+) {
+    batch.fill_gradient(atlas, (x, y, width, height), top, bottom);
+    batch.fill(
+        atlas,
+        x,
+        y,
+        width,
+        1.0,
+        horizon_client::hud::rgba(255, 255, 255, 38),
+    );
+}
+
 
 enum ResourceInstallMessage {
     Progress {
@@ -2865,7 +2887,20 @@ impl Loading {
         } else {
             horizon_client::hud::rgba(45, 160, 55, 255)
         };
-        batch.fill(atlas, left, play_y, content_width, play_height, play_color);
+        launcher_draw_button(
+            batch,
+            atlas,
+            left,
+            play_y,
+            content_width,
+            play_height,
+            if self.game_loading_started {
+                horizon_client::hud::rgba(42, 75, 86, 255)
+            } else {
+                horizon_client::hud::rgba(36, 174, 151, 255)
+            },
+            play_color,
+        );
         batch.text(
             atlas,
             play_label,
@@ -2881,13 +2916,15 @@ impl Loading {
         );
         if !self.game_loading_started && height >= 390.0 {
             let builds_height = launcher_home_builds_height(height);
-            batch.fill(
+            launcher_draw_button(
+                batch,
                 atlas,
                 left,
                 builds_y,
                 content_width,
                 builds_height,
-                horizon_client::hud::rgba(55, 75, 58, 255),
+                horizon_client::hud::rgba(51, 91, 91, 255),
+                horizon_client::hud::rgba(31, 59, 66, 255),
             );
             batch.text(
                 atlas,
@@ -4021,13 +4058,15 @@ impl Loading {
         // Pojav keeps profile creation in the navigation/header area; the
         // remaining actions operate on the selected profile.
         let create_x = left + content_width - 104.0;
-        batch.fill(
+        launcher_draw_button(
+            batch,
             atlas,
             create_x,
             58.0,
             104.0,
             42.0,
-            horizon_client::hud::rgba(45, 145, 55, 255),
+            horizon_client::hud::rgba(39, 169, 145, 255),
+            horizon_client::hud::rgba(27, 105, 103, 255),
         );
         batch.text(
             atlas,
