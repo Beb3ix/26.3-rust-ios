@@ -153,7 +153,7 @@ fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
 fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
     if height < 390.0 {
         let section_y = 184.0;
-        let button_y = (height - 48.0).max(section_y + 59.0);
+        let button_y = (height - 50.0).max(section_y + 59.0);
         (section_y, section_y + 26.0, section_y + 50.0, button_y)
     } else {
         let section_y = 216.0;
