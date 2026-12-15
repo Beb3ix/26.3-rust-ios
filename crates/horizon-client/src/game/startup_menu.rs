@@ -148,7 +148,11 @@ fn launcher_profile_scroll_limit(total: usize, visible: usize, scroll: usize) ->
 }
 
 fn launcher_profile_name_character_limit(mode: ProfileNameMode) -> usize {
-    if mode == ProfileNameMode::OfflineName { 16 } else { 48 }
+    if mode == ProfileNameMode::OfflineName {
+        16
+    } else {
+        48
+    }
 }
 
 
@@ -165,11 +169,24 @@ fn launcher_profile_name_dialog_layout(
     let dialog_y = (height - dialog_height) / 2.0;
     let button_y = dialog_y + 112.0;
     let button_width = (dialog_width - 32.0) / 2.0;
-    (dialog_x, dialog_y, dialog_width, dialog_height, button_y, button_width)
+    (
+        dialog_x,
+        dialog_y,
+        dialog_width,
+        dialog_height,
+        button_y,
+        button_width,
+    )
 }
 
 fn launcher_profile_name_limit(content_width: f32) -> usize {
-    if content_width < 360.0 { 14 } else if content_width < 440.0 { 18 } else { 24 }
+    if content_width < 360.0 {
+        14
+    } else if content_width < 440.0 {
+        18
+    } else {
+        24
+    }
 }
 
 fn launcher_profile_row_index(
@@ -1736,10 +1753,7 @@ impl Loading {
                 let row_step = row_height + row_gap;
                 let x = self.menu.cursor.0;
                 let y = self.menu.cursor.1;
-                if x <= drawer_width
-                    && height >= 440.0
-                    && y >= height - 92.0
-                    && y <= height
+                if x <= drawer_width && height >= 440.0 && y >= height - 92.0 && y <= height
                 {
                     self.menu.launcher_page = LauncherPage::Account;
                 } else if x <= drawer_width
@@ -2044,7 +2058,11 @@ impl Loading {
             let has_status =
                 self.menu.profile_error.is_some() && self.menu.profile_name_edit.is_none();
             let visible = launcher_profile_visible_rows(height, has_status);
-            let scroll = launcher_profile_scroll_limit(self.menu.profiles.len(), visible, self.menu.profile_scroll);
+            let scroll = launcher_profile_scroll_limit(
+                self.menu.profiles.len(),
+                visible,
+                self.menu.profile_scroll,
+            );
             let index = launcher_profile_row_index(
                 self.menu.cursor.1,
                 scroll,
@@ -2210,7 +2228,8 @@ impl Loading {
             && self.menu.cursor.0 >= left
             && self.menu.cursor.0 <= left + content_width
         {
-            let Some(action) = launcher_build_action_index(self.menu.cursor.0, left, content_width) else {
+            let Some(action) = launcher_build_action_index(self.menu.cursor.0, left, content_width)
+            else {
                 return;
             };
             let selected_id = self.menu.selected_profile.clone();
@@ -3934,12 +3953,9 @@ impl Loading {
                 false,
             );
         }
-        if let Some((thumb_y, thumb_height)) = launcher_profile_scrollbar_layout(
-            height,
-            has_status,
-            self.menu.profiles.len(),
-            scroll,
-        ) {
+        if let Some((thumb_y, thumb_height)) =
+            launcher_profile_scrollbar_layout(height, has_status, self.menu.profiles.len(), scroll)
+        {
             let track_top = 112.0;
             let track_bottom = launcher_build_actions_y(height) - 12.0;
             batch.fill(
@@ -3996,7 +4012,11 @@ impl Loading {
         );
         batch.text(
             atlas,
-            if width < 360.0 { "НОВАЯ" } else { "СОЗДАТЬ" },
+            if width < 360.0 {
+                "НОВАЯ"
+            } else {
+                "СОЗДАТЬ"
+            },
             create_x + 36.0,
             84.0,
             horizon_client::hud::rgba(230, 240, 252, 255),
@@ -4359,7 +4379,12 @@ mod tests {
 
     #[test]
     fn profile_name_dialog_geometry_keeps_actions_and_input_inside_viewport() {
-        for (width, height) in [(568.0, 291.0), (667.0, 375.0), (844.0, 390.0), (390.0, 844.0)] {
+        for (width, height) in [
+            (568.0, 291.0),
+            (667.0, 375.0),
+            (844.0, 390.0),
+            (390.0, 844.0),
+        ] {
             let content_width = (width - 40.0).clamp(280.0, 560.0);
             let (x, y, dialog_width, dialog_height, button_y, button_width) =
                 launcher_profile_name_dialog_layout(width, height, content_width);
@@ -4485,10 +4510,22 @@ mod tests {
 
     #[test]
     fn profile_editor_character_limits_match_account_and_build_modes() {
-        assert_eq!(launcher_profile_name_character_limit(ProfileNameMode::OfflineName), 16);
-        assert_eq!(launcher_profile_name_character_limit(ProfileNameMode::Create), 48);
-        assert_eq!(launcher_profile_name_character_limit(ProfileNameMode::Rename), 48);
-        assert_eq!(launcher_profile_name_character_limit(ProfileNameMode::Duplicate), 48);
+        assert_eq!(
+            launcher_profile_name_character_limit(ProfileNameMode::OfflineName),
+            16
+        );
+        assert_eq!(
+            launcher_profile_name_character_limit(ProfileNameMode::Create),
+            48
+        );
+        assert_eq!(
+            launcher_profile_name_character_limit(ProfileNameMode::Rename),
+            48
+        );
+        assert_eq!(
+            launcher_profile_name_character_limit(ProfileNameMode::Duplicate),
+            48
+        );
     }
 
     #[test]
@@ -4522,16 +4559,25 @@ mod tests {
         let gap = 8.0;
         for index in 0..4 {
             let start = left + index as f32 * (action_width + gap);
-            assert_eq!(launcher_build_action_index(start + 1.0, left, width), Some(index));
+            assert_eq!(
+                launcher_build_action_index(start + 1.0, left, width),
+                Some(index)
+            );
             assert_eq!(
                 launcher_build_action_index(start + action_width - 1.0, left, width),
                 Some(index)
             );
         }
         let first_end = left + action_width;
-        assert_eq!(launcher_build_action_index(first_end + 4.0, left, width), None);
+        assert_eq!(
+            launcher_build_action_index(first_end + 4.0, left, width),
+            None
+        );
         assert_eq!(launcher_build_action_index(left - 1.0, left, width), None);
-        assert_eq!(launcher_build_action_index(left + width + 1.0, left, width), None);
+        assert_eq!(
+            launcher_build_action_index(left + width + 1.0, left, width),
+            None
+        );
     }
 
     #[test]
