@@ -72,6 +72,12 @@ fn launcher_home_builds_height(height: f32) -> f32 {
     if height < 500.0 { 42.0 } else { 48.0 }
 }
 
+fn launcher_home_progress_layout(height: f32) -> (f32, f32) {
+    let (play_y, _, _) = launcher_home_button_layout(height);
+    let label_y = (play_y - 28.0).max(196.0);
+    (label_y, label_y + 14.0)
+}
+
 fn launcher_home_profile_card_height(height: f32) -> f32 {
     if height < 390.0 { 76.0 } else { 92.0 }
 }
@@ -2705,9 +2711,7 @@ impl Loading {
             // Keep the detailed loading stage visible on short landscape screens
             // as well as portrait. Anchor it to the Play control instead of using
             // fixed portrait-only coordinates that can overlap the profile card.
-            let (play_y, _, _) = launcher_home_button_layout(height);
-            let label_y = (play_y - 28.0).max(196.0);
-            let bar_y = label_y + 14.0;
+            let (label_y, bar_y) = launcher_home_progress_layout(height);
             let stage = match self.progress.line() {
                 "Загрузка игровых ресурсов" => "Загрузка игровых ресурсов",
                 "Проверка и подготовка архива" => "Проверка архива",
@@ -2809,7 +2813,7 @@ impl Loading {
             None
         };
         let play_label = if self.game_loading_started {
-            progress_label.as_deref().unwrap_or("ЗАГРУЗКА…")
+            "ЗАГРУЗКА…"
         } else {
             "ИГРАТЬ"
         };
@@ -2832,25 +2836,6 @@ impl Loading {
             horizon_client::hud::rgba(255, 255, 255, 255),
             true,
         );
-        if self.game_loading_started {
-            let bar_y = play_y + play_height - 7.0;
-            batch.fill(
-                atlas,
-                left + 10.0,
-                bar_y,
-                content_width - 20.0,
-                3.0,
-                horizon_client::hud::rgba(19, 34, 39, 255),
-            );
-            batch.fill(
-                atlas,
-                left + 10.0,
-                bar_y,
-                (content_width - 20.0) * self.progress.fraction().clamp(0.0, 1.0),
-                3.0,
-                horizon_client::hud::rgba(112, 205, 158, 255),
-            );
-        }
         if !self.game_loading_started && height >= 390.0 {
             let builds_height = launcher_home_builds_height(height);
             batch.fill(
@@ -4463,6 +4448,18 @@ mod tests {
             shown: false,
             menu: StartupMenu::default(),
             error: None,
+        }
+    }
+
+    #[test]
+    fn home_progress_indicator_stays_between_profile_card_and_play_action() {
+        for height in [280.0, 291.0, 320.0, 375.0, 390.0, 430.0, 844.0] {
+            let (label_y, bar_y) = launcher_home_progress_layout(height);
+            let (play_y, _, _) = launcher_home_button_layout(height);
+            let card_bottom = 112.0 + launcher_home_profile_card_height(height);
+            assert!(label_y >= card_bottom);
+            assert!(bar_y > label_y);
+            assert!(bar_y + 5.0 <= play_y);
         }
     }
 
