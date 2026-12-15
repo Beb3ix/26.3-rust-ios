@@ -2506,7 +2506,7 @@ impl Loading {
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
             );
-            let details = format!("Horizon Rust 26.3 · выбранный профиль",);
+            let details = format!("Версия 26.3  ·  отдельная папка профиля");
             batch.text(
                 atlas,
                 &details,
@@ -2516,12 +2516,36 @@ impl Loading {
                 false,
             );
         } else {
+            batch.fill(
+                atlas,
+                left,
+                112.0,
+                content_width,
+                launcher_home_profile_card_height(height),
+                horizon_client::hud::rgba(35, 35, 35, 255),
+            );
+            batch.fill(
+                atlas,
+                left,
+                112.0,
+                3.0,
+                launcher_home_profile_card_height(height),
+                horizon_client::hud::rgba(76, 175, 80, 255),
+            );
             batch.text(
                 atlas,
-                "Сначала создайте сборку.",
-                left,
-                140.0,
+                "НЕТ ВЫБРАННОЙ СБОРКИ",
+                left + 16.0,
+                138.0,
                 horizon_client::hud::rgba(190, 198, 211, 255),
+                true,
+            );
+            batch.text(
+                atlas,
+                "Откройте раздел «Сборки», чтобы создать профиль.",
+                left + 16.0,
+                if height < 390.0 { 162.0 } else { 174.0 },
+                horizon_client::hud::rgba(145, 158, 178, 255),
                 false,
             );
         }
@@ -2700,7 +2724,7 @@ impl Loading {
         if height >= 500.0 {
             batch.text(
                 atlas,
-                "Horizon Launcher iOS · Minecraft Java 26.3",
+                "HORIZON LAUNCHER iOS  ·  MINECRAFT RUST 26.3",
                 left,
                 height - 78.0,
                 horizon_client::hud::rgba(125, 138, 158, 255),
