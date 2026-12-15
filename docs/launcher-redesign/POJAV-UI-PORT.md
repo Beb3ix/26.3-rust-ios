@@ -207,3 +207,12 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Converted profile-editor Cancel/Save controls to the shared neutral/success button palette.
 - Preserved existing dialog geometry, labels, pointer regions and all underlying account/profile actions.
 - This remains a renderer-only change; no authentication, profile persistence, deletion or runtime code was changed.
+
+
+### Launcher shell visual consistency — 2026-12-15
+
+- Replaced the flat hamburger trigger with the shared raised gradient action surface.
+- Reused the shared card primitive for the signed-in account chip and selected-build avatar tile on the Home screen.
+- Applied the shared card surface to the offline-name editor input field, including its blue focus/accent rail.
+- Kept all element bounds, text baselines, touch hit regions and action callbacks unchanged; this is rendering-only.
+- No account, profile, resource-installation, mod or game-runtime behavior was modified.
