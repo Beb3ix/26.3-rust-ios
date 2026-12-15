@@ -3625,9 +3625,10 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &format!(
-                    "СБОРКА: {}",
-                    profile.name.chars().take(34).collect::<String>()
+                &launcher_clip_text_to_width(
+                    atlas,
+                    &format!("СБОРКА: {}", profile.name),
+                    content_width - 20.0,
                 ),
                 left + 10.0,
                 96.0,
@@ -3667,7 +3668,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &title.chars().take(52).collect::<String>(),
+                &launcher_clip_text_to_width(atlas, &title, content_width),
                 left,
                 108.0,
                 horizon_client::hud::rgba(245, 247, 252, 255),
@@ -3676,7 +3677,7 @@ impl Loading {
             if let Some(error) = &self.menu.profile_error {
                 batch.text(
                     atlas,
-                    &error.chars().take(72).collect::<String>(),
+                    &launcher_clip_text_to_width(atlas, error, content_width),
                     left,
                     124.0,
                     horizon_client::hud::rgba(255, 145, 145, 255),
@@ -3824,7 +3825,7 @@ impl Loading {
                 Some(version) => format!("{}  ·  {}", item.title, version),
                 None => item.title.clone(),
             };
-            let title = title.chars().take(38).collect::<String>();
+            let title = launcher_clip_text_to_width(atlas, &title, content_width - 112.0);
             batch.text(
                 atlas,
                 &title,
@@ -3834,7 +3835,7 @@ impl Loading {
                 true,
             );
             let status = if let Some(problem) = &item.problem {
-                let error = problem.chars().take(46).collect::<String>();
+                let error = launcher_clip_text_to_width(atlas, problem, content_width - 112.0);
                 batch.text(
                     atlas,
                     &error,
@@ -3876,7 +3877,7 @@ impl Loading {
                 };
                 batch.text(
                     atlas,
-                    &detail.chars().take(56).collect::<String>(),
+                    &launcher_clip_text_to_width(atlas, &detail, content_width - 24.0),
                     left + 12.0,
                     y + 48.0,
                     horizon_client::hud::rgba(165, 177, 195, 255),
@@ -3897,7 +3898,7 @@ impl Loading {
         if let Some(error) = &self.menu.profile_error {
             batch.text(
                 atlas,
-                &error.chars().take(56).collect::<String>(),
+                &launcher_clip_text_to_width(atlas, error, content_width),
                 left,
                 height - 104.0,
                 horizon_client::hud::rgba(255, 145, 145, 255),
