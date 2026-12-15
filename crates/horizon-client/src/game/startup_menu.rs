@@ -2424,9 +2424,13 @@ impl Loading {
         // Keep progress visible on both portrait and landscape phones. The
         // previous height guard hid every status/progress detail on compact
         // iPhone layouts, leaving only the static "ЗАГРУЗКА…" button.
-        if self.game_loading_started && height >= 500.0 {
-            let label_y = 212.0;
-            let bar_y = 226.0;
+        if self.game_loading_started {
+            // Keep the detailed loading stage visible on short landscape screens
+            // as well as portrait. Anchor it to the Play control instead of using
+            // fixed portrait-only coordinates that can overlap the profile card.
+            let (play_y, _, _) = launcher_home_button_layout(height);
+            let label_y = (play_y - 28.0).max(196.0);
+            let bar_y = label_y + 14.0;
             let stage = match self.progress.line() {
                 "Загрузка игровых ресурсов" => "Загрузка игровых ресурсов",
                 "Проверка и подготовка архива" => "Проверка архива",
