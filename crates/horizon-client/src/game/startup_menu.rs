@@ -442,9 +442,9 @@ impl StartupMenu {
             let saves_dir = profile_dir.join("saves");
             match std::fs::symlink_metadata(&saves_dir) {
                 Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
-                    return Err(std::io::Error::other(
+                    return Err(Box::new(std::io::Error::other(
                         "The selected profile saves path is not a regular directory.",
-                    ));
+                    )));
                 }
                 Ok(_) => {}
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
