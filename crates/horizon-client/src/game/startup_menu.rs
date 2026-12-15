@@ -92,6 +92,10 @@ fn launcher_profile_visible_rows(height: f32, has_status: bool) -> usize {
         .floor() as usize
 }
 
+fn launcher_profile_name_limit(content_width: f32) -> usize {
+    if content_width < 360.0 { 14 } else if content_width < 440.0 { 18 } else { 24 }
+}
+
 fn launcher_profile_row_index(
     y: f32,
     scroll: usize,
@@ -3701,7 +3705,11 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &profile.name.chars().take(24).collect::<String>(),
+                &profile
+                    .name
+                    .chars()
+                    .take(launcher_profile_name_limit(content_width))
+                    .collect::<String>(),
                 left + 58.0,
                 y + 23.0,
                 horizon_client::hud::rgba(245, 247, 252, 255),
@@ -4103,6 +4111,14 @@ mod tests {
             assert!(game_button_y + 30.0 < resources_button_y);
             assert!(resources_button_y + 30.0 <= height - 6.0);
         }
+    }
+
+    #[test]
+    fn profile_names_reserve_space_for_the_selected_badge() {
+        assert_eq!(launcher_profile_name_limit(280.0), 14);
+        assert_eq!(launcher_profile_name_limit(359.0), 14);
+        assert_eq!(launcher_profile_name_limit(400.0), 18);
+        assert_eq!(launcher_profile_name_limit(560.0), 24);
     }
 
     fn gui(root: &std::path::Path) -> UiResources {
