@@ -102,3 +102,12 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - [ ] Complete the profile editor and account/settings visual pass, then run formatter and Rust tests in CI or a local Rust environment.
 
 - [x] Limit profile-name line length according to available card width so long names cannot collide with the selected-build badge on narrow phones; add a geometry regression test.
+
+
+### Follow-up: profile editor interaction pass
+
+- [x] Centralize profile-name dialog geometry so the drawn dialog, text-input focus region and Cancel/Save hit targets share the same dimensions.
+- [x] Add a dimmed backdrop to distinguish the profile editor from the Builds screen and improve modal focus.
+- [x] Add regression coverage for dialog bounds and action placement in compact landscape and portrait viewports.
+- [ ] Verify keyboard presentation/dismissal and modal layout on a physical iPhone.
+- [ ] Finish the grouped profile editor sections and complete the home-screen responsive redesign.
