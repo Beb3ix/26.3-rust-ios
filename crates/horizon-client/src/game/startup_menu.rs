@@ -3330,16 +3330,23 @@ impl Loading {
                     // Keep the account-page editor identical to the profile-page
                     // dialog: profile_name_dialog_click uses these exact bounds for
                     // the Cancel and Save hit targets on touch devices.
-                    let dialog_width = (content_width - 24.0).max(240.0);
-                    let dialog_x = (width - dialog_width) / 2.0;
-                    let dialog_y = (height - 156.0) / 2.0;
+                    let (dialog_x, dialog_y, dialog_width, dialog_height, button_y, button_width) =
+                        launcher_profile_name_dialog_layout(width, height, content_width);
+                    batch.fill(
+                        atlas,
+                        0.0,
+                        0.0,
+                        width,
+                        height,
+                        horizon_client::hud::rgba(0, 0, 0, 176),
+                    );
                     launcher_draw_card(
                         batch,
                         atlas,
                         dialog_x,
                         dialog_y,
                         dialog_width,
-                        156.0,
+                        dialog_height,
                         horizon_client::hud::rgba(75, 190, 178, 255),
                     );
                     batch.text(
@@ -3388,8 +3395,6 @@ impl Loading {
                         );
                     }
 
-                    let button_y = dialog_y + 112.0;
-                    let button_width = (dialog_width - 32.0) / 2.0;
                     let cancel_x = dialog_x + 12.0;
                     let save_x = cancel_x + button_width + 8.0;
                     launcher_draw_button(
