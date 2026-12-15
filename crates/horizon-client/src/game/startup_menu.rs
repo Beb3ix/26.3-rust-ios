@@ -4163,19 +4163,38 @@ impl Loading {
         let action_width = (content_width - action_gap * 3.0) / 4.0;
         let has_selected_profile = self.menu.selected_profile.is_some();
         let actions = [
-            ("Копия", horizon_client::hud::rgba(65, 77, 96, 255)),
-            ("Имя", horizon_client::hud::rgba(79, 91, 117, 255)),
-            ("Удалить", horizon_client::hud::rgba(116, 54, 60, 255)),
-            ("Играть", horizon_client::hud::rgba(47, 132, 91, 255)),
+            (
+                "Копия",
+                horizon_client::hud::rgba(78, 93, 117, 255),
+                horizon_client::hud::rgba(49, 62, 82, 255),
+            ),
+            (
+                "Имя",
+                horizon_client::hud::rgba(89, 105, 135, 255),
+                horizon_client::hud::rgba(56, 69, 96, 255),
+            ),
+            (
+                "Удалить",
+                horizon_client::hud::rgba(146, 69, 77, 255),
+                horizon_client::hud::rgba(91, 42, 49, 255),
+            ),
+            (
+                "Играть",
+                horizon_client::hud::rgba(58, 157, 107, 255),
+                horizon_client::hud::rgba(33, 94, 66, 255),
+            ),
         ];
-        for (index, (label, color)) in actions.iter().enumerate() {
+        for (index, (label, top, bottom)) in actions.iter().enumerate() {
             let x = left + index as f32 * (action_width + action_gap);
-            let color = if has_selected_profile {
-                *color
+            let (top, bottom) = if has_selected_profile {
+                (*top, *bottom)
             } else {
-                horizon_client::hud::rgba(48, 52, 60, 255)
+                (
+                    horizon_client::hud::rgba(59, 64, 74, 255),
+                    horizon_client::hud::rgba(39, 44, 54, 255),
+                )
             };
-            batch.fill(atlas, x, actions_y, action_width, 52.0, color);
+            launcher_draw_button(batch, atlas, x, actions_y, action_width, 52.0, top, bottom);
             let text_width = HudBatch::text_width(atlas, label);
             batch.text(
                 atlas,
