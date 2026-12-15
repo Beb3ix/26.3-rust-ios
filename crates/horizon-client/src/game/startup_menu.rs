@@ -4029,8 +4029,11 @@ impl Loading {
                 false,
             );
             let version_label = format!("MC {}", profile.minecraft_version);
-            let version_width = (HudBatch::text_width(atlas, &version_label) + 16.0).max(52.0);
+            let version_width =
+                (HudBatch::text_width(atlas, &version_label) + 16.0).clamp(52.0, 88.0);
             let version_x = left + content_width - version_width - 12.0;
+            let version_label =
+                launcher_clip_text_to_width(atlas, &version_label, version_width - 12.0);
             batch.fill(
                 atlas,
                 version_x,
