@@ -2748,11 +2748,10 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                &profile
-                    .name
-                    .chars()
-                    .take(launcher_profile_name_limit(content_width))
-                    .collect::<String>(),
+                &launcher_clip_label(
+                    &profile.name,
+                    launcher_profile_name_limit(content_width),
+                ),
                 left + 68.0,
                 if height < 390.0 { 152.0 } else { 160.0 },
                 horizon_client::hud::rgba(245, 247, 252, 255),
