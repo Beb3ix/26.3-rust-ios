@@ -155,3 +155,11 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Separated the drawer's account shortcut label from the account-type caption so the two lines no longer paint over one another.
 - Kept the drawer account destination explicit and preserved the account type as secondary metadata.
 - Scope remains launcher UI only; mod-management functionality and runtime behavior were not changed.
+
+
+### Ultra-compact Settings layout — 2026-12-15
+
+- Added a dedicated layout below 350 px viewport height so both Settings cards and their action buttons fit above the persistent bottom navigation.
+- Hid secondary explanatory copy only in this ultra-compact mode; section titles and both primary actions remain visible and tappable.
+- Extended geometry regression coverage to 280, 291, 320, 349 and 350 px boundaries as well as standard phone/tablet heights.
+- Reused the same geometry helper for rendering and pointer hit-testing; no settings behavior or game runtime code was changed.
