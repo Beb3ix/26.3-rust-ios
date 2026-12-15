@@ -422,6 +422,38 @@ fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
 
 /// Responsive vertical geometry for the two settings cards. Both drawing and
 /// pointer handling use this helper so compact landscape screens remain usable.
+/// Resolve one of the four Settings category tiles. The gaps between tiles
+/// are deliberately non-interactive and match the rendered 8 px spacing.
+fn launcher_settings_category_index(
+    x: f32,
+    y: f32,
+    left: f32,
+    content_width: f32,
+    top: f32,
+) -> Option<usize> {
+    let gap = 8.0;
+    let inset = 14.0;
+    let tile_width = (content_width - inset * 2.0 - gap) / 2.0;
+    let row_step = 30.0;
+    let tile_height = 26.0;
+    if y < top || y > top + row_step + tile_height {
+        return None;
+    }
+    let row = ((y - top) / row_step).floor() as usize;
+    if row >= 2 || y > top + row as f32 * row_step + tile_height {
+        return None;
+    }
+    let first_left = left + inset;
+    let second_left = first_left + tile_width + gap;
+    if (first_left..=first_left + tile_width).contains(&x) {
+        Some(row * 2)
+    } else if (second_left..=second_left + tile_width).contains(&x) {
+        Some(row * 2 + 1)
+    } else {
+        None
+    }
+}
+
 fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
     if height < 350.0 {
         // Fit both settings actions above the persistent phone navigation bar
@@ -2410,37 +2442,23 @@ impl Loading {
                 let (game_card_y, game_button_y, _, resources_button_y, _) =
                     launcher_settings_layout(height);
                 if height >= 500.0 {
-                    let gap = 8.0;
-                    let tile_width = (content_width - 28.0) / 2.0;
                     let category_top = game_card_y + 48.0;
-                    let row_height = 26.0;
-                    let row_step = 30.0;
-                    if (category_top..=category_top + row_step + row_height)
-                        .contains(&self.menu.cursor.1)
-                    {
-                        let row = ((self.menu.cursor.1 - category_top) / row_step).floor() as usize;
-                        let column = if self.menu.cursor.0 < left + 14.0 + tile_width {
-                            0
-                        } else if self.menu.cursor.0 >= left + 14.0 + tile_width + gap
-                            && self.menu.cursor.0 <= left + content_width - 14.0
-                        {
-                            1
-                        } else {
-                            2
+                    if let Some(index) = launcher_settings_category_index(
+                        self.menu.cursor.0,
+                        self.menu.cursor.1,
+                        left,
+                        content_width,
+                        category_top,
+                    ) {
+                        let page = match index {
+                            0 => Page::Graphics,
+                            1 => Page::Sound,
+                            2 => Page::Controls,
+                            _ => Page::Touch,
                         };
-                        if row < 2 && column < 2 {
-                            let page = match row * 2 + column {
-                                0 => Some(Page::Graphics),
-                                1 => Some(Page::Sound),
-                                2 => Some(Page::Controls),
-                                _ => Some(Page::Touch),
-                            };
-                            if let Some(page) = page {
-                                self.menu.options.open_at(false, page);
-                                self.menu.options_open = true;
-                                return;
-                            }
-                        }
+                        self.menu.options.open_at(false, page);
+                        self.menu.options_open = true;
+                        return;
                     }
                     if (game_button_y..=game_button_y + 28.0).contains(&self.menu.cursor.1) {
                         self.menu.options.open_at(false, Page::Main);
@@ -4773,6 +4791,47 @@ mod tests {
         let clipped = launcher_clip_account_text(&"A".repeat(80), 320.0);
         assert_eq!(clipped.chars().count(), 35);
         assert!(clipped.ends_with('…'));
+    }
+
+    #[test]
+    fn settings_category_tiles_have_distinct_hit_regions_and_ignore_gaps() {
+        let left = 20.0;
+        let width = 560.0;
+        let top = 152.0;
+        let tile_width = (width - 36.0) / 2.0;
+        let first_left = left + 14.0;
+        let second_left = first_left + tile_width + 8.0;
+
+        assert_eq!(
+            launcher_settings_category_index(first_left + 2.0, top + 2.0, left, width, top),
+            Some(0)
+        );
+        assert_eq!(
+            launcher_settings_category_index(second_left + 2.0, top + 2.0, left, width, top),
+            Some(1)
+        );
+        assert_eq!(
+            launcher_settings_category_index(first_left + 2.0, top + 32.0, left, width, top),
+            Some(2)
+        );
+        assert_eq!(
+            launcher_settings_category_index(second_left + 2.0, top + 32.0, left, width, top),
+            Some(3)
+        );
+        assert_eq!(
+            launcher_settings_category_index(first_left + tile_width + 4.0, top + 2.0, left, width, top),
+            None,
+            "the horizontal gap must not activate either tile"
+        );
+        assert_eq!(
+            launcher_settings_category_index(first_left + 2.0, top + 28.0, left, width, top),
+            None,
+            "the vertical gap must not activate either tile"
+        );
+        assert_eq!(
+            launcher_settings_category_index(left - 1.0, top + 2.0, left, width, top),
+            None
+        );
     }
 
     #[test]
