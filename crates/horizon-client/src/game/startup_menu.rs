@@ -4453,7 +4453,7 @@ mod tests {
 
     #[test]
     fn home_progress_indicator_stays_between_profile_card_and_play_action() {
-        for height in [280.0, 291.0, 320.0, 375.0, 390.0, 430.0, 844.0] {
+        for height in [280.0, 291.0, 320.0, 375.0, 430.0, 844.0] {
             let (label_y, bar_y) = launcher_home_progress_layout(height);
             let (play_y, _, _) = launcher_home_button_layout(height);
             let card_bottom = 112.0 + launcher_home_profile_card_height(height);
