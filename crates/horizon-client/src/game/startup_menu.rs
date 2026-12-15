@@ -176,9 +176,9 @@ fn launcher_build_actions_y(height: f32) -> f32 {
 
 /// Exact action-bar geometry shared by the Builds renderer and pointer handler.
 fn launcher_build_action_index(x: f32, left: f32, content_width: f32) -> Option<usize> {
-    let gap = 8.0;
-    let action_width = (content_width - gap * 3.0) / 4.0;
-    (0..4).find(|index| {
+    let gap = 6.0;
+    let action_width = (content_width - gap * 4.0) / 5.0;
+    (0..5).find(|index| {
         let start = left + *index as f32 * (action_width + gap);
         (start..=start + action_width).contains(&x)
     })
@@ -2540,12 +2540,15 @@ impl Loading {
                 return;
             }
             if action == 0 {
-                // Open the selected profile's actual in-game settings. This is
-                // the useful build-editor entry point: OptionsUi persists into
-                // the selected profile's isolated options.txt via apply_menu_settings.
-                self.menu.options.open_at(false, Page::Main);
-                self.menu.options_open = true;
-                self.menu.profile_error = None;
+                if self.menu.selected_profile.is_some() {
+                    self.menu.profile_name_mode = ProfileNameMode::Duplicate;
+                    self.menu.profile_name_edit =
+                        Some(format!("Копия {}", self.menu.profiles.len() + 1));
+                    self.menu.profile_error = None;
+                    if let Some(window) = &self.window {
+                        window.set_ime_allowed(true);
+                    }
+                }
             } else if action == 1 {
                 if let Some(id) = selected_id {
                     if let Some(profile) = self.menu.profiles.iter().find(|p| p.id == id) {
@@ -2562,6 +2565,10 @@ impl Loading {
                     self.menu.pending_delete_profile = Some(id);
                     self.menu.profile_error = None;
                 }
+            } else if action == 3 {
+                self.menu.options.open_at(false, Page::Main);
+                self.menu.options_open = true;
+                self.menu.profile_error = None;
             } else if self.menu.selected_profile.is_some() {
                 // Activate only after the resource worker has finished. Changing
                 // the process CWD while it is loading could redirect its paths.
@@ -4417,7 +4424,7 @@ impl Loading {
         let has_selected_profile = self.menu.selected_profile.is_some();
         let actions = [
             (
-                "Настройки",
+                "Копия",
                 horizon_client::hud::rgba(78, 93, 117, 255),
                 horizon_client::hud::rgba(49, 62, 82, 255),
             ),
@@ -4430,6 +4437,11 @@ impl Loading {
                 "Удалить",
                 horizon_client::hud::rgba(146, 69, 77, 255),
                 horizon_client::hud::rgba(91, 42, 49, 255),
+            ),
+            (
+                "Настр.",
+                horizon_client::hud::rgba(69, 112, 145, 255),
+                horizon_client::hud::rgba(39, 68, 91, 255),
             ),
             (
                 "Играть",
