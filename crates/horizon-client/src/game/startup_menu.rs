@@ -5165,30 +5165,31 @@ mod tests {
     #[test]
     fn build_action_hit_testing_matches_visual_gaps_and_card_bounds() {
         let left = 20.0;
-        let width = 560.0;
-        let action_width = (width - 8.0 * 4.0) / 5.0;
         let gap = 8.0;
-        for index in 0..5 {
-            let start = left + index as f32 * (action_width + gap);
+        for width in [280.0, 320.0, 560.0] {
+            let action_width = (width - gap * 4.0) / 5.0;
+            for index in 0..5 {
+                let start = left + index as f32 * (action_width + gap);
+                assert_eq!(
+                    launcher_build_action_index(start + 1.0, left, width),
+                    Some(index)
+                );
+                assert_eq!(
+                    launcher_build_action_index(start + action_width - 1.0, left, width),
+                    Some(index)
+                );
+            }
+            let first_end = left + action_width;
             assert_eq!(
-                launcher_build_action_index(start + 1.0, left, width),
-                Some(index)
+                launcher_build_action_index(first_end + gap / 2.0, left, width),
+                None
             );
+            assert_eq!(launcher_build_action_index(left - 1.0, left, width), None);
             assert_eq!(
-                launcher_build_action_index(start + action_width - 1.0, left, width),
-                Some(index)
+                launcher_build_action_index(left + width + 1.0, left, width),
+                None
             );
         }
-        let first_end = left + action_width;
-        assert_eq!(
-            launcher_build_action_index(first_end + gap / 2.0, left, width),
-            None
-        );
-        assert_eq!(launcher_build_action_index(left - 1.0, left, width), None);
-        assert_eq!(
-            launcher_build_action_index(left + width + 1.0, left, width),
-            None
-        );
     }
 
     #[test]
