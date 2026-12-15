@@ -3517,7 +3517,7 @@ impl Loading {
             0.0,
             width,
             height,
-            horizon_client::hud::rgba(12, 16, 24, 255),
+            horizon_client::hud::rgba(20, 20, 20, 255),
         );
         batch.text(
             atlas,
@@ -3558,9 +3558,9 @@ impl Loading {
             let y = list_top + index as f32 * (card_height + card_gap);
             let selected = self.menu.selected_profile.as_deref() == Some(&profile.id);
             let fill = if selected {
-                horizon_client::hud::rgba(39, 68, 105, 255)
+                horizon_client::hud::rgba(45, 68, 47, 255)
             } else {
-                horizon_client::hud::rgba(27, 34, 47, 255)
+                horizon_client::hud::rgba(35, 35, 35, 255)
             };
             batch.fill(atlas, left, y, content_width, card_height, fill);
             batch.fill(
@@ -3570,7 +3570,7 @@ impl Loading {
                 3.0,
                 card_height,
                 if selected {
-                    horizon_client::hud::rgba(92, 170, 255, 255)
+                    horizon_client::hud::rgba(76, 175, 80, 255)
                 } else {
                     horizon_client::hud::rgba(65, 77, 96, 255)
                 },
@@ -3584,9 +3584,9 @@ impl Loading {
                 36.0,
                 36.0,
                 if selected {
-                    horizon_client::hud::rgba(54, 91, 135, 255)
+                    horizon_client::hud::rgba(55, 85, 58, 255)
                 } else {
-                    horizon_client::hud::rgba(47, 57, 73, 255)
+                    horizon_client::hud::rgba(48, 48, 48, 255)
                 },
             );
             let initial = profile
@@ -3631,7 +3631,7 @@ impl Loading {
                     "ВЫБРАНА",
                     left + content_width - 76.0,
                     y + 23.0,
-                    horizon_client::hud::rgba(130, 195, 255, 255),
+                    horizon_client::hud::rgba(129, 199, 132, 255),
                     false,
                 );
             }
@@ -3667,7 +3667,7 @@ impl Loading {
             58.0,
             104.0,
             42.0,
-            horizon_client::hud::rgba(35, 91, 145, 255),
+            horizon_client::hud::rgba(45, 145, 55, 255),
         );
         batch.text(
             atlas,
