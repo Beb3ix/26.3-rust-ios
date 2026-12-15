@@ -123,6 +123,14 @@ fn launcher_mod_detail_visible_lines(height: f32) -> usize {
     ((bottom - list_top).max(0.0) / 12.0).floor() as usize
 }
 
+fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
+    if height < 390.0 {
+        (92.0, 124.0, 132.0, 32.0)
+    } else {
+        (108.0, 132.0, 144.0, 34.0)
+    }
+}
+
 fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
     let section_y = if height < 390.0 { 192.0 } else { 216.0 };
     let button_y = if height < 500.0 {
@@ -1951,7 +1959,11 @@ impl Loading {
             if self.menu.cursor.0 < left || self.menu.cursor.0 > left + content_width {
                 return;
             }
-            if (144.0..=178.0).contains(&self.menu.cursor.1) {
+            let (_, _, offline_button_y, offline_button_height) =
+                launcher_offline_account_layout(height);
+            if (offline_button_y..=offline_button_y + offline_button_height)
+                .contains(&self.menu.cursor.1)
+            {
                 let current = self
                     .menu
                     .selected_game_path(horizon_client::offline_name::FILE)
@@ -2580,6 +2592,8 @@ impl Loading {
             LauncherPage::Account => {
                 let (ms_heading_y, ms_description_y, ms_code_y, account_button_y) =
                     launcher_account_layout(height);
+                let (offline_card_height, offline_name_y, offline_button_y, offline_button_height) =
+                    launcher_offline_account_layout(height);
                 batch.text(
                     atlas,
                     "АККАУНТЫ",
@@ -2603,7 +2617,7 @@ impl Loading {
                     left,
                     78.0,
                     content_width,
-                    108.0,
+                    offline_card_height,
                     horizon_client::hud::rgba(27, 34, 47, 255),
                 );
                 batch.fill(
@@ -2611,7 +2625,7 @@ impl Loading {
                     left,
                     78.0,
                     3.0,
-                    108.0,
+                    offline_card_height,
                     horizon_client::hud::rgba(92, 170, 255, 255),
                 );
                 batch.text(
@@ -2626,23 +2640,23 @@ impl Loading {
                     atlas,
                     &format!("Игровой ник: {offline_name}"),
                     left + 14.0,
-                    132.0,
+                    offline_name_y,
                     horizon_client::hud::rgba(245, 247, 252, 255),
                     true,
                 );
                 batch.fill(
                     atlas,
                     left + 10.0,
-                    144.0,
+                    offline_button_y,
                     content_width - 20.0,
-                    34.0,
+                    offline_button_height,
                     horizon_client::hud::rgba(39, 68, 105, 255),
                 );
                 batch.text(
                     atlas,
                     "ИЗМЕНИТЬ ОФЛАЙН-НИК",
                     left + 22.0,
-                    166.0,
+                    offline_button_y + 22.0,
                     horizon_client::hud::rgba(255, 255, 255, 255),
                     true,
                 );
@@ -4019,6 +4033,18 @@ mod tests {
         assert_eq!(launcher_profile_row_index(184.0, 1, 2, 3), Some(2));
         assert_eq!(launcher_profile_row_index(256.0, 1, 2, 3), None);
         assert_eq!(launcher_profile_row_index(111.9, 0, 2, 3), None);
+    }
+
+    #[test]
+    fn offline_account_card_does_not_overlap_microsoft_section() {
+        for height in [375.0, 390.0, 430.0, 667.0, 844.0] {
+            let (card_height, _, button_y, button_height) =
+                launcher_offline_account_layout(height);
+            let (section_y, _, _, _) = launcher_account_layout(height);
+            assert!(78.0 + card_height <= section_y - 20.0);
+            assert!(button_y >= 78.0);
+            assert!(button_y + button_height <= 78.0 + card_height);
+        }
     }
 
     #[test]
