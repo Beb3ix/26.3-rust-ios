@@ -100,3 +100,5 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - [x] Add regression tests for compact account-section bounds and settings action visibility/hit-region separation.
 - [ ] Continue replacing fixed-position page content with shared responsive layout helpers.
 - [ ] Complete the profile editor and account/settings visual pass, then run formatter and Rust tests in CI or a local Rust environment.
+
+- [x] Limit profile-name line length according to available card width so long names cannot collide with the selected-build badge on narrow phones; add a geometry regression test.
