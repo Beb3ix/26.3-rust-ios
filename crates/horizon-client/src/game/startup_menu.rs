@@ -75,6 +75,26 @@ fn launcher_profile_visible_rows(height: f32, has_status: bool) -> usize {
         .floor() as usize
 }
 
+fn launcher_profile_row_index(
+    y: f32,
+    scroll: usize,
+    visible: usize,
+    total: usize,
+) -> Option<usize> {
+    let list_top = 112.0;
+    let card_height = 64.0;
+    let card_step = card_height + 8.0;
+    if y < list_top {
+        return None;
+    }
+    let row = ((y - list_top) / card_step).floor() as usize;
+    if row >= visible || y >= list_top + row as f32 * card_step + card_height {
+        return None;
+    }
+    let index = scroll.saturating_add(row);
+    (index < total).then_some(index)
+}
+
 fn launcher_mod_detail_button_y(height: f32) -> f32 {
     if height < 500.0 {
         height - 58.0 - 12.0 - 42.0
@@ -1884,21 +1904,21 @@ impl Loading {
             }
             return;
         }
-        let list_top = 112.0;
-        let card_height = 64.0;
-        let card_gap = 8.0;
-        if self.menu.launcher_page == LauncherPage::Builds && self.menu.cursor.1 >= list_top {
+        if self.menu.launcher_page == LauncherPage::Builds {
             let has_status =
                 self.menu.profile_error.is_some() && self.menu.profile_name_edit.is_none();
             let visible = launcher_profile_visible_rows(height, has_status);
-            let row = ((self.menu.cursor.1 - list_top) / (card_height + card_gap)).floor() as usize;
             let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
-            let index = self.menu.profile_scroll.min(max_scroll) + row;
+            let scroll = self.menu.profile_scroll.min(max_scroll);
+            let index = launcher_profile_row_index(
+                self.menu.cursor.1,
+                scroll,
+                visible.max(1),
+                self.menu.profiles.len(),
+            );
             if self.menu.cursor.0 >= left
                 && self.menu.cursor.0 <= left + content_width
-                && index < self.menu.profiles.len()
-                && row < visible.max(1)
-                && self.menu.cursor.1 < list_top + visible.max(1) as f32 * (card_height + card_gap)
+                && let Some(index) = index
             {
                 let id = self.menu.profiles[index].id.clone();
                 if let Some(store) = &self.menu.profile_store {
@@ -3987,6 +4007,18 @@ mod tests {
                 ((mod_detail_button_y - 24.0 - 142.0).max(0.0) / 12.0).floor() as usize
             );
         }
+    }
+
+    #[test]
+    fn profile_row_hit_testing_excludes_gaps_and_respects_scroll_bounds() {
+        assert_eq!(launcher_profile_row_index(112.0, 0, 2, 3), Some(0));
+        assert_eq!(launcher_profile_row_index(175.9, 0, 2, 3), Some(0));
+        assert_eq!(launcher_profile_row_index(176.0, 0, 2, 3), None);
+        assert_eq!(launcher_profile_row_index(183.9, 0, 2, 3), None);
+        assert_eq!(launcher_profile_row_index(184.0, 0, 2, 3), Some(1));
+        assert_eq!(launcher_profile_row_index(184.0, 1, 2, 3), Some(2));
+        assert_eq!(launcher_profile_row_index(256.0, 1, 2, 3), None);
+        assert_eq!(launcher_profile_row_index(111.9, 0, 2, 3), None);
     }
 
     #[test]
