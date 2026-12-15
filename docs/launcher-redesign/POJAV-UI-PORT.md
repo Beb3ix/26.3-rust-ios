@@ -198,3 +198,12 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Applied the same raised surface treatment to profile editor Cancel/Save actions, with neutral and success color hierarchies.
 - Kept each button's original x/y/width/height and text baseline; pointer hit regions and action behavior are unchanged.
 - This is a rendering-only UI pass. No account flow, resource installation, profile persistence or game runtime code was changed.
+
+
+### Modal and account visual consistency — 2026-12-15
+
+- Converted Microsoft device-code, sign-in and cancel actions to the shared raised button treatment.
+- Replaced flat surfaces on the offline-name, profile-editor and build-deletion dialogs with the shared card primitive; the deletion dialog keeps its warning accent.
+- Converted profile-editor Cancel/Save controls to the shared neutral/success button palette.
+- Preserved existing dialog geometry, labels, pointer regions and all underlying account/profile actions.
+- This remains a renderer-only change; no authentication, profile persistence, deletion or runtime code was changed.
