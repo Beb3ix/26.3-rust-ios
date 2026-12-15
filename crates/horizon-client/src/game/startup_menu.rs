@@ -4191,10 +4191,6 @@ mod tests {
             assert!(footer_top + 16.0 + 38.0 <= height);
             assert!(footer_top >= 0.0);
         }
-        assert!(
-            430.0 < 440.0,
-            "compact layouts intentionally omit the account footer"
-        );
     }
 
     #[test]
