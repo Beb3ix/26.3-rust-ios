@@ -355,9 +355,9 @@ impl ProfileStore {
                     match fs::symlink_metadata(&target) {
                         Ok(existing) if existing.file_type().is_symlink() || !existing.is_dir() => {
                             return Err(format!(
-                "Refusing to copy into unsafe destination {}.",
-                target.display()
-            ));
+                                "Refusing to copy into unsafe destination {}.",
+                                target.display()
+                            ));
                         }
                         Ok(_) => {}
                         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -536,9 +536,9 @@ fn copy_legacy_dir(source: &Path, target: &Path) -> Result<(), String> {
     match fs::symlink_metadata(target) {
         Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
             return Err(format!(
-                                "Refusing to copy into unsafe destination {}.",
-                                target.display()
-                            ));
+                "Refusing to copy into unsafe destination {}.",
+                target.display()
+            ));
         }
         Ok(_) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
