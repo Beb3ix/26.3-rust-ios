@@ -2402,13 +2402,15 @@ impl Loading {
         // Pojav's split-view navigation is adapted here as an in-engine drawer:
         // the launcher remains in Horizon's Rust/wgpu surface.
         let button_x = width - 52.0;
-        batch.fill(
+        launcher_draw_button(
+            batch,
             atlas,
             button_x,
             8.0,
             44.0,
             42.0,
-            horizon_client::hud::rgba(31, 31, 31, 255),
+            horizon_client::hud::rgba(54, 75, 96, 255),
+            horizon_client::hud::rgba(25, 38, 55, 255),
         );
         for line in 0..3 {
             batch.fill(
@@ -2646,13 +2648,14 @@ impl Loading {
             .min(width - 240.0)
             .max(left + 220.0);
         if width >= 520.0 {
-            batch.fill(
+            launcher_draw_card(
+                batch,
                 atlas,
                 account_x,
                 38.0,
                 154.0,
                 38.0,
-                horizon_client::hud::rgba(42, 48, 59, 255),
+                horizon_client::hud::rgba(75, 190, 178, 255),
             );
             batch.text(
                 atlas,
@@ -2687,13 +2690,14 @@ impl Loading {
                 profile_card_height,
                 horizon_client::hud::rgba(75, 190, 178, 255),
             );
-            batch.fill(
+            launcher_draw_card(
+                batch,
                 atlas,
                 left + 14.0,
                 126.0,
                 42.0,
                 42.0,
-                horizon_client::hud::rgba(45, 68, 47, 255),
+                horizon_client::hud::rgba(129, 199, 132, 255),
             );
             let profile_initial = profile
                 .name
@@ -3243,13 +3247,14 @@ impl Loading {
                         horizon_client::hud::rgba(245, 247, 252, 255),
                         true,
                     );
-                    batch.fill(
+                    launcher_draw_card(
+                        batch,
                         atlas,
                         dialog_x + 12.0,
                         dialog_y + 34.0,
                         dialog_width - 24.0,
                         30.0,
-                        horizon_client::hud::rgba(39, 49, 66, 255),
+                        horizon_client::hud::rgba(92, 170, 255, 255),
                     );
                     batch.text(
                         atlas,
