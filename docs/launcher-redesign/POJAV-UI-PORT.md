@@ -146,3 +146,12 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Long status messages are clipped to a width-aware character budget rather than spilling across the screen.
 - Added regression tests for responsive subtitles, scrollbar bounds/progress, scroll clamping and editor character limits.
 - Scope remains UI-only: no mod-manager behavior or game startup path was changed.
+
+
+### Compact-screen polish and CI regression fixes — 2026-12-15
+
+- Fixed the ambiguous floating-point type in the profile-name dialog geometry test; the latest Linux workflow had stopped at this compile error before running startup-menu tests.
+- Truncated the selected build name on the Home card using the same width-aware character budget as the Builds list, preventing long names from overrunning the card on narrow phones.
+- Separated the drawer's account shortcut label from the account-type caption so the two lines no longer paint over one another.
+- Kept the drawer account destination explicit and preserved the account type as secondary metadata.
+- Scope remains launcher UI only; mod-management functionality and runtime behavior were not changed.
