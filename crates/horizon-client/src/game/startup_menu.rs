@@ -2113,8 +2113,7 @@ impl Loading {
                 && self.menu.cursor.0 >= left
                 && self.menu.cursor.0 <= left + content_width
             {
-                let (_, game_button_y, _, resources_button_y, _) =
-                    launcher_settings_layout(height);
+                let (_, game_button_y, _, resources_button_y, _) = launcher_settings_layout(height);
                 if (game_button_y..=game_button_y + 30.0).contains(&self.menu.cursor.1) {
                     self.menu.options.open_at(false, Page::Main);
                     self.menu.options_open = true;
@@ -2458,7 +2457,13 @@ impl Loading {
                 42.0,
                 horizon_client::hud::rgba(45, 68, 47, 255),
             );
-            let profile_initial = profile.name.chars().next().unwrap_or('H').to_uppercase().to_string();
+            let profile_initial = profile
+                .name
+                .chars()
+                .next()
+                .unwrap_or('H')
+                .to_uppercase()
+                .to_string();
             batch.text(
                 atlas,
                 &profile_initial,
@@ -2483,9 +2488,7 @@ impl Loading {
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
             );
-            let details = format!(
-                "Horizon Rust 26.3 · выбранный профиль",
-            );
+            let details = format!("Horizon Rust 26.3 · выбранный профиль",);
             batch.text(
                 atlas,
                 &details,
@@ -3163,7 +3166,12 @@ impl Loading {
                     .menu
                     .resource_install_status
                     .as_deref()
-                    .map(|status| status.chars().take(if height < 390.0 { 30 } else { 42 }).collect::<String>())
+                    .map(|status| {
+                        status
+                            .chars()
+                            .take(if height < 390.0 { 30 } else { 42 })
+                            .collect::<String>()
+                    })
                     .unwrap_or_else(|| "Загрузка начинается только по вашему запросу.".into());
                 batch.text(
                     atlas,
@@ -4091,8 +4099,7 @@ mod tests {
     #[test]
     fn compact_settings_actions_remain_visible_and_have_separate_hit_regions() {
         for height in [291.0, 320.0, 375.0, 430.0, 844.0] {
-            let (_, game_button_y, _, resources_button_y, _) =
-                launcher_settings_layout(height);
+            let (_, game_button_y, _, resources_button_y, _) = launcher_settings_layout(height);
             assert!(game_button_y + 30.0 < resources_button_y);
             assert!(resources_button_y + 30.0 <= height - 6.0);
         }
