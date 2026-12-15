@@ -163,3 +163,12 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Hid secondary explanatory copy only in this ultra-compact mode; section titles and both primary actions remain visible and tappable.
 - Extended geometry regression coverage to 280, 291, 320, 349 and 350 px boundaries as well as standard phone/tablet heights.
 - Reused the same geometry helper for rendering and pointer hit-testing; no settings behavior or game runtime code was changed.
+
+
+### Home loading-state cleanup — 2026-12-15
+
+- Removed the duplicate progress percentage and second progress bar from inside the Play button; the detailed stage/percentage and primary progress bar remain in the dedicated status area.
+- The Play control now keeps a stable short loading label while resources are being prepared.
+- Added a shared progress-layout fit check so the status area is hidden when there is not enough vertical clearance (notably the 390 px layout) instead of painting over the selected-profile card.
+- Added geometry regression coverage for compact landscape and portrait heights.
+- No resource installation or game startup behavior was changed.
