@@ -3140,7 +3140,8 @@ impl Loading {
                     let account_error = self.menu.account_error.as_deref();
                     #[cfg(not(target_os = "ios"))]
                     let account_error: Option<&str> = None;
-                    let hint = launcher_clip_account_text(
+                    let hint = launcher_clip_text_to_width(
+                        atlas,
                         account_error.unwrap_or("Для серверов с online-mode=true."),
                         content_width,
                     );
@@ -3168,7 +3169,11 @@ impl Loading {
                     );
                     batch.text(
                         atlas,
-                        "ВЫЙТИ ИЗ MICROSOFT",
+                        &launcher_clip_text_to_width(
+                            atlas,
+                            "ВЫЙТИ ИЗ MICROSOFT",
+                            content_width - 28.0,
+                        ),
                         left + 14.0,
                         account_button_y + 26.0,
                         horizon_client::hud::rgba(255, 255, 255, 255),
@@ -3248,7 +3253,11 @@ impl Loading {
                                 );
                                 batch.text(
                                     atlas,
-                                    "ОТКРЫТЬ MICROSOFT.COM/LINK",
+                                    &launcher_clip_text_to_width(
+                                        atlas,
+                                        "ОТКРЫТЬ MICROSOFT.COM/LINK",
+                                        content_width - 28.0,
+                                    ),
                                     left + 14.0,
                                     account_button_y + 26.0,
                                     horizon_client::hud::rgba(255, 255, 255, 255),
@@ -3263,7 +3272,7 @@ impl Loading {
                                     .unwrap_or("Войти для серверов с online-mode=true.");
                                 batch.text(
                                     atlas,
-                                    &launcher_clip_account_text(hint, content_width),
+                                    &launcher_clip_text_to_width(atlas, hint, content_width),
                                     left,
                                     ms_description_y,
                                     if self.menu.account_error.is_some() {
@@ -3285,7 +3294,11 @@ impl Loading {
                                 );
                                 batch.text(
                                     atlas,
-                                    "ВОЙТИ ЧЕРЕЗ MICROSOFT",
+                                    &launcher_clip_text_to_width(
+                                        atlas,
+                                        "ВОЙТИ ЧЕРЕЗ MICROSOFT",
+                                        content_width - 28.0,
+                                    ),
                                     left + 14.0,
                                     account_button_y + 26.0,
                                     horizon_client::hud::rgba(255, 255, 255, 255),
@@ -3549,7 +3562,11 @@ impl Loading {
                 );
                 if height >= 500.0 {
                     if let Some(status) = &self.menu.resource_install_status {
-                        let status = status.chars().take(68).collect::<String>();
+                        let status = launcher_clip_text_to_width(
+                            atlas,
+                            status,
+                            content_width,
+                        );
                         batch.text(
                             atlas,
                             &status,
