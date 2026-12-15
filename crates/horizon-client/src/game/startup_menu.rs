@@ -305,6 +305,19 @@ fn launcher_account_text_limit(content_width: f32) -> usize {
     }
 }
 
+/// Keep Home resource status labels readable across compact and wide cards.
+fn launcher_home_status_char_limit(content_width: f32) -> usize {
+    if content_width < 320.0 {
+        28
+    } else if content_width < 380.0 {
+        36
+    } else if content_width < 480.0 {
+        46
+    } else {
+        60
+    }
+}
+
 fn launcher_clip_account_text(value: &str, content_width: f32) -> String {
     let limit = launcher_account_text_limit(content_width);
     let mut chars = value.chars();
@@ -1957,7 +1970,7 @@ impl Loading {
                     }
                     self.menu.profile_scroll = launcher_profile_scroll_limit(
                         self.menu.profiles.len(),
-                        launcher_profile_visible_rows(self.menu_size().1, false),
+                        launcher_profile_visible_rows(self.menu_size()[1] as f32, false),
                         self.menu.profile_scroll,
                     );
                 }
@@ -3634,7 +3647,7 @@ impl Loading {
                             y,
                             tile_width,
                             26.0,
-                            *color,
+                            color,
                             horizon_client::hud::rgba(35, 69, 106, 255),
                         );
                         batch.text(
@@ -4200,11 +4213,6 @@ impl Loading {
         {
             let y = list_top + index as f32 * (card_height + card_gap);
             let selected = self.menu.selected_profile.as_deref() == Some(&profile.id);
-            let fill = if selected {
-                horizon_client::hud::rgba(45, 68, 47, 255)
-            } else {
-                horizon_client::hud::rgba(35, 35, 35, 255)
-            };
             launcher_draw_card(
                 batch,
                 atlas,
