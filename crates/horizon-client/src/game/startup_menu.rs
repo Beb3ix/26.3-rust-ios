@@ -3113,13 +3113,15 @@ impl Loading {
                                     horizon_client::hud::rgba(185, 194, 208, 255),
                                     false,
                                 );
-                                batch.fill(
+                                launcher_draw_button(
+                                    batch,
                                     atlas,
                                     left,
                                     account_button_y,
                                     content_width,
                                     42.0,
-                                    horizon_client::hud::rgba(100, 54, 60, 255),
+                                    horizon_client::hud::rgba(139, 66, 75, 255),
+                                    horizon_client::hud::rgba(91, 43, 52, 255),
                                 );
                                 batch.text(
                                     atlas,
@@ -3147,13 +3149,15 @@ impl Loading {
                                     horizon_client::hud::rgba(130, 195, 255, 255),
                                     true,
                                 );
-                                batch.fill(
+                                launcher_draw_button(
+                                    batch,
                                     atlas,
                                     left,
                                     account_button_y,
                                     content_width,
                                     42.0,
-                                    horizon_client::hud::rgba(39, 105, 78, 255),
+                                    horizon_client::hud::rgba(49, 166, 119, 255),
+                                    horizon_client::hud::rgba(31, 105, 80, 255),
                                 );
                                 batch.text(
                                     atlas,
@@ -3182,13 +3186,15 @@ impl Loading {
                                     },
                                     false,
                                 );
-                                batch.fill(
+                                launcher_draw_button(
+                                    batch,
                                     atlas,
                                     left,
                                     account_button_y,
                                     content_width,
                                     42.0,
-                                    horizon_client::hud::rgba(39, 105, 78, 255),
+                                    horizon_client::hud::rgba(49, 166, 119, 255),
+                                    horizon_client::hud::rgba(31, 105, 80, 255),
                                 );
                                 batch.text(
                                     atlas,
@@ -3220,13 +3226,14 @@ impl Loading {
                     let dialog_width = (content_width - 24.0).max(240.0);
                     let dialog_x = (width - dialog_width) / 2.0;
                     let dialog_y = (height - 156.0) / 2.0;
-                    batch.fill(
+                    launcher_draw_card(
+                        batch,
                         atlas,
                         dialog_x,
                         dialog_y,
                         dialog_width,
                         156.0,
-                        horizon_client::hud::rgba(20, 27, 39, 250),
+                        horizon_client::hud::rgba(75, 190, 178, 255),
                     );
                     batch.text(
                         atlas,
@@ -4151,13 +4158,14 @@ impl Loading {
             let dialog_width = (content_width - 24.0).max(260.0);
             let dialog_x = (width - dialog_width) / 2.0;
             let dialog_y = (height - 164.0) / 2.0;
-            batch.fill(
+            launcher_draw_card(
+                batch,
                 atlas,
                 dialog_x,
                 dialog_y,
                 dialog_width,
                 164.0,
-                horizon_client::hud::rgba(20, 27, 39, 255),
+                horizon_client::hud::rgba(220, 92, 92, 255),
             );
             batch.text(
                 atlas,
@@ -4238,13 +4246,14 @@ impl Loading {
                 height,
                 horizon_client::hud::rgba(0, 0, 0, 176),
             );
-            batch.fill(
+            launcher_draw_card(
+                batch,
                 atlas,
                 dialog_x,
                 dialog_y,
                 dialog_width,
                 dialog_height,
-                horizon_client::hud::rgba(20, 27, 39, 250),
+                horizon_client::hud::rgba(75, 190, 178, 255),
             );
             let heading = match self.menu.profile_name_mode {
                 ProfileNameMode::Rename => "ПЕРЕИМЕНОВАТЬ СБОРКУ",
@@ -4306,13 +4315,15 @@ impl Loading {
 
             let cancel_x = dialog_x + 12.0;
             let save_x = cancel_x + button_width + 8.0;
-            batch.fill(
+            launcher_draw_button(
+                batch,
                 atlas,
                 cancel_x,
                 button_y,
                 button_width,
                 32.0,
-                horizon_client::hud::rgba(65, 77, 96, 255),
+                horizon_client::hud::rgba(83, 100, 124, 255),
+                horizon_client::hud::rgba(48, 61, 80, 255),
             );
             batch.text(
                 atlas,
@@ -4322,13 +4333,15 @@ impl Loading {
                 horizon_client::hud::rgba(255, 255, 255, 255),
                 true,
             );
-            batch.fill(
+            launcher_draw_button(
+                batch,
                 atlas,
                 save_x,
                 button_y,
                 button_width,
                 32.0,
-                horizon_client::hud::rgba(47, 132, 91, 255),
+                horizon_client::hud::rgba(49, 166, 119, 255),
+                horizon_client::hud::rgba(31, 105, 80, 255),
             );
             batch.text(
                 atlas,
