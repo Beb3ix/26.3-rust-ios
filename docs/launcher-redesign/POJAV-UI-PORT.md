@@ -115,3 +115,12 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - [x] Replace the remaining Java-era home footer label with the correct Horizon Rust 26.3 product identity.
 - [x] Give the no-selected-build state a full profile card and clear next-step guidance instead of a floating text line.
 - [x] Clarify the selected profile subtitle with its Minecraft version and isolated profile storage.
+
+
+### Follow-up: navigation drawer redesign
+
+- [x] Refresh the drawer header with the Horizon Rust 26.3 product identity and a launcher-ready status strip.
+- [x] Add distinct navigation markers and stronger selected-destination contrast.
+- [x] Turn the account footer into an explicit shortcut; its tap region now routes to the Account page.
+- [x] Keep the five primary destination hit regions and compact-landscape geometry aligned.
+- [ ] Verify drawer gestures, tap targets and footer shortcut on physical iPhone sizes.
