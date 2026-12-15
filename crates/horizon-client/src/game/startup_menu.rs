@@ -4338,7 +4338,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "УДАЛИТЬ СБОРКУ?",
+                &launcher_clip_text_to_width(atlas, "УДАЛИТЬ СБОРКУ?", dialog_width - 28.0),
                 dialog_x + 14.0,
                 dialog_y + 26.0,
                 horizon_client::hud::rgba(255, 225, 225, 255),
@@ -4346,7 +4346,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                profile_name,
+                &launcher_clip_text_to_width(atlas, profile_name, dialog_width - 28.0),
                 dialog_x + 14.0,
                 dialog_y + 54.0,
                 horizon_client::hud::rgba(245, 247, 252, 255),
