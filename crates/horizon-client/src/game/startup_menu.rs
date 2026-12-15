@@ -4071,6 +4071,33 @@ mod tests {
         assert!(row_height >= 26.0, "navigation rows must remain tappable");
     }
 
+    #[test]
+    fn compact_account_sections_do_not_overlap_or_leave_the_viewport() {
+        for height in [291.0, 320.0, 375.0] {
+            let (card_height, _, offline_button_y, offline_button_height) =
+                launcher_offline_account_layout(height);
+            let offline_card_bottom = 78.0 + card_height;
+            assert!(offline_button_y + offline_button_height <= offline_card_bottom);
+
+            let (section_y, description_y, code_y, account_button_y) =
+                launcher_account_layout(height);
+            assert!(section_y - 20.0 >= offline_card_bottom);
+            assert!(description_y < code_y);
+            assert!(code_y < account_button_y);
+            assert!(account_button_y + 42.0 <= height);
+        }
+    }
+
+    #[test]
+    fn compact_settings_actions_remain_visible_and_have_separate_hit_regions() {
+        for height in [291.0, 320.0, 375.0, 430.0, 844.0] {
+            let (_, game_button_y, _, resources_button_y, _) =
+                launcher_settings_layout(height);
+            assert!(game_button_y + 30.0 < resources_button_y);
+            assert!(resources_button_y + 30.0 <= height - 6.0);
+        }
+    }
+
     fn gui(root: &std::path::Path) -> UiResources {
         UiResources {
             atlas: HudAtlas::fonts(root).unwrap(),
