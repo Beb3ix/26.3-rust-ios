@@ -78,6 +78,12 @@ fn launcher_home_progress_layout(height: f32) -> (f32, f32) {
     (label_y, label_y + 14.0)
 }
 
+fn launcher_home_progress_fits(height: f32) -> bool {
+    let (label_y, bar_y) = launcher_home_progress_layout(height);
+    let profile_bottom = 112.0 + launcher_home_profile_card_height(height);
+    label_y >= profile_bottom + 4.0 && bar_y + 5.0 <= launcher_home_button_layout(height).0
+}
+
 fn launcher_home_profile_card_height(height: f32) -> f32 {
     if height < 390.0 { 76.0 } else { 92.0 }
 }
@@ -2735,30 +2741,32 @@ impl Loading {
                 "{stage} · {:.0}%",
                 self.progress.fraction().clamp(0.0, 1.0) * 100.0
             );
-            batch.text(
-                atlas,
-                &progress_label,
-                left,
-                label_y,
-                horizon_client::hud::rgba(129, 199, 132, 255),
-                true,
-            );
-            batch.fill(
-                atlas,
-                left,
-                bar_y,
-                content_width,
-                5.0,
-                horizon_client::hud::rgba(54, 54, 54, 255),
-            );
-            batch.fill(
-                atlas,
-                left,
-                bar_y,
-                content_width * self.progress.fraction().clamp(0.0, 1.0),
-                5.0,
-                horizon_client::hud::rgba(76, 175, 80, 255),
-            );
+            if launcher_home_progress_fits(height) {
+                batch.text(
+                    atlas,
+                    &progress_label,
+                    left,
+                    label_y,
+                    horizon_client::hud::rgba(129, 199, 132, 255),
+                    true,
+                );
+                batch.fill(
+                    atlas,
+                    left,
+                    bar_y,
+                    content_width,
+                    5.0,
+                    horizon_client::hud::rgba(54, 54, 54, 255),
+                );
+                batch.fill(
+                    atlas,
+                    left,
+                    bar_y,
+                    content_width * self.progress.fraction().clamp(0.0, 1.0),
+                    5.0,
+                    horizon_client::hud::rgba(76, 175, 80, 255),
+                );
+            }
         } else if let Some(status) = self.menu.resource_install_status.as_deref() {
             if height >= 500.0 {
                 batch.text(
@@ -4457,10 +4465,12 @@ mod tests {
             let (label_y, bar_y) = launcher_home_progress_layout(height);
             let (play_y, _, _) = launcher_home_button_layout(height);
             let card_bottom = 112.0 + launcher_home_profile_card_height(height);
-            assert!(label_y >= card_bottom);
+            assert!(launcher_home_progress_fits(height));
+            assert!(label_y >= card_bottom + 4.0);
             assert!(bar_y > label_y);
             assert!(bar_y + 5.0 <= play_y);
         }
+        assert!(!launcher_home_progress_fits(390.0));
     }
 
     #[test]
