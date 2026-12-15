@@ -190,3 +190,11 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Preserved existing geometry and pointer hit regions; this pass changes rendering only.
 - No mod functionality, authentication flow, resource installation or game runtime behavior was changed.
 - Remaining visual work: unify secondary buttons and modal surfaces, improve typography/spacing hierarchy on every page, and verify on physical iPhone portrait/landscape layouts.
+
+
+### Shared action-surface pass — 2026-12-15
+
+- Replaced flat fills with the shared raised gradient button primitive on the offline-account edit action, Microsoft sign-out action, game-settings action and resource-install action.
+- Applied the same raised surface treatment to profile editor Cancel/Save actions, with neutral and success color hierarchies.
+- Kept each button's original x/y/width/height and text baseline; pointer hit regions and action behavior are unchanged.
+- This is a rendering-only UI pass. No account flow, resource installation, profile persistence or game runtime code was changed.
