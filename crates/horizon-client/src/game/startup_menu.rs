@@ -1609,7 +1609,7 @@ impl Loading {
         let batch = HudBatch::new(self.menu_size());
         let width = batch.width;
         let height = batch.height;
-        let content_width = (width - 40.0).clamp(280.0, 560.0);
+        let content_width = (width - 40.0_f32).clamp(280.0, 560.0);
         let (dialog_x, dialog_y, dialog_width, _, button_y, button_width) =
             launcher_profile_name_dialog_layout(width, height, content_width);
         let first_x = dialog_x + 12.0;
