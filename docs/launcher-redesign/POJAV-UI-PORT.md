@@ -111,3 +111,7 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - [x] Add regression coverage for dialog bounds and action placement in compact landscape and portrait viewports.
 - [ ] Verify keyboard presentation/dismissal and modal layout on a physical iPhone.
 - [ ] Finish the grouped profile editor sections and complete the home-screen responsive redesign.
+
+- [x] Replace the remaining Java-era home footer label with the correct Horizon Rust 26.3 product identity.
+- [x] Give the no-selected-build state a full profile card and clear next-step guidance instead of a floating text line.
+- [x] Clarify the selected profile subtitle with its Minecraft version and isolated profile storage.
