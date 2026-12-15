@@ -3982,7 +3982,6 @@ mod tests {
                 mod_folder_button_y + 26.0 <= navigation_top - 6.0,
                 "the mod folder action must stay above bottom navigation"
             );
-            assert!(mod_folder_button_y + 26.0 <= navigation_top - 6.0);
             assert_eq!(
                 launcher_mod_detail_visible_lines(height),
                 ((mod_detail_button_y - 24.0 - 142.0).max(0.0) / 12.0).floor() as usize
