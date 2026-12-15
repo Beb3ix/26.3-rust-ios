@@ -172,3 +172,11 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - Added a shared progress-layout fit check so the status area is hidden when there is not enough vertical clearance (notably the 390 px layout) instead of painting over the selected-profile card.
 - Added geometry regression coverage for compact landscape and portrait heights.
 - No resource installation or game startup behavior was changed.
+
+
+### Account card overflow protection — 2026-12-15
+
+- Added width-aware clipping for connected Microsoft account names and authentication hints/errors so long values cannot spill outside compact account cards.
+- Reused the same clipping helper for both signed-in and sign-in-pending/error states.
+- Added regression coverage for compact, medium and wide card widths, including ellipsis behavior.
+- No authentication flow, token handling, account persistence or runtime behavior was changed.
