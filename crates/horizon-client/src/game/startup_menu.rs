@@ -36,6 +36,18 @@ enum ResourceInstallMessage {
     Finished(std::result::Result<u64, String>),
 }
 
+/// Shared sidebar geometry for both drawing and hit-testing.
+/// Compact landscape layouts reserve enough room for all five destinations.
+fn launcher_sidebar_layout(height: f32) -> (f32, f32, f32) {
+    if height < 390.0 {
+        (88.0, 28.0, 2.0)
+    } else if height < 500.0 {
+        (92.0, 38.0, 5.0)
+    } else {
+        (98.0, 46.0, 8.0)
+    }
+}
+
 /// Keep launcher actions clear of the persistent bottom navigation bar.
 fn launcher_home_button_layout(height: f32) -> (f32, f32, f32) {
     if height < 390.0 {
@@ -1622,9 +1634,7 @@ impl Loading {
             }
             if self.menu.launcher_sidebar_open {
                 let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
-                let nav_top = if height < 390.0 { 90.0 } else { 98.0 };
-                let row_height = if height < 390.0 { 34.0 } else { 46.0 };
-                let row_gap = if height < 390.0 { 3.0 } else { 8.0 };
+                let (nav_top, row_height, row_gap) = launcher_sidebar_layout(height);
                 let row_step = row_height + row_gap;
                 if self.menu.cursor.0 <= drawer_width
                     && (nav_top..nav_top + 5.0 * row_step - row_gap).contains(&self.menu.cursor.1)
@@ -2216,9 +2226,7 @@ impl Loading {
         };
         // Fit every destination inside short landscape viewports. The old
         // fixed 54pt row step pushed Account and Settings below the screen.
-        let nav_top = if height < 390.0 { 90.0 } else { 98.0 };
-        let row_height = if height < 390.0 { 34.0 } else { 46.0 };
-        let row_gap = if height < 390.0 { 3.0 } else { 8.0 };
+        let (nav_top, row_height, row_gap) = launcher_sidebar_layout(height);
         for (index, label) in labels.iter().enumerate() {
             let y = nav_top + index as f32 * (row_height + row_gap);
             if index == selected {
@@ -3963,6 +3971,16 @@ impl Loading {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn compact_sidebar_keeps_all_destinations_inside_the_viewport() {
+        let height = 291.0;
+        let (top, row_height, gap) = launcher_sidebar_layout(height);
+        let bottom = top + 5.0 * row_height + 4.0 * gap;
+        assert!(top >= 82.0, "sidebar items must remain below the header");
+        assert!(bottom <= height - 12.0, "last navigation item must remain visible");
+        assert!(row_height >= 26.0, "navigation rows must remain tappable");
+    }
 
     fn gui(root: &std::path::Path) -> UiResources {
         UiResources {
