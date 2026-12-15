@@ -2157,7 +2157,7 @@ impl Loading {
             8.0,
             44.0,
             42.0,
-            horizon_client::hud::rgba(27, 34, 47, 255),
+            horizon_client::hud::rgba(31, 31, 31, 255),
         );
         for line in 0..3 {
             batch.fill(
@@ -2236,7 +2236,7 @@ impl Loading {
                     y,
                     drawer_width - 20.0,
                     row_height,
-                    horizon_client::hud::rgba(39, 68, 105, 255),
+                    horizon_client::hud::rgba(45, 68, 47, 255),
                 );
                 batch.fill(
                     atlas,
@@ -2244,7 +2244,7 @@ impl Loading {
                     y + 5.0,
                     3.0,
                     row_height - 10.0,
-                    horizon_client::hud::rgba(92, 170, 255, 255),
+                    horizon_client::hud::rgba(76, 175, 80, 255),
                 );
             }
             batch.text(
@@ -2253,7 +2253,7 @@ impl Loading {
                 28.0,
                 y + row_height * 0.66,
                 if index == selected {
-                    horizon_client::hud::rgba(130, 195, 255, 255)
+                    horizon_client::hud::rgba(129, 199, 132, 255)
                 } else {
                     horizon_client::hud::rgba(215, 222, 233, 255)
                 },
@@ -2285,14 +2285,14 @@ impl Loading {
                 footer_y + 16.0,
                 38.0,
                 38.0,
-                horizon_client::hud::rgba(39, 68, 105, 255),
+                horizon_client::hud::rgba(45, 68, 47, 255),
             );
             batch.text(
                 atlas,
                 "●",
                 29.0,
                 footer_y + 41.0,
-                horizon_client::hud::rgba(130, 195, 255, 255),
+                horizon_client::hud::rgba(129, 199, 132, 255),
                 true,
             );
             batch.text(
@@ -2325,7 +2325,7 @@ impl Loading {
             0.0,
             width,
             height,
-            horizon_client::hud::rgba(12, 16, 24, 255),
+            horizon_client::hud::rgba(20, 20, 20, 255),
         );
         batch.fill(
             atlas,
@@ -2333,7 +2333,7 @@ impl Loading {
             24.0,
             content_width,
             68.0,
-            horizon_client::hud::rgba(20, 29, 43, 255),
+            horizon_client::hud::rgba(31, 31, 31, 255),
         );
         batch.fill(
             atlas,
@@ -2341,7 +2341,7 @@ impl Loading {
             24.0,
             3.0,
             68.0,
-            horizon_client::hud::rgba(92, 170, 255, 255),
+            horizon_client::hud::rgba(76, 175, 80, 255),
         );
         batch.text(
             atlas,
@@ -2372,7 +2372,7 @@ impl Loading {
                 112.0,
                 content_width,
                 profile_card_height,
-                horizon_client::hud::rgba(27, 34, 47, 255),
+                horizon_client::hud::rgba(35, 35, 35, 255),
             );
             batch.fill(
                 atlas,
@@ -2380,14 +2380,14 @@ impl Loading {
                 112.0,
                 3.0,
                 profile_card_height,
-                horizon_client::hud::rgba(92, 170, 255, 255),
+                horizon_client::hud::rgba(76, 175, 80, 255),
             );
             batch.text(
                 atlas,
                 "ВЫБРАННАЯ СБОРКА",
                 left + 14.0,
                 134.0,
-                horizon_client::hud::rgba(130, 195, 255, 255),
+                horizon_client::hud::rgba(129, 199, 132, 255),
                 true,
             );
             batch.text(
@@ -2455,7 +2455,7 @@ impl Loading {
                 &progress_label,
                 left,
                 label_y,
-                horizon_client::hud::rgba(130, 195, 255, 255),
+                horizon_client::hud::rgba(129, 199, 132, 255),
                 true,
             );
             batch.fill(
@@ -2464,7 +2464,7 @@ impl Loading {
                 bar_y,
                 content_width,
                 5.0,
-                horizon_client::hud::rgba(39, 48, 64, 255),
+                horizon_client::hud::rgba(54, 54, 54, 255),
             );
             batch.fill(
                 atlas,
@@ -2472,7 +2472,7 @@ impl Loading {
                 bar_y,
                 content_width * self.progress.fraction().clamp(0.0, 1.0),
                 5.0,
-                horizon_client::hud::rgba(72, 164, 119, 255),
+                horizon_client::hud::rgba(76, 175, 80, 255),
             );
         } else if let Some(status) = self.menu.resource_install_status.as_deref() {
             if height >= 500.0 {
@@ -2481,7 +2481,7 @@ impl Loading {
                     &status.chars().take(68).collect::<String>(),
                     left,
                     246.0,
-                    horizon_client::hud::rgba(130, 195, 255, 255),
+                    horizon_client::hud::rgba(129, 199, 132, 255),
                     false,
                 );
             } else if !self.game_loading_started {
@@ -2495,7 +2495,7 @@ impl Loading {
                     {
                         horizon_client::hud::rgba(255, 145, 145, 255)
                     } else {
-                        horizon_client::hud::rgba(130, 195, 255, 255)
+                        horizon_client::hud::rgba(129, 199, 132, 255)
                     },
                     false,
                 );
@@ -2535,7 +2535,7 @@ impl Loading {
         let play_color = if self.game_loading_started {
             horizon_client::hud::rgba(39, 68, 75, 255)
         } else {
-            horizon_client::hud::rgba(47, 132, 91, 255)
+            horizon_client::hud::rgba(45, 160, 55, 255)
         };
         batch.fill(atlas, left, play_y, content_width, play_height, play_color);
         batch.text(
@@ -2578,7 +2578,7 @@ impl Loading {
                 builds_y,
                 content_width,
                 builds_height,
-                horizon_client::hud::rgba(39, 68, 105, 255),
+                horizon_client::hud::rgba(55, 75, 58, 255),
             );
             batch.text(
                 atlas,
@@ -4023,7 +4023,11 @@ mod tests {
             let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
             assert!(play_y >= 204.0);
             assert!(play_y + play_height <= builds_y);
-            assert!(builds_y + launcher_home_builds_height(height) <= navigation_top);
+            if height < 390.0 {
+                assert!(builds_y > height, "landscape moves build management into the drawer");
+            } else {
+                assert!(builds_y + launcher_home_builds_height(height) <= navigation_top);
+            }
             assert!(
                 play_y >= 112.0 + launcher_home_profile_card_height(height),
                 "the Play button must not overlap the selected profile card"
