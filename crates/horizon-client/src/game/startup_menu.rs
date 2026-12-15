@@ -2475,7 +2475,7 @@ impl Loading {
             }
         }
         let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
-        let compact_progress_label = if self.game_loading_started && height < 500.0 {
+        let progress_label = if self.game_loading_started {
             let stage = match self.progress.line() {
                 "Загрузка игровых ресурсов" => "Загрузка ресурсов",
                 "Проверка и подготовка архива" => "Проверка архива",
@@ -2501,7 +2501,7 @@ impl Loading {
             None
         };
         let play_label = if self.game_loading_started {
-            compact_progress_label.as_deref().unwrap_or("ЗАГРУЗКА…")
+            progress_label.as_deref().unwrap_or("ЗАГРУЗКА…")
         } else {
             "ИГРАТЬ"
         };
@@ -2524,7 +2524,7 @@ impl Loading {
             horizon_client::hud::rgba(255, 255, 255, 255),
             true,
         );
-        if self.game_loading_started && height < 500.0 {
+        if self.game_loading_started {
             let bar_y = play_y + play_height - 7.0;
             batch.fill(
                 atlas,
