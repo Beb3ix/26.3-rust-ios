@@ -27,6 +27,50 @@ enum ProfileNameMode {
     OfflineName,
 }
 
+/// Unified Horizon visual system: deep navy surfaces with restrained blue/teal
+/// accents. Keep this renderer-only so layout and interaction logic stay intact.
+fn launcher_draw_background(batch: &mut HudBatch, atlas: &HudAtlas, width: f32, height: f32) {
+    batch.fill_gradient(
+        atlas,
+        (0.0, 0.0, width, height),
+        horizon_client::hud::rgba(19, 29, 46, 255),
+        horizon_client::hud::rgba(8, 13, 23, 255),
+    );
+    batch.fill_gradient(
+        atlas,
+        (0.0, 0.0, width, 124.0_f32.min(height)),
+        horizon_client::hud::rgba(29, 48, 69, 255),
+        horizon_client::hud::rgba(19, 29, 46, 0),
+    );
+}
+
+fn launcher_draw_card(
+    batch: &mut HudBatch,
+    atlas: &HudAtlas,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    accent: u32,
+) {
+    batch.fill_gradient(
+        atlas,
+        (x, y, width, height),
+        horizon_client::hud::rgba(36, 48, 65, 255),
+        horizon_client::hud::rgba(23, 32, 47, 255),
+    );
+    batch.fill(
+        atlas,
+        x,
+        y,
+        width,
+        1.0,
+        horizon_client::hud::rgba(75, 94, 117, 255),
+    );
+    batch.fill(atlas, x, y, 3.0, height, accent);
+}
+
+
 enum ResourceInstallMessage {
     Progress {
         stage: horizon_client::runtime_archive::InstallStage,
@@ -2550,29 +2594,15 @@ impl Loading {
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
-        batch.fill(
-            atlas,
-            0.0,
-            0.0,
-            width,
-            height,
-            horizon_client::hud::rgba(20, 20, 20, 255),
-        );
-        batch.fill(
+        launcher_draw_background(batch, atlas, width, height);
+        launcher_draw_card(
+            batch,
             atlas,
             left,
             24.0,
             content_width,
             68.0,
-            horizon_client::hud::rgba(31, 31, 31, 255),
-        );
-        batch.fill(
-            atlas,
-            left,
-            24.0,
-            3.0,
-            68.0,
-            horizon_client::hud::rgba(76, 175, 80, 255),
+            horizon_client::hud::rgba(75, 190, 178, 255),
         );
         batch.text(
             atlas,
@@ -2636,21 +2666,14 @@ impl Loading {
             .and_then(|id| self.menu.profiles.iter().find(|p| &p.id == id))
         {
             let profile_card_height = launcher_home_profile_card_height(height);
-            batch.fill(
+            launcher_draw_card(
+                batch,
                 atlas,
                 left,
                 112.0,
                 content_width,
                 profile_card_height,
-                horizon_client::hud::rgba(35, 35, 35, 255),
-            );
-            batch.fill(
-                atlas,
-                left,
-                112.0,
-                3.0,
-                profile_card_height,
-                horizon_client::hud::rgba(76, 175, 80, 255),
+                horizon_client::hud::rgba(75, 190, 178, 255),
             );
             batch.fill(
                 atlas,
@@ -2705,21 +2728,14 @@ impl Loading {
                 false,
             );
         } else {
-            batch.fill(
+            launcher_draw_card(
+                batch,
                 atlas,
                 left,
                 112.0,
                 content_width,
                 launcher_home_profile_card_height(height),
-                horizon_client::hud::rgba(35, 35, 35, 255),
-            );
-            batch.fill(
-                atlas,
-                left,
-                112.0,
-                3.0,
-                launcher_home_profile_card_height(height),
-                horizon_client::hud::rgba(76, 175, 80, 255),
+                horizon_client::hud::rgba(75, 190, 178, 255),
             );
             batch.text(
                 atlas,
@@ -2908,14 +2924,7 @@ impl Loading {
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
-        batch.fill(
-            atlas,
-            0.0,
-            0.0,
-            width,
-            height,
-            horizon_client::hud::rgba(12, 16, 24, 255),
-        );
+        launcher_draw_background(batch, atlas, width, height);
         match page {
             LauncherPage::Mods => self.draw_launcher_mods(batch, atlas),
             LauncherPage::Account => {
@@ -3442,14 +3451,7 @@ impl Loading {
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
-        batch.fill(
-            atlas,
-            0.0,
-            0.0,
-            width,
-            height,
-            horizon_client::hud::rgba(12, 16, 24, 255),
-        );
+        launcher_draw_background(batch, atlas, width, height);
         batch.text(
             atlas,
             "МОДЫ",
@@ -3828,14 +3830,7 @@ impl Loading {
     fn draw_profile_manager(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
-        batch.fill(
-            atlas,
-            0.0,
-            0.0,
-            width,
-            height,
-            horizon_client::hud::rgba(20, 20, 20, 255),
-        );
+        launcher_draw_background(batch, atlas, width, height);
         batch.text(
             atlas,
             "СБОРКИ",
@@ -3876,17 +3871,17 @@ impl Loading {
             } else {
                 horizon_client::hud::rgba(35, 35, 35, 255)
             };
-            batch.fill(atlas, left, y, content_width, card_height, fill);
-            batch.fill(
+            launcher_draw_card(
+                batch,
                 atlas,
                 left,
                 y,
-                3.0,
+                content_width,
                 card_height,
                 if selected {
-                    horizon_client::hud::rgba(76, 175, 80, 255)
+                    horizon_client::hud::rgba(75, 190, 178, 255)
                 } else {
-                    horizon_client::hud::rgba(65, 77, 96, 255)
+                    horizon_client::hud::rgba(74, 103, 135, 255)
                 },
             );
             let avatar_x = left + 12.0;
