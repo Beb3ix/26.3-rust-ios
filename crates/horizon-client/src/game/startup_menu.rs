@@ -436,11 +436,11 @@ fn launcher_settings_category_index(
     let tile_width = (content_width - inset * 2.0 - gap) / 2.0;
     let row_step = 30.0;
     let tile_height = 26.0;
-    if y < top || y > top + row_step * 3.0 + tile_height {
+    if y < top || y > top + row_step * 4.0 + tile_height {
         return None;
     }
     let row = ((y - top) / row_step).floor() as usize;
-    if row >= 4 || y > top + row as f32 * row_step + tile_height {
+    if row >= 5 || y > top + row as f32 * row_step + tile_height {
         return None;
     }
     let first_left = left + inset;
@@ -473,9 +473,9 @@ fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
     } else if height >= 500.0 {
         // Portrait layouts expose direct category shortcuts inside the game
         // settings card; compact landscape keeps the single-row fallback.
-        let card_height = 202.0;
+        let card_height = 232.0;
         let game_card_y = 104.0;
-        let game_button_y = game_card_y + 166.0;
+        let game_button_y = game_card_y + 196.0;
         let resources_card_y = game_card_y + card_height + 12.0;
         let resources_button_y = resources_card_y + 44.0;
         (
@@ -2458,7 +2458,9 @@ impl Loading {
                             4 => Page::Chat,
                             5 => Page::Accessibility,
                             6 => Page::Controller,
-                            _ => Page::Language,
+                            7 => Page::Language,
+                            8 => Page::Packs,
+                            _ => Page::ShaderPacks,
                         };
                         self.menu.options.open_at(false, page);
                         self.menu.options_open = true;
@@ -3585,6 +3587,8 @@ impl Loading {
                         ("ДОСТУПНОСТЬ", Page::Accessibility),
                         ("КОНТРОЛЛЕР", Page::Controller),
                         ("ЯЗЫК", Page::Language),
+                        ("ПАКЕТЫ РЕСУРСОВ", Page::Packs),
+                        ("ШЕЙДЕРЫ", Page::ShaderPacks),
                     ];
                     let gap = 8.0;
                     let tile_width = (content_width - 36.0) / 2.0;
@@ -4842,6 +4846,14 @@ mod tests {
         assert_eq!(
             launcher_settings_category_index(second_left + 2.0, top + 92.0, left, width, top),
             Some(7)
+        );
+        assert_eq!(
+            launcher_settings_category_index(first_left + 2.0, top + 122.0, left, width, top),
+            Some(8)
+        );
+        assert_eq!(
+            launcher_settings_category_index(second_left + 2.0, top + 122.0, left, width, top),
+            Some(9)
         );
         assert_eq!(
             launcher_settings_category_index(first_left + tile_width + 4.0, top + 2.0, left, width, top),
