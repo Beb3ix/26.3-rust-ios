@@ -3561,12 +3561,12 @@ impl Loading {
                     horizon_client::hud::rgba(130, 195, 255, 255),
                     true,
                 );
-                if height >= 350.0 {
+                if (350.0..500.0).contains(&height) {
                     batch.text(
                         atlas,
                         &launcher_clip_text_to_width(
                             atlas,
-                            "Графика, управление, звук и язык",
+                            "Графика, звук, управление и другие разделы",
                             content_width - 28.0,
                         ),
                         left + 14.0,
