@@ -129,7 +129,7 @@ fn launcher_profile_scrollbar_layout(
 
 fn launcher_builds_subtitle(count: usize, width: f32) -> String {
     if width < 360.0 {
-        format!("{count} сборок")
+        format!("Сборок: {count}")
     } else if width < 430.0 {
         format!("{count} сборок · Rust 26.3")
     } else {
@@ -137,9 +137,14 @@ fn launcher_builds_subtitle(count: usize, width: f32) -> String {
     }
 }
 
+/// Last valid first-row index for the current number of visible profile cards.
+fn launcher_profile_max_scroll(total: usize, visible: usize) -> usize {
+    total.saturating_sub(visible.max(1))
+}
+
 /// Clamp the first visible profile to the last complete page.
 fn launcher_profile_scroll_limit(total: usize, visible: usize, scroll: usize) -> usize {
-    scroll.min(total.saturating_sub(visible.max(1)))
+    scroll.min(launcher_profile_max_scroll(total, visible))
 }
 
 fn launcher_profile_name_character_limit(mode: ProfileNameMode) -> usize {
@@ -1334,7 +1339,7 @@ impl Loading {
                     let has_status =
                         self.menu.profile_error.is_some() && self.menu.profile_name_edit.is_none();
                     let visible = launcher_profile_visible_rows(batch.height, has_status);
-                    let max_scroll = launcher_profile_scroll_limit(self.menu.profiles.len(), visible, usize::MAX);
+                    let max_scroll = launcher_profile_max_scroll(self.menu.profiles.len(), visible);
                     if amount > 0.0 {
                         self.menu.profile_scroll = self
                             .menu
@@ -3914,7 +3919,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "Создайте профиль кнопкой «СОЗДАТЬ» выше.",
+                "Нажмите «СОЗДАТЬ», чтобы начать.",
                 left + 16.0,
                 list_top + 58.0,
                 horizon_client::hud::rgba(165, 177, 195, 255),
@@ -3922,7 +3927,7 @@ impl Loading {
             );
             batch.text(
                 atlas,
-                "Для каждой сборки будут отдельные настройки и миры.",
+                "Настройки и миры хранятся отдельно.",
                 left + 16.0,
                 list_top + 80.0,
                 horizon_client::hud::rgba(135, 149, 169, 255),
@@ -3992,7 +3997,7 @@ impl Loading {
         batch.text(
             atlas,
             if width < 360.0 { "НОВАЯ" } else { "СОЗДАТЬ" },
-            create_x + if width < 360.0 { 36.0 } else { 36.0 },
+            create_x + 36.0,
             84.0,
             horizon_client::hud::rgba(230, 240, 252, 255),
             true,
@@ -4188,9 +4193,9 @@ impl Loading {
                 let limit = launcher_profile_name_character_limit(self.menu.profile_name_mode);
                 let count = name.chars().count();
                 let hint = if self.menu.profile_name_mode == ProfileNameMode::OfflineName {
-                    format!("{count}/{limit} символов · латиница и цифры")
+                    format!("{count}/{limit} символов")
                 } else {
-                    format!("{count}/{limit} символов · введите название")
+                    format!("{count}/{limit} символов")
                 };
                 batch.text(
                     atlas,
@@ -4459,6 +4464,14 @@ mod tests {
                 ((mod_detail_button_y - 24.0 - 142.0).max(0.0) / 12.0).floor() as usize
             );
         }
+    }
+
+    #[test]
+    fn profile_max_scroll_matches_visible_page_capacity() {
+        assert_eq!(launcher_profile_max_scroll(0, 3), 0);
+        assert_eq!(launcher_profile_max_scroll(2, 3), 0);
+        assert_eq!(launcher_profile_max_scroll(10, 3), 7);
+        assert_eq!(launcher_profile_max_scroll(10, 0), 9);
     }
 
     #[test]
