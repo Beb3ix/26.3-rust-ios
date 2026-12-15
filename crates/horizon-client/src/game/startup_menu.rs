@@ -39,14 +39,24 @@ enum ResourceInstallMessage {
 /// Keep launcher actions clear of the persistent bottom navigation bar.
 fn launcher_home_button_layout(height: f32) -> (f32, f32, f32) {
     if height < 500.0 {
-        let builds_y = (height - 12.0 - 48.0).max(264.0);
-        let play_height = 48.0;
-        let play_y = builds_y - 12.0 - play_height;
+        let navigation_top = height - 58.0;
+        let builds_height = launcher_home_builds_height(height);
+        let builds_y = navigation_top - 12.0 - builds_height;
+        let play_height = 42.0;
+        let play_y = builds_y - 8.0 - play_height;
         (play_y, play_height, builds_y)
     } else {
         let play_y = (height * 0.52).max(230.0);
         (play_y, 58.0, play_y + 72.0)
     }
+}
+
+fn launcher_home_builds_height(height: f32) -> f32 {
+    if height < 500.0 { 42.0 } else { 48.0 }
+}
+
+fn launcher_home_profile_card_height(height: f32) -> f32 {
+    if height < 390.0 { 76.0 } else { 92.0 }
 }
 
 fn launcher_build_actions_y(height: f32) -> f32 {
@@ -1989,7 +1999,9 @@ impl Loading {
                             self.menu.profiles_open = false;
                         }
                     }
-                } else if self.menu.cursor.1 >= builds_y && self.menu.cursor.1 <= builds_y + 48.0 {
+                } else if self.menu.cursor.1 >= builds_y
+                    && self.menu.cursor.1 <= builds_y + launcher_home_builds_height(height)
+                {
                     self.menu.launcher_page = LauncherPage::Builds;
                 }
             } else if self.menu.launcher_page == LauncherPage::Settings
@@ -2270,12 +2282,13 @@ impl Loading {
             .as_ref()
             .and_then(|id| self.menu.profiles.iter().find(|p| &p.id == id))
         {
+            let profile_card_height = launcher_home_profile_card_height(height);
             batch.fill(
                 atlas,
                 left,
                 112.0,
                 content_width,
-                92.0,
+                profile_card_height,
                 horizon_client::hud::rgba(27, 34, 47, 255),
             );
             batch.fill(
@@ -2283,7 +2296,7 @@ impl Loading {
                 left,
                 112.0,
                 3.0,
-                92.0,
+                profile_card_height,
                 horizon_client::hud::rgba(92, 170, 255, 255),
             );
             batch.text(
@@ -2298,7 +2311,7 @@ impl Loading {
                 atlas,
                 &profile.name,
                 left + 14.0,
-                160.0,
+                if height < 390.0 { 152.0 } else { 160.0 },
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
             );
@@ -2311,7 +2324,7 @@ impl Loading {
                 atlas,
                 &details,
                 left + 14.0,
-                184.0,
+                if height < 390.0 { 174.0 } else { 184.0 },
                 horizon_client::hud::rgba(165, 177, 195, 255),
                 false,
             );
@@ -2378,18 +2391,17 @@ impl Loading {
                 5.0,
                 horizon_client::hud::rgba(72, 164, 119, 255),
             );
-        } else if let Some(status) = self.menu.resource_install_status.as_deref() {
-            batch.text(
-                atlas,
-                &status
-                    .chars()
-                    .take(if height < 500.0 { 44 } else { 68 })
-                    .collect::<String>(),
-                left,
-                246.0,
-                horizon_client::hud::rgba(130, 195, 255, 255),
-                false,
-            );
+        } else if height >= 500.0 {
+            if let Some(status) = self.menu.resource_install_status.as_deref() {
+                batch.text(
+                    atlas,
+                    &status.chars().take(68).collect::<String>(),
+                    left,
+                    246.0,
+                    horizon_client::hud::rgba(130, 195, 255, 255),
+                    false,
+                );
+            }
         }
         let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
         let compact_progress_label = if self.game_loading_started && height < 500.0 {
@@ -2461,31 +2473,34 @@ impl Loading {
             );
         }
         if !self.game_loading_started {
+            let builds_height = launcher_home_builds_height(height);
             batch.fill(
                 atlas,
                 left,
                 builds_y,
                 content_width,
-                48.0,
+                builds_height,
                 horizon_client::hud::rgba(39, 68, 105, 255),
             );
             batch.text(
                 atlas,
                 "УПРАВЛЕНИЕ СБОРКАМИ",
                 left + (content_width - HudBatch::text_width(atlas, "УПРАВЛЕНИЕ СБОРКАМИ")) / 2.0,
-                builds_y + 29.0,
+                builds_y + if height < 500.0 { 26.0 } else { 29.0 },
                 horizon_client::hud::rgba(255, 255, 255, 255),
                 true,
             );
         }
-        batch.text(
-            atlas,
-            "Horizon Launcher iOS · Minecraft Java 26.3",
-            left,
-            height - 78.0,
-            horizon_client::hud::rgba(125, 138, 158, 255),
-            false,
-        );
+        if height >= 500.0 {
+            batch.text(
+                atlas,
+                "Horizon Launcher iOS · Minecraft Java 26.3",
+                left,
+                height - 78.0,
+                horizon_client::hud::rgba(125, 138, 158, 255),
+                false,
+            );
+        }
     }
 
     fn draw_launcher_info(&self, batch: &mut HudBatch, atlas: &HudAtlas, page: LauncherPage) {
@@ -3886,7 +3901,11 @@ mod tests {
             let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
             assert!(play_y >= 204.0);
             assert!(play_y + play_height <= builds_y);
-            assert!(builds_y + 48.0 <= navigation_top);
+            assert!(builds_y + launcher_home_builds_height(height) <= navigation_top);
+            assert!(
+                play_y >= 112.0 + launcher_home_profile_card_height(height),
+                "the Play button must not overlap the selected profile card"
+            );
 
             let profile_actions_y = launcher_build_actions_y(height);
             assert!(profile_actions_y + 52.0 <= navigation_top - 12.0);
