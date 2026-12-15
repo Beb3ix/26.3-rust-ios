@@ -84,6 +84,16 @@ fn launcher_build_actions_y(height: f32) -> f32 {
     }
 }
 
+/// Exact action-bar geometry shared by the Builds renderer and pointer handler.
+fn launcher_build_action_index(x: f32, left: f32, content_width: f32) -> Option<usize> {
+    let gap = 8.0;
+    let action_width = (content_width - gap * 3.0) / 4.0;
+    (0..4).find(|index| {
+        let start = left + *index as f32 * (action_width + gap);
+        (start..=start + action_width).contains(&x)
+    })
+}
+
 fn launcher_profile_visible_rows(height: f32, has_status: bool) -> usize {
     let list_top = 112.0;
     let card_step = 64.0 + 8.0;
@@ -1972,10 +1982,10 @@ impl Loading {
                 return;
             }
         }
+        let create_x = left + content_width - 104.0;
         if self.menu.launcher_page == LauncherPage::Builds
             && (58.0..=100.0).contains(&self.menu.cursor.1)
-            && self.menu.cursor.0 >= left + content_width - 104.0
-            && self.menu.cursor.0 <= left + content_width
+            && (create_x..=create_x + 104.0).contains(&self.menu.cursor.0)
         {
             self.menu.profile_name_mode = ProfileNameMode::Create;
             self.menu.profile_name_edit = Some(format!("Сборка {}", self.menu.profiles.len() + 1));
@@ -2156,9 +2166,15 @@ impl Loading {
             && self.menu.cursor.0 >= left
             && self.menu.cursor.0 <= left + content_width
         {
-            let segment = ((self.menu.cursor.0 - left).max(0.0) / content_width).min(0.999);
+            let Some(action) = launcher_build_action_index(self.menu.cursor.0, left, content_width) else {
+                return;
+            };
             let selected_id = self.menu.selected_profile.clone();
-            if segment < 0.25 {
+            if selected_id.is_none() {
+                self.menu.profile_error = Some("Сначала выберите сборку.".into());
+                return;
+            }
+            if action == 0 {
                 if self.menu.selected_profile.is_some() {
                     self.menu.profile_name_mode = ProfileNameMode::Duplicate;
                     self.menu.profile_name_edit =
@@ -2168,7 +2184,7 @@ impl Loading {
                         window.set_ime_allowed(true);
                     }
                 }
-            } else if segment < 0.50 {
+            } else if action == 1 {
                 if let Some(id) = selected_id {
                     if let Some(profile) = self.menu.profiles.iter().find(|p| p.id == id) {
                         self.menu.profile_name_mode = ProfileNameMode::Rename;
@@ -2179,7 +2195,7 @@ impl Loading {
                         }
                     }
                 }
-            } else if segment < 0.75 {
+            } else if action == 2 {
                 if let Some(id) = selected_id {
                     self.menu.pending_delete_profile = Some(id);
                     self.menu.profile_error = None;
@@ -3880,6 +3896,7 @@ impl Loading {
         let actions_y = launcher_build_actions_y(height);
         let action_gap = 8.0;
         let action_width = (content_width - action_gap * 3.0) / 4.0;
+        let has_selected_profile = self.menu.selected_profile.is_some();
         let actions = [
             ("Копия", horizon_client::hud::rgba(65, 77, 96, 255)),
             ("Имя", horizon_client::hud::rgba(79, 91, 117, 255)),
@@ -3888,14 +3905,23 @@ impl Loading {
         ];
         for (index, (label, color)) in actions.iter().enumerate() {
             let x = left + index as f32 * (action_width + action_gap);
-            batch.fill(atlas, x, actions_y, action_width, 52.0, *color);
+            let color = if has_selected_profile {
+                *color
+            } else {
+                horizon_client::hud::rgba(48, 52, 60, 255)
+            };
+            batch.fill(atlas, x, actions_y, action_width, 52.0, color);
             let text_width = HudBatch::text_width(atlas, label);
             batch.text(
                 atlas,
                 label,
                 x + (action_width - text_width) / 2.0,
                 actions_y + 30.0,
-                horizon_client::hud::rgba(255, 255, 255, 255),
+                if has_selected_profile {
+                    horizon_client::hud::rgba(255, 255, 255, 255)
+                } else {
+                    horizon_client::hud::rgba(125, 132, 143, 255)
+                },
                 true,
             );
         }
@@ -4326,6 +4352,26 @@ mod tests {
                 ((mod_detail_button_y - 24.0 - 142.0).max(0.0) / 12.0).floor() as usize
             );
         }
+    }
+
+    #[test]
+    fn build_action_hit_testing_matches_visual_gaps_and_card_bounds() {
+        let left = 20.0;
+        let width = 560.0;
+        let action_width = (width - 24.0) / 4.0;
+        let gap = 8.0;
+        for index in 0..4 {
+            let start = left + index as f32 * (action_width + gap);
+            assert_eq!(launcher_build_action_index(start + 1.0, left, width), Some(index));
+            assert_eq!(
+                launcher_build_action_index(start + action_width - 1.0, left, width),
+                Some(index)
+            );
+        }
+        let first_end = left + action_width;
+        assert_eq!(launcher_build_action_index(first_end + 4.0, left, width), None);
+        assert_eq!(launcher_build_action_index(left - 1.0, left, width), None);
+        assert_eq!(launcher_build_action_index(left + width + 1.0, left, width), None);
     }
 
     #[test]
