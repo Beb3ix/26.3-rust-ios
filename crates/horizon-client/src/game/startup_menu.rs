@@ -2391,14 +2391,28 @@ impl Loading {
                 5.0,
                 horizon_client::hud::rgba(72, 164, 119, 255),
             );
-        } else if height >= 500.0 {
-            if let Some(status) = self.menu.resource_install_status.as_deref() {
+        } else if let Some(status) = self.menu.resource_install_status.as_deref() {
+            if height >= 500.0 {
                 batch.text(
                     atlas,
                     &status.chars().take(68).collect::<String>(),
                     left,
                     246.0,
                     horizon_client::hud::rgba(130, 195, 255, 255),
+                    false,
+                );
+            } else if !self.game_loading_started {
+                let (play_y, _, _) = launcher_home_button_layout(height);
+                batch.text(
+                    atlas,
+                    &status.chars().take(44).collect::<String>(),
+                    left,
+                    play_y - 16.0,
+                    if status.starts_with("Ошибка") || status.starts_with("Не удалось") {
+                        horizon_client::hud::rgba(255, 145, 145, 255)
+                    } else {
+                        horizon_client::hud::rgba(130, 195, 255, 255)
+                    },
                     false,
                 );
             }
