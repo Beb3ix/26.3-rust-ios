@@ -2694,32 +2694,9 @@ impl Loading {
             1.0,
             horizon_client::hud::rgba(65, 77, 96, 255),
         );
-        if height >= 390.0 {
-            batch.fill(
-                atlas,
-                18.0,
-                96.0,
-                drawer_width - 36.0,
-                28.0,
-                horizon_client::hud::rgba(30, 39, 53, 255),
-            );
-            batch.fill(
-                atlas,
-                18.0,
-                96.0,
-                3.0,
-                28.0,
-                horizon_client::hud::rgba(76, 175, 80, 255),
-            );
-            batch.text(
-                atlas,
-                "ЛАУНЧЕР ГОТОВ",
-                30.0,
-                115.0,
-                horizon_client::hud::rgba(129, 199, 132, 255),
-                true,
-            );
-        }
+        // Keep the navigation list directly below the drawer header. A
+        // decorative status banner here overlaps the first destination on
+        // mid-height landscape devices, so readiness is shown on the Home page.
 
         let labels = ["Главная", "Сборки", "Моды", "Аккаунт", "Настройки"];
         let selected = match self.menu.launcher_page {
