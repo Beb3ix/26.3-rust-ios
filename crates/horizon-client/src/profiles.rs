@@ -643,8 +643,7 @@ fn create_profile_dirs(dir: &Path) -> Result<(), String> {
         }
         Ok(_) => {}
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            fs::create_dir_all(app_root)
-                .map_err(|e| format!("{}: {e}", app_root.display()))?;
+            fs::create_dir_all(app_root).map_err(|e| format!("{}: {e}", app_root.display()))?;
         }
         Err(error) => return Err(format!("{}: {error}", app_root.display())),
     }
@@ -662,7 +661,13 @@ fn create_profile_dirs(dir: &Path) -> Result<(), String> {
     }
 
     fs::create_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    for child in ["horizon-mods", "saves", "resourcepacks", "shaderpacks", "config"] {
+    for child in [
+        "horizon-mods",
+        "saves",
+        "resourcepacks",
+        "shaderpacks",
+        "config",
+    ] {
         let path = dir.join(child);
         if let Err(error) = fs::create_dir(&path) {
             let _ = fs::remove_dir_all(dir);
