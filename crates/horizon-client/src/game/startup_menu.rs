@@ -415,12 +415,16 @@ fn launcher_mod_folder_button_y(height: f32) -> f32 {
     }
 }
 
+fn launcher_mod_list_top(height: f32) -> f32 {
+    if height < 350.0 { 134.0 } else { 140.0 }
+}
+
 fn launcher_mod_row_height(height: f32) -> f32 {
     if height < 350.0 { 48.0 } else { 72.0 }
 }
 
 fn launcher_mod_visible_rows(height: f32) -> usize {
-    let list_top = 140.0;
+    let list_top = launcher_mod_list_top(height);
     let row_height = launcher_mod_row_height(height);
     let row_gap = 8.0;
     let available = (launcher_mod_folder_button_y(height) - list_top - row_gap).max(0.0);
@@ -2304,7 +2308,7 @@ impl Loading {
                 }
                 return;
             }
-            let list_top = 140.0;
+            let list_top = launcher_mod_list_top(height);
             let row_height = launcher_mod_row_height(height);
             let row_gap = 8.0;
             let visible = launcher_mod_visible_rows(height);
@@ -4057,7 +4061,7 @@ impl Loading {
             }
             return;
         }
-        let list_top = 140.0;
+        let list_top = launcher_mod_list_top(height);
         let row_height = launcher_mod_row_height(height);
         let row_gap = 8.0;
         let visible = launcher_mod_visible_rows(height);
@@ -5052,7 +5056,9 @@ mod tests {
                 assert_eq!(row_height, 72.0);
             }
             if visible > 0 {
-                let last_row_bottom = 140.0 + (visible - 1) as f32 * (row_height + 8.0) + row_height;
+                let last_row_bottom = launcher_mod_list_top(height)
+                    + (visible - 1) as f32 * (row_height + 8.0)
+                    + row_height;
                 assert!(last_row_bottom + 8.0 <= folder_y);
             }
             assert!(folder_y + 26.0 <= height - 58.0 - 6.0);
