@@ -415,10 +415,16 @@ fn launcher_mod_folder_button_y(height: f32) -> f32 {
     }
 }
 
+fn launcher_mod_row_height(height: f32) -> f32 {
+    if height < 350.0 { 48.0 } else { 72.0 }
+}
+
 fn launcher_mod_visible_rows(height: f32) -> usize {
     let list_top = 140.0;
-    let row_step = 72.0 + 8.0;
-    ((launcher_mod_folder_button_y(height) - list_top - 8.0).max(0.0) / row_step).floor() as usize
+    let row_height = launcher_mod_row_height(height);
+    let row_gap = 8.0;
+    let available = (launcher_mod_folder_button_y(height) - list_top - row_gap).max(0.0);
+    ((available + row_gap) / (row_height + row_gap)).floor() as usize
 }
 
 fn launcher_mod_detail_visible_lines(height: f32) -> usize {
@@ -2299,7 +2305,7 @@ impl Loading {
                 return;
             }
             let list_top = 140.0;
-            let row_height = 72.0;
+            let row_height = launcher_mod_row_height(height);
             let row_gap = 8.0;
             let visible = launcher_mod_visible_rows(height);
             let row = ((self.menu.cursor.1 - list_top) / (row_height + row_gap)).floor() as usize;
@@ -4052,7 +4058,7 @@ impl Loading {
             return;
         }
         let list_top = 140.0;
-        let row_height = 72.0;
+        let row_height = launcher_mod_row_height(height);
         let row_gap = 8.0;
         let visible = launcher_mod_visible_rows(height);
         let max_scroll = self.menu.local_mods.len().saturating_sub(visible.max(1));
@@ -4110,7 +4116,7 @@ impl Loading {
                 atlas,
                 &title,
                 left + 12.0,
-                y + 20.0,
+                y + if height < 350.0 { 17.0 } else { 20.0 },
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
             );
@@ -4120,7 +4126,7 @@ impl Loading {
                     atlas,
                     &error,
                     left + 12.0,
-                    y + 48.0,
+                    y + if height < 350.0 { 36.0 } else { 48.0 },
                     horizon_client::hud::rgba(255, 145, 145, 255),
                     false,
                 );
@@ -4141,7 +4147,7 @@ impl Loading {
                 atlas,
                 status,
                 left + content_width - 88.0,
-                y + 20.0,
+                y + if height < 350.0 { 17.0 } else { 20.0 },
                 status_color,
                 true,
             );
@@ -4159,7 +4165,7 @@ impl Loading {
                     atlas,
                     &launcher_clip_text_to_width(atlas, &detail, content_width - 24.0),
                     left + 12.0,
-                    y + 48.0,
+                    y + if height < 350.0 { 36.0 } else { 48.0 },
                     horizon_client::hud::rgba(165, 177, 195, 255),
                     false,
                 );
@@ -5031,6 +5037,26 @@ mod tests {
             launcher_settings_category_index(left - 1.0, top + 2.0, left, width, top),
             None
         );
+    }
+
+    #[test]
+    fn compact_mod_rows_fit_above_folder_actions_and_match_hit_regions() {
+        for height in [280.0, 291.0, 320.0, 349.0, 350.0, 375.0, 430.0, 844.0] {
+            let row_height = launcher_mod_row_height(height);
+            let folder_y = launcher_mod_folder_button_y(height);
+            let visible = launcher_mod_visible_rows(height);
+            if height < 350.0 {
+                assert_eq!(row_height, 48.0);
+                assert_eq!(visible, 1);
+            } else {
+                assert_eq!(row_height, 72.0);
+            }
+            if visible > 0 {
+                let last_row_bottom = 140.0 + (visible - 1) as f32 * (row_height + 8.0) + row_height;
+                assert!(last_row_bottom + 8.0 <= folder_y);
+            }
+            assert!(folder_y + 26.0 <= height - 58.0 - 6.0);
+        }
     }
 
     #[test]
