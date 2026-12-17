@@ -3237,9 +3237,9 @@ impl Loading {
                         batch,
                         atlas,
                         left,
-                        158.0,
+                        ms_heading_y - 20.0,
                         content_width,
-                        58.0,
+                        56.0,
                         horizon_client::hud::rgba(75, 190, 178, 255),
                     );
                     launcher_draw_button(
