@@ -4914,9 +4914,17 @@ mod tests {
             let (section_y, description_y, code_y, account_button_y) =
                 launcher_account_layout(height);
             assert!(section_y - 20.0 >= offline_card_bottom);
-            assert!(description_y < code_y);
-            assert!(code_y < account_button_y);
-            assert!(account_button_y + 42.0 <= height);
+            if height < 350.0 {
+                // Compact landscape intentionally replaces the multi-line
+                // Microsoft card with a single action row.
+                assert_eq!(account_button_y, 166.0);
+                assert!(account_button_y >= section_y - 14.0);
+                assert!(account_button_y + 42.0 <= height - 58.0 - 12.0);
+            } else {
+                assert!(description_y < code_y);
+                assert!(code_y < account_button_y);
+                assert!(account_button_y + 42.0 <= height - 58.0 - 12.0);
+            }
         }
     }
 
