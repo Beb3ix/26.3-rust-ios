@@ -5255,7 +5255,13 @@ mod tests {
             Some(0)
         );
         assert_eq!(
-            launcher_profile_row_index(compact_top + compact_card_height + 1.0, compact_height, 0, 1, 1),
+            launcher_profile_row_index(
+                compact_top + compact_card_height + 1.0,
+                compact_height,
+                0,
+                1,
+                1
+            ),
             None
         );
     }
@@ -5269,7 +5275,10 @@ mod tests {
             assert!(button_y >= 78.0);
             assert!(button_y + button_height <= 78.0 + card_height);
             if height < 350.0 {
-                assert!(button_y >= 116.0 + 8.0, "offline name and action need a visual gap");
+                assert!(
+                    button_y >= 116.0 + 8.0,
+                    "offline name and action need a visual gap"
+                );
                 let (_, _, _, account_button_y) = launcher_account_layout(height);
                 assert!(account_button_y + 42.0 <= height);
             }
