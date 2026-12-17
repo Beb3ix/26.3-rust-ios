@@ -442,7 +442,11 @@ fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
         let section_y = 180.0;
         // Keep the Microsoft action below its explanatory text and within the
         // compact landscape viewport; the 42 px button ends at the viewport edge.
-        let button_y = (height - 42.0).max(section_y + 68.0);
+        let button_y = if height < 350.0 {
+            (height - 42.0).max(section_y + 68.0)
+        } else {
+            height - 58.0 - 42.0 - 12.0
+        };
         (section_y, section_y + 24.0, section_y + 48.0, button_y)
     } else {
         let section_y = 216.0;
