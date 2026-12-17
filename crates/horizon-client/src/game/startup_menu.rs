@@ -3614,7 +3614,7 @@ impl Loading {
                     atlas,
                     &launcher_clip_text_to_width(atlas, "НАСТРОЙКИ ИГРЫ", content_width - 28.0),
                     left + 14.0,
-                    game_card_y + 24.0,
+                    game_card_y + if height < 350.0 { 16.0 } else { 24.0 },
                     horizon_client::hud::rgba(130, 195, 255, 255),
                     true,
                 );
@@ -3728,7 +3728,7 @@ impl Loading {
                         content_width - 28.0,
                     ),
                     left + 14.0,
-                    resources_card_y + 24.0,
+                    resources_card_y + if height < 350.0 { 16.0 } else { 24.0 },
                     horizon_client::hud::rgba(130, 220, 170, 255),
                     true,
                 );
@@ -5231,24 +5231,44 @@ mod tests {
 
     #[test]
     fn profile_row_hit_testing_excludes_gaps_and_respects_scroll_bounds() {
-        assert_eq!(launcher_profile_row_index(112.0, 0, 2, 3), Some(0));
-        assert_eq!(launcher_profile_row_index(175.9, 0, 2, 3), Some(0));
-        assert_eq!(launcher_profile_row_index(176.0, 0, 2, 3), None);
-        assert_eq!(launcher_profile_row_index(183.9, 0, 2, 3), None);
-        assert_eq!(launcher_profile_row_index(184.0, 0, 2, 3), Some(1));
-        assert_eq!(launcher_profile_row_index(184.0, 1, 2, 3), Some(2));
-        assert_eq!(launcher_profile_row_index(256.0, 1, 2, 3), None);
-        assert_eq!(launcher_profile_row_index(111.9, 0, 2, 3), None);
+        let height = 400.0;
+        assert_eq!(launcher_profile_row_index(112.0, height, 0, 2, 3), Some(0));
+        assert_eq!(launcher_profile_row_index(175.9, height, 0, 2, 3), Some(0));
+        assert_eq!(launcher_profile_row_index(176.0, height, 0, 2, 3), None);
+        assert_eq!(launcher_profile_row_index(183.9, height, 0, 2, 3), None);
+        assert_eq!(launcher_profile_row_index(184.0, height, 0, 2, 3), Some(1));
+        assert_eq!(launcher_profile_row_index(184.0, height, 1, 2, 3), Some(2));
+        assert_eq!(launcher_profile_row_index(256.0, height, 1, 2, 3), None);
+        assert_eq!(launcher_profile_row_index(111.9, height, 0, 2, 3), None);
+
+        let compact_height = 291.0;
+        let compact_top = launcher_profile_list_top(compact_height);
+        let compact_card_height = launcher_profile_card_height(compact_height);
+        assert_eq!(compact_top, 104.0);
+        assert_eq!(compact_card_height, 48.0);
+        assert_eq!(
+            launcher_profile_row_index(compact_top + 1.0, compact_height, 0, 1, 1),
+            Some(0)
+        );
+        assert_eq!(
+            launcher_profile_row_index(compact_top + compact_card_height + 1.0, compact_height, 0, 1, 1),
+            None
+        );
     }
 
     #[test]
     fn offline_account_card_does_not_overlap_microsoft_section() {
-        for height in [375.0, 390.0, 430.0, 667.0, 844.0] {
+        for height in [291.0, 320.0, 375.0, 390.0, 430.0, 667.0, 844.0] {
             let (card_height, _, button_y, button_height) = launcher_offline_account_layout(height);
             let (section_y, _, _, _) = launcher_account_layout(height);
             assert!(78.0 + card_height <= section_y - 20.0);
             assert!(button_y >= 78.0);
             assert!(button_y + button_height <= 78.0 + card_height);
+            if height < 350.0 {
+                assert!(button_y >= 116.0 + 8.0, "offline name and action need a visual gap");
+                let (_, _, _, account_button_y) = launcher_account_layout(height);
+                assert!(account_button_y + 42.0 <= height);
+            }
         }
     }
 
