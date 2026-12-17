@@ -440,13 +440,9 @@ fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
 fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
     if height < 390.0 {
         let section_y = 180.0;
-        // Keep the Microsoft action below its explanatory text and within the
-        // compact landscape viewport; the 42 px button ends at the viewport edge.
-        let button_y = if height < 350.0 {
-            (height - 42.0).max(section_y + 68.0)
-        } else {
-            height - 58.0 - 42.0 - 12.0
-        };
+        // Compact landscape uses a single action row instead of the full
+        // explanatory Microsoft card, keeping it clear of bottom navigation.
+        let button_y = 166.0;
         (section_y, section_y + 24.0, section_y + 48.0, button_y)
     } else {
         let section_y = 216.0;
@@ -3245,230 +3241,289 @@ impl Loading {
                     horizon_client::hud::rgba(255, 255, 255, 255),
                     true,
                 );
-                launcher_draw_card(
-                    batch,
-                    atlas,
-                    left,
-                    ms_heading_y - 20.0,
-                    content_width,
-                    account_button_y + 42.0 - (ms_heading_y - 20.0),
-                    horizon_client::hud::rgba(75, 190, 178, 255),
-                );
-                if let Some(account) = horizon_client::auth::current() {
-                    batch.text(
+                if height < 350.0 {
+                    // In short landscape viewports keep Microsoft authentication
+                    // as one clear action. The detailed code/help state is available
+                    // on portrait screens; the same action still starts, opens or
+                    // cancels the device-code flow.
+                    launcher_draw_card(
+                        batch,
                         atlas,
-                        "MICROSOFT",
                         left,
-                        ms_heading_y,
-                        horizon_client::hud::rgba(130, 195, 255, 255),
-                        true,
-                    );
-                    batch.text(
-                        atlas,
-                        &launcher_clip_text_to_width(
-                            atlas,
-                            &format!("Подключён: {}", account.name),
-                            content_width,
-                        ),
-                        left,
-                        ms_description_y,
-                        horizon_client::hud::rgba(245, 247, 252, 255),
-                        true,
-                    );
-                    #[cfg(target_os = "ios")]
-                    let account_error = self.menu.account_error.as_deref();
-                    #[cfg(not(target_os = "ios"))]
-                    let account_error: Option<&str> = None;
-                    let hint = launcher_clip_text_to_width(
-                        atlas,
-                        account_error.unwrap_or("Для серверов с online-mode=true."),
+                        158.0,
                         content_width,
-                    );
-                    batch.text(
-                        atlas,
-                        &hint,
-                        left,
-                        ms_code_y,
-                        if account_error.is_some() {
-                            horizon_client::hud::rgba(255, 125, 125, 255)
-                        } else {
-                            horizon_client::hud::rgba(185, 194, 208, 255)
-                        },
-                        false,
+                        58.0,
+                        horizon_client::hud::rgba(75, 190, 178, 255),
                     );
                     launcher_draw_button(
                         batch,
                         atlas,
-                        left,
-                        account_button_y,
-                        content_width,
+                        left + 10.0,
+                        166.0,
+                        content_width - 20.0,
                         42.0,
-                        horizon_client::hud::rgba(139, 66, 75, 255),
-                        horizon_client::hud::rgba(91, 43, 52, 255),
+                        if horizon_client::auth::current().is_some() {
+                            horizon_client::hud::rgba(139, 66, 75, 255)
+                        } else {
+                            horizon_client::hud::rgba(49, 166, 119, 255)
+                        },
+                        if horizon_client::auth::current().is_some() {
+                            horizon_client::hud::rgba(91, 43, 52, 255)
+                        } else {
+                            horizon_client::hud::rgba(31, 105, 80, 255)
+                        },
                     );
-                    batch.text(
-                        atlas,
-                        &launcher_clip_text_to_width(
-                            atlas,
-                            "ВЫЙТИ ИЗ MICROSOFT",
-                            content_width - 28.0,
-                        ),
-                        left + 14.0,
-                        account_button_y + 26.0,
-                        horizon_client::hud::rgba(255, 255, 255, 255),
-                        true,
-                    );
-                } else {
-                    batch.text(
-                        atlas,
-                        "MICROSOFT",
-                        left,
-                        ms_heading_y,
-                        horizon_client::hud::rgba(130, 195, 255, 255),
-                        true,
-                    );
-                    #[cfg(target_os = "ios")]
-                    {
+                    let compact_label = if horizon_client::auth::current().is_some() {
+                        "ВЫЙТИ ИЗ MICROSOFT"
+                    } else {
                         match self
                             .menu
                             .account_sign_in
                             .as_ref()
                             .map(horizon_account::SignIn::state)
                         {
-                            Some(horizon_account::SignInState::Starting) => {
-                                batch.text(
-                                    atlas,
-                                    &launcher_clip_text_to_width(
-                                        atlas,
-                                        "Запрашиваем код входа Microsoft…",
-                                        content_width,
-                                    ),
-                                    left,
-                                    ms_description_y,
-                                    horizon_client::hud::rgba(185, 194, 208, 255),
-                                    false,
-                                );
-                                launcher_draw_button(
-                                    batch,
-                                    atlas,
-                                    left,
-                                    account_button_y,
-                                    content_width,
-                                    42.0,
-                                    horizon_client::hud::rgba(139, 66, 75, 255),
-                                    horizon_client::hud::rgba(91, 43, 52, 255),
-                                );
-                                batch.text(
-                                    atlas,
-                                    "ОТМЕНИТЬ ВХОД",
-                                    left + 14.0,
-                                    account_button_y + 26.0,
-                                    horizon_client::hud::rgba(255, 255, 255, 255),
-                                    true,
-                                );
+                            Some(horizon_account::SignInState::Starting) => "ОТМЕНИТЬ ВХОД",
+                            Some(horizon_account::SignInState::Code(_)) => {
+                                "ОТКРЫТЬ MICROSOFT.COM/LINK"
                             }
-                            Some(horizon_account::SignInState::Code(code)) => {
-                                batch.text(
-                                    atlas,
-                                    &launcher_clip_text_to_width(
-                                        atlas,
-                                        "Откройте microsoft.com/link и введите:",
-                                        content_width,
-                                    ),
-                                    left,
-                                    ms_description_y,
-                                    horizon_client::hud::rgba(185, 194, 208, 255),
-                                    false,
-                                );
-                                batch.text(
-                                    atlas,
-                                    &code.user_code,
-                                    left,
-                                    ms_code_y,
-                                    horizon_client::hud::rgba(130, 195, 255, 255),
-                                    true,
-                                );
-                                launcher_draw_button(
-                                    batch,
-                                    atlas,
-                                    left,
-                                    account_button_y,
-                                    content_width,
-                                    42.0,
-                                    horizon_client::hud::rgba(49, 166, 119, 255),
-                                    horizon_client::hud::rgba(31, 105, 80, 255),
-                                );
-                                batch.text(
-                                    atlas,
-                                    &launcher_clip_text_to_width(
-                                        atlas,
-                                        "ОТКРЫТЬ MICROSOFT.COM/LINK",
-                                        content_width - 28.0,
-                                    ),
-                                    left + 14.0,
-                                    account_button_y + 26.0,
-                                    horizon_client::hud::rgba(255, 255, 255, 255),
-                                    true,
-                                );
-                            }
-                            _ => {
-                                let hint = self
-                                    .menu
-                                    .account_error
-                                    .as_deref()
-                                    .unwrap_or("Войти для серверов с online-mode=true.");
-                                batch.text(
-                                    atlas,
-                                    &launcher_clip_text_to_width(atlas, hint, content_width),
-                                    left,
-                                    ms_description_y,
-                                    if self.menu.account_error.is_some() {
-                                        horizon_client::hud::rgba(255, 125, 125, 255)
-                                    } else {
-                                        horizon_client::hud::rgba(185, 194, 208, 255)
-                                    },
-                                    false,
-                                );
-                                launcher_draw_button(
-                                    batch,
-                                    atlas,
-                                    left,
-                                    account_button_y,
-                                    content_width,
-                                    42.0,
-                                    horizon_client::hud::rgba(49, 166, 119, 255),
-                                    horizon_client::hud::rgba(31, 105, 80, 255),
-                                );
-                                batch.text(
-                                    atlas,
-                                    &launcher_clip_text_to_width(
-                                        atlas,
-                                        "ВОЙТИ ЧЕРЕЗ MICROSOFT",
-                                        content_width - 28.0,
-                                    ),
-                                    left + 14.0,
-                                    account_button_y + 26.0,
-                                    horizon_client::hud::rgba(255, 255, 255, 255),
-                                    true,
-                                );
-                            }
+                            _ => "ВОЙТИ ЧЕРЕЗ MICROSOFT",
                         }
-                    }
-                    #[cfg(not(target_os = "ios"))]
-                    {
+                    };
+                    batch.text(
+                        atlas,
+                        &launcher_clip_text_to_width(atlas, compact_label, content_width - 28.0),
+                        left + 14.0,
+                        192.0,
+                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        true,
+                    );
+                } else {
+                    launcher_draw_card(
+                        batch,
+                        atlas,
+                        left,
+                        ms_heading_y - 20.0,
+                        content_width,
+                        account_button_y + 42.0 - (ms_heading_y - 20.0),
+                        horizon_client::hud::rgba(75, 190, 178, 255),
+                    );
+                    if let Some(account) = horizon_client::auth::current() {
+                        batch.text(
+                            atlas,
+                            "MICROSOFT",
+                            left,
+                            ms_heading_y,
+                            horizon_client::hud::rgba(130, 195, 255, 255),
+                            true,
+                        );
                         batch.text(
                             atlas,
                             &launcher_clip_text_to_width(
                                 atlas,
-                                "Microsoft-вход доступен в iOS-сборке.",
+                                &format!("Подключён: {}", account.name),
                                 content_width,
                             ),
                             left,
                             ms_description_y,
-                            horizon_client::hud::rgba(185, 194, 208, 255),
+                            horizon_client::hud::rgba(245, 247, 252, 255),
+                            true,
+                        );
+                        #[cfg(target_os = "ios")]
+                        let account_error = self.menu.account_error.as_deref();
+                        #[cfg(not(target_os = "ios"))]
+                        let account_error: Option<&str> = None;
+                        let hint = launcher_clip_text_to_width(
+                            atlas,
+                            account_error.unwrap_or("Для серверов с online-mode=true."),
+                            content_width,
+                        );
+                        batch.text(
+                            atlas,
+                            &hint,
+                            left,
+                            ms_code_y,
+                            if account_error.is_some() {
+                                horizon_client::hud::rgba(255, 125, 125, 255)
+                            } else {
+                                horizon_client::hud::rgba(185, 194, 208, 255)
+                            },
                             false,
                         );
+                        launcher_draw_button(
+                            batch,
+                            atlas,
+                            left,
+                            account_button_y,
+                            content_width,
+                            42.0,
+                            horizon_client::hud::rgba(139, 66, 75, 255),
+                            horizon_client::hud::rgba(91, 43, 52, 255),
+                        );
+                        batch.text(
+                            atlas,
+                            &launcher_clip_text_to_width(
+                                atlas,
+                                "ВЫЙТИ ИЗ MICROSOFT",
+                                content_width - 28.0,
+                            ),
+                            left + 14.0,
+                            account_button_y + 26.0,
+                            horizon_client::hud::rgba(255, 255, 255, 255),
+                            true,
+                        );
+                    } else {
+                        batch.text(
+                            atlas,
+                            "MICROSOFT",
+                            left,
+                            ms_heading_y,
+                            horizon_client::hud::rgba(130, 195, 255, 255),
+                            true,
+                        );
+                        #[cfg(target_os = "ios")]
+                        {
+                            match self
+                                .menu
+                                .account_sign_in
+                                .as_ref()
+                                .map(horizon_account::SignIn::state)
+                            {
+                                Some(horizon_account::SignInState::Starting) => {
+                                    batch.text(
+                                        atlas,
+                                        &launcher_clip_text_to_width(
+                                            atlas,
+                                            "Запрашиваем код входа Microsoft…",
+                                            content_width,
+                                        ),
+                                        left,
+                                        ms_description_y,
+                                        horizon_client::hud::rgba(185, 194, 208, 255),
+                                        false,
+                                    );
+                                    launcher_draw_button(
+                                        batch,
+                                        atlas,
+                                        left,
+                                        account_button_y,
+                                        content_width,
+                                        42.0,
+                                        horizon_client::hud::rgba(139, 66, 75, 255),
+                                        horizon_client::hud::rgba(91, 43, 52, 255),
+                                    );
+                                    batch.text(
+                                        atlas,
+                                        "ОТМЕНИТЬ ВХОД",
+                                        left + 14.0,
+                                        account_button_y + 26.0,
+                                        horizon_client::hud::rgba(255, 255, 255, 255),
+                                        true,
+                                    );
+                                }
+                                Some(horizon_account::SignInState::Code(code)) => {
+                                    batch.text(
+                                        atlas,
+                                        &launcher_clip_text_to_width(
+                                            atlas,
+                                            "Откройте microsoft.com/link и введите:",
+                                            content_width,
+                                        ),
+                                        left,
+                                        ms_description_y,
+                                        horizon_client::hud::rgba(185, 194, 208, 255),
+                                        false,
+                                    );
+                                    batch.text(
+                                        atlas,
+                                        &code.user_code,
+                                        left,
+                                        ms_code_y,
+                                        horizon_client::hud::rgba(130, 195, 255, 255),
+                                        true,
+                                    );
+                                    launcher_draw_button(
+                                        batch,
+                                        atlas,
+                                        left,
+                                        account_button_y,
+                                        content_width,
+                                        42.0,
+                                        horizon_client::hud::rgba(49, 166, 119, 255),
+                                        horizon_client::hud::rgba(31, 105, 80, 255),
+                                    );
+                                    batch.text(
+                                        atlas,
+                                        &launcher_clip_text_to_width(
+                                            atlas,
+                                            "ОТКРЫТЬ MICROSOFT.COM/LINK",
+                                            content_width - 28.0,
+                                        ),
+                                        left + 14.0,
+                                        account_button_y + 26.0,
+                                        horizon_client::hud::rgba(255, 255, 255, 255),
+                                        true,
+                                    );
+                                }
+                                _ => {
+                                    let hint = self
+                                        .menu
+                                        .account_error
+                                        .as_deref()
+                                        .unwrap_or("Войти для серверов с online-mode=true.");
+                                    batch.text(
+                                        atlas,
+                                        &launcher_clip_text_to_width(atlas, hint, content_width),
+                                        left,
+                                        ms_description_y,
+                                        if self.menu.account_error.is_some() {
+                                            horizon_client::hud::rgba(255, 125, 125, 255)
+                                        } else {
+                                            horizon_client::hud::rgba(185, 194, 208, 255)
+                                        },
+                                        false,
+                                    );
+                                    launcher_draw_button(
+                                        batch,
+                                        atlas,
+                                        left,
+                                        account_button_y,
+                                        content_width,
+                                        42.0,
+                                        horizon_client::hud::rgba(49, 166, 119, 255),
+                                        horizon_client::hud::rgba(31, 105, 80, 255),
+                                    );
+                                    batch.text(
+                                        atlas,
+                                        &launcher_clip_text_to_width(
+                                            atlas,
+                                            "ВОЙТИ ЧЕРЕЗ MICROSOFT",
+                                            content_width - 28.0,
+                                        ),
+                                        left + 14.0,
+                                        account_button_y + 26.0,
+                                        horizon_client::hud::rgba(255, 255, 255, 255),
+                                        true,
+                                    );
+                                }
+                            }
+                        }
+                        #[cfg(not(target_os = "ios"))]
+                        {
+                            batch.text(
+                                atlas,
+                                &launcher_clip_text_to_width(
+                                    atlas,
+                                    "Microsoft-вход доступен в iOS-сборке.",
+                                    content_width,
+                                ),
+                                left,
+                                ms_description_y,
+                                horizon_client::hud::rgba(185, 194, 208, 255),
+                                false,
+                            );
+                        }
                     }
+    
                 }
                 if let Some(name) = &self.menu.profile_name_edit {
                     // Keep the account-page editor identical to the profile-page
@@ -5280,18 +5335,24 @@ mod tests {
                     "offline name and action need a visual gap"
                 );
                 let (_, _, _, account_button_y) = launcher_account_layout(height);
-                assert!(account_button_y + 42.0 <= height);
+                assert!(account_button_y >= 158.0);
+                assert!(account_button_y + 42.0 <= height - 58.0 - 12.0);
             }
         }
     }
 
     #[test]
     fn account_actions_stay_above_navigation_on_compact_phones() {
-        for height in [375.0, 390.0, 430.0] {
+        for height in [291.0, 320.0, 349.0, 375.0, 390.0, 430.0] {
             let (heading_y, description_y, code_y, button_y) = launcher_account_layout(height);
-            assert!(heading_y < description_y && description_y < code_y);
-            assert!(button_y >= code_y + 12.0);
-            assert!(button_y + 42.0 <= height - 58.0 - 12.0);
+            if height < 350.0 {
+                assert_eq!(button_y, 166.0);
+                assert!(button_y + 42.0 <= height - 58.0 - 12.0);
+            } else {
+                assert!(heading_y < description_y && description_y < code_y);
+                assert!(button_y >= code_y + 12.0);
+                assert!(button_y + 42.0 <= height - 58.0 - 12.0);
+            }
         }
     }
 
