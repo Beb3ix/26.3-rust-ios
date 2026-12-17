@@ -113,6 +113,14 @@ fn launcher_sidebar_layout(height: f32) -> (f32, f32, f32) {
     }
 }
 
+fn launcher_profile_list_top(height: f32) -> f32 {
+    if height < 350.0 { 104.0 } else { 112.0 }
+}
+
+fn launcher_profile_card_height(height: f32) -> f32 {
+    if height < 350.0 { 48.0 } else { 64.0 }
+}
+
 /// Keep launcher actions clear of the persistent bottom navigation bar.
 fn launcher_home_button_layout(height: f32) -> (f32, f32, f32) {
     if height < 390.0 {
@@ -186,8 +194,8 @@ fn launcher_build_action_index(x: f32, left: f32, content_width: f32) -> Option<
 }
 
 fn launcher_profile_visible_rows(height: f32, has_status: bool) -> usize {
-    let list_top = 112.0;
-    let card_step = 64.0 + 8.0;
+    let list_top = launcher_profile_list_top(height);
+    let card_step = launcher_profile_card_height(height) + 8.0;
     let status_space = if has_status { 24.0 } else { 0.0 };
     ((launcher_build_actions_y(height) - list_top - 8.0 - status_space).max(0.0) / card_step)
         .floor() as usize
@@ -204,7 +212,7 @@ fn launcher_profile_scrollbar_layout(
     if total <= visible {
         return None;
     }
-    let track_top = 112.0;
+    let track_top = launcher_profile_list_top(height);
     let track_bottom = launcher_build_actions_y(height) - 12.0;
     let track_height = (track_bottom - track_top).max(24.0);
     let thumb_height = (track_height * visible as f32 / total as f32)
@@ -372,12 +380,13 @@ fn launcher_clip_text_to_width(atlas: &HudAtlas, value: &str, max_width: f32) ->
 
 fn launcher_profile_row_index(
     y: f32,
+    height: f32,
     scroll: usize,
     visible: usize,
     total: usize,
 ) -> Option<usize> {
-    let list_top = 112.0;
-    let card_height = 64.0;
+    let list_top = launcher_profile_list_top(height);
+    let card_height = launcher_profile_card_height(height);
     let card_step = card_height + 8.0;
     if y < list_top {
         return None;
@@ -422,7 +431,7 @@ fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
     if height < 390.0 {
         // Compress the local-profile card so the Microsoft section can follow
         // it without covering the offline-name action on landscape phones.
-        (82.0, 119.0, 126.0, 28.0)
+        (82.0, 116.0, 128.0, 28.0)
     } else {
         (108.0, 132.0, 144.0, 34.0)
     }
@@ -430,15 +439,11 @@ fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
 
 fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
     if height < 390.0 {
-        let section_y = 184.0;
-        // On compact screens with enough room, keep the primary action above
-        // bottom navigation. Extremely short layouts retain the content-first fallback.
-        let button_y = if height >= 350.0 {
-            height - 58.0 - 42.0 - 12.0
-        } else {
-            (height - 50.0).max(section_y + 59.0)
-        };
-        (section_y, section_y + 26.0, section_y + 50.0, button_y)
+        let section_y = 180.0;
+        // Keep the Microsoft action below its explanatory text and within the
+        // compact landscape viewport; the 42 px button ends at the viewport edge.
+        let button_y = (height - 42.0).max(section_y + 68.0);
+        (section_y, section_y + 24.0, section_y + 48.0, button_y)
     } else {
         let section_y = 216.0;
         let button_y = if height < 500.0 {
@@ -2349,6 +2354,7 @@ impl Loading {
             );
             let index = launcher_profile_row_index(
                 self.menu.cursor.1,
+                height,
                 scroll,
                 visible.max(1),
                 self.menu.profiles.len(),
@@ -2678,30 +2684,32 @@ impl Loading {
             1.0,
             horizon_client::hud::rgba(65, 77, 96, 255),
         );
-        batch.fill(
-            atlas,
-            18.0,
-            96.0,
-            drawer_width - 36.0,
-            28.0,
-            horizon_client::hud::rgba(30, 39, 53, 255),
-        );
-        batch.fill(
-            atlas,
-            18.0,
-            96.0,
-            3.0,
-            28.0,
-            horizon_client::hud::rgba(76, 175, 80, 255),
-        );
-        batch.text(
-            atlas,
-            "ЛАУНЧЕР ГОТОВ",
-            30.0,
-            115.0,
-            horizon_client::hud::rgba(129, 199, 132, 255),
-            true,
-        );
+        if height >= 390.0 {
+            batch.fill(
+                atlas,
+                18.0,
+                96.0,
+                drawer_width - 36.0,
+                28.0,
+                horizon_client::hud::rgba(30, 39, 53, 255),
+            );
+            batch.fill(
+                atlas,
+                18.0,
+                96.0,
+                3.0,
+                28.0,
+                horizon_client::hud::rgba(76, 175, 80, 255),
+            );
+            batch.text(
+                atlas,
+                "ЛАУНЧЕР ГОТОВ",
+                30.0,
+                115.0,
+                horizon_client::hud::rgba(129, 199, 132, 255),
+                true,
+            );
+        }
 
         let labels = ["Главная", "Сборки", "Моды", "Аккаунт", "Настройки"];
         let selected = match self.menu.launcher_page {
@@ -3239,7 +3247,7 @@ impl Loading {
                     left,
                     ms_heading_y - 20.0,
                     content_width,
-                    account_button_y + 50.0 - (ms_heading_y - 20.0),
+                    account_button_y + 42.0 - (ms_heading_y - 20.0),
                     horizon_client::hud::rgba(75, 190, 178, 255),
                 );
                 if let Some(account) = horizon_client::auth::current() {
@@ -4201,9 +4209,9 @@ impl Loading {
         );
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
-        let card_height = 64.0;
+        let card_height = launcher_profile_card_height(height);
         let card_gap = 8.0;
-        let list_top = 112.0;
+        let list_top = launcher_profile_list_top(height);
         let has_status = self.menu.profile_error.is_some() && self.menu.profile_name_edit.is_none();
         let visible = launcher_profile_visible_rows(height, has_status);
         let max_scroll = self.menu.profiles.len().saturating_sub(visible.max(1));
@@ -4231,14 +4239,16 @@ impl Loading {
                     horizon_client::hud::rgba(74, 103, 135, 255)
                 },
             );
+            let compact = height < 350.0;
+            let avatar_size = if compact { 28.0 } else { 36.0 };
             let avatar_x = left + 12.0;
-            let avatar_y = y + 14.0;
+            let avatar_y = y + (card_height - avatar_size) / 2.0;
             batch.fill(
                 atlas,
                 avatar_x,
                 avatar_y,
-                36.0,
-                36.0,
+                avatar_size,
+                avatar_size,
                 if selected {
                     horizon_client::hud::rgba(55, 85, 58, 255)
                 } else {
@@ -4255,8 +4265,8 @@ impl Loading {
             batch.text(
                 atlas,
                 &initial,
-                avatar_x + 13.0,
-                avatar_y + 24.0,
+                avatar_x + if compact { 10.0 } else { 13.0 },
+                avatar_y + if compact { 19.0 } else { 24.0 },
                 horizon_client::hud::rgba(225, 235, 248, 255),
                 true,
             );
@@ -4268,7 +4278,7 @@ impl Loading {
                     (content_width - 58.0 - if selected { 88.0 } else { 12.0 }).max(24.0),
                 ),
                 left + 58.0,
-                y + 23.0,
+                y + if compact { 18.0 } else { 23.0 },
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
             );
@@ -4280,7 +4290,7 @@ impl Loading {
                     (content_width - 70.0 - if selected { 88.0 } else { 12.0 }).max(24.0),
                 ),
                 left + 58.0,
-                y + 45.0,
+                y + if compact { 36.0 } else { 45.0 },
                 horizon_client::hud::rgba(139, 178, 193, 255),
                 false,
             );
@@ -4293,16 +4303,16 @@ impl Loading {
             batch.fill(
                 atlas,
                 version_x,
-                y + 36.0,
+                y + if compact { 27.0 } else { 36.0 },
                 version_width,
-                20.0,
+                if compact { 16.0 } else { 20.0 },
                 horizon_client::hud::rgba(35, 57, 78, 255),
             );
             batch.text(
                 atlas,
                 &version_label,
                 version_x + (version_width - HudBatch::text_width(atlas, &version_label)) / 2.0,
-                y + 50.0,
+                y + if compact { 39.0 } else { 50.0 },
                 horizon_client::hud::rgba(173, 205, 235, 255),
                 true,
             );
@@ -4310,16 +4320,16 @@ impl Loading {
                 batch.fill(
                     atlas,
                     left + content_width - 82.0,
-                    y + 12.0,
+                    y + if compact { 4.0 } else { 12.0 },
                     72.0,
-                    24.0,
+                    if compact { 18.0 } else { 24.0 },
                     horizon_client::hud::rgba(39, 78, 47, 255),
                 );
                 batch.text(
                     atlas,
                     &launcher_clip_text_to_width(atlas, "ВЫБРАНА", 60.0),
                     left + content_width - 76.0,
-                    y + 28.0,
+                    y + if compact { 17.0 } else { 28.0 },
                     horizon_client::hud::rgba(160, 224, 164, 255),
                     true,
                 );
@@ -4331,7 +4341,7 @@ impl Loading {
                 left,
                 list_top,
                 content_width,
-                112.0,
+                if height < 350.0 { 48.0 } else { 112.0 },
                 horizon_client::hud::rgba(32, 36, 44, 255),
             );
             batch.fill(
@@ -4339,46 +4349,48 @@ impl Loading {
                 left,
                 list_top,
                 3.0,
-                112.0,
+                if height < 350.0 { 48.0 } else { 112.0 },
                 horizon_client::hud::rgba(78, 132, 190, 255),
             );
             batch.text(
                 atlas,
                 &launcher_clip_text_to_width(atlas, "СБОРОК ПОКА НЕТ", content_width - 32.0),
                 left + 16.0,
-                list_top + 30.0,
+                list_top + if height < 350.0 { 28.0 } else { 30.0 },
                 horizon_client::hud::rgba(240, 244, 250, 255),
                 true,
             );
-            batch.text(
-                atlas,
-                &launcher_clip_text_to_width(
+            if height >= 350.0 {
+                batch.text(
                     atlas,
-                    "Нажмите «СОЗДАТЬ», чтобы начать.",
-                    content_width - 32.0,
-                ),
-                left + 16.0,
-                list_top + 58.0,
-                horizon_client::hud::rgba(165, 177, 195, 255),
-                false,
-            );
-            batch.text(
-                atlas,
-                &launcher_clip_text_to_width(
+                    &launcher_clip_text_to_width(
+                        atlas,
+                        "Нажмите «СОЗДАТЬ», чтобы начать.",
+                        content_width - 32.0,
+                    ),
+                    left + 16.0,
+                    list_top + 58.0,
+                    horizon_client::hud::rgba(165, 177, 195, 255),
+                    false,
+                );
+                batch.text(
                     atlas,
-                    "Настройки и миры хранятся отдельно.",
-                    content_width - 32.0,
-                ),
-                left + 16.0,
-                list_top + 80.0,
-                horizon_client::hud::rgba(135, 149, 169, 255),
-                false,
-            );
+                    &launcher_clip_text_to_width(
+                        atlas,
+                        "Настройки и миры хранятся отдельно.",
+                        content_width - 32.0,
+                    ),
+                    left + 16.0,
+                    list_top + 80.0,
+                    horizon_client::hud::rgba(135, 149, 169, 255),
+                    false,
+                );
+            }
         }
         if let Some((thumb_y, thumb_height)) =
             launcher_profile_scrollbar_layout(height, has_status, self.menu.profiles.len(), scroll)
         {
-            let track_top = 112.0;
+            let track_top = launcher_profile_list_top(height);
             let track_bottom = launcher_build_actions_y(height) - 12.0;
             batch.fill(
                 atlas,
