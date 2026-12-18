@@ -54,10 +54,7 @@ impl InstanceProfile {
             ));
         }
         validate_id(&self.id)?;
-        let name = self.name.trim();
-        if name.is_empty() || name.chars().count() > 48 {
-            return Err("Profile name must contain 1–48 characters.".into());
-        }
+        validate_profile_name(&self.name)?;
         if !SUPPORTED_MINECRAFT_VERSIONS.contains(&self.minecraft_version.as_str()) {
             return Err(format!(
                 "Minecraft {} is not supported by this iOS client. Available: {}.",
@@ -68,9 +65,23 @@ impl InstanceProfile {
         if self.runtime_id != CURRENT_RUNTIME_ID {
             return Err(format!("Unknown client runtime: {}.", self.runtime_id));
         }
+        let mut mod_projects = std::collections::BTreeSet::new();
         for item in &self.mods {
             if item.project_id.trim().is_empty() || item.version_id.trim().is_empty() {
                 return Err("A mod selection needs both project and version IDs.".into());
+            }
+            if item.project_id != item.project_id.trim()
+                || item.version_id != item.version_id.trim()
+            {
+                return Err(
+                    "Mod project and version IDs must not contain surrounding whitespace.".into(),
+                );
+            }
+            if !mod_projects.insert(item.project_id.as_str()) {
+                return Err(format!(
+                    "Profile contains more than one selected version for mod {}.",
+                    item.project_id
+                ));
             }
         }
         Ok(())
@@ -95,8 +106,13 @@ impl ProfileStore {
 
     pub fn selected_id(&self) -> Result<Option<String>, String> {
         let path = self.root.join("selected-instance");
-        if !path.is_file() {
-            return Ok(None);
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+                return Err("The selected profile pointer is not a regular file.".into());
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(format!("{}: {error}", path.display())),
         }
         let id = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let id = id.trim();
@@ -104,10 +120,32 @@ impl ProfileStore {
             return Ok(None);
         }
         validate_id(id)?;
-        if self.profile_dir(id)?.join("profile.json").is_file() {
-            Ok(Some(id.to_owned()))
-        } else {
-            Ok(None)
+        let profiles_dir = self.profiles_dir();
+        match fs::symlink_metadata(&profiles_dir) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+                return Err("The profiles directory is not a regular directory.".into());
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(format!("{}: {error}", profiles_dir.display())),
+        }
+        let profile_dir = self.profile_dir(id)?;
+        match fs::symlink_metadata(&profile_dir) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+                return Err(format!("Profile {id} is not a regular directory."));
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(format!("{}: {error}", profile_dir.display())),
+        }
+        let manifest = profile_dir.join("profile.json");
+        match fs::symlink_metadata(&manifest) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+                Err(format!("Profile {id} has an unsafe manifest."))
+            }
+            Ok(_) => Ok(Some(id.to_owned())),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(format!("{}: {error}", manifest.display())),
         }
     }
 
@@ -128,9 +166,23 @@ impl ProfileStore {
     /// Root directory used as the game's working directory for this instance.
     /// All relative game paths (saves/, options.txt, horizon-mods/, packs) resolve here.
     pub fn game_dir(&self, id: &str) -> Result<PathBuf, String> {
+        let profiles_dir = self.profiles_dir();
+        let profiles_metadata = fs::symlink_metadata(&profiles_dir)
+            .map_err(|e| format!("{}: {e}", profiles_dir.display()))?;
+        if profiles_metadata.file_type().is_symlink() || !profiles_metadata.is_dir() {
+            return Err("The profiles directory is not a regular directory.".into());
+        }
         let dir = self.profile_dir(id)?;
-        if !dir.join("profile.json").is_file() {
-            return Err(format!("Profile {id} does not exist."));
+        let directory =
+            fs::symlink_metadata(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        if directory.file_type().is_symlink() || !directory.is_dir() {
+            return Err(format!("Profile {id} is not a regular directory."));
+        }
+        let manifest = dir.join("profile.json");
+        let metadata =
+            fs::symlink_metadata(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(format!("Profile {id} has an unsafe manifest."));
         }
         Ok(dir)
     }
@@ -182,8 +234,13 @@ impl ProfileStore {
 
     pub fn list(&self) -> Result<Vec<InstanceProfile>, String> {
         let dir = self.profiles_dir();
-        if !dir.exists() {
-            return Ok(Vec::new());
+        match fs::symlink_metadata(&dir) {
+            Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+                return Err("The profiles directory is not a regular directory.".into());
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(format!("{}: {error}", dir.display())),
         }
         let entries = fs::read_dir(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
         let mut profiles = Vec::new();
@@ -193,8 +250,13 @@ impl ProfileStore {
                 continue;
             }
             let path = entry.path().join("profile.json");
-            if !path.is_file() {
-                continue;
+            match fs::symlink_metadata(&path) {
+                Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_file() => {
+                    return Err(format!("Unsafe profile manifest: {}", path.display()));
+                }
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => return Err(format!("{}: {error}", path.display())),
             }
             let raw = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
             let profile: InstanceProfile =
@@ -211,7 +273,8 @@ impl ProfileStore {
     }
 
     pub fn get(&self, id: &str) -> Result<InstanceProfile, String> {
-        let path = self.profile_dir(id)?.join("profile.json");
+        let dir = self.game_dir(id)?;
+        let path = dir.join("profile.json");
         let raw = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         let profile: InstanceProfile =
             serde_json::from_str(&raw).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -223,10 +286,8 @@ impl ProfileStore {
     }
 
     pub fn create(&self, name: &str, minecraft_version: &str) -> Result<InstanceProfile, String> {
+        validate_profile_name(name)?;
         let name = name.trim();
-        if name.is_empty() || name.chars().count() > 48 {
-            return Err("Profile name must contain 1–48 characters.".into());
-        }
         if !SUPPORTED_MINECRAFT_VERSIONS.contains(&minecraft_version) {
             return Err(format!(
                 "Minecraft {minecraft_version} is not supported. Available: {}.",
@@ -257,10 +318,8 @@ impl ProfileStore {
     /// profile gets empty data directories; no world or mod file is shared.
     pub fn duplicate(&self, id: &str, name: &str) -> Result<InstanceProfile, String> {
         let source = self.get(id)?;
+        validate_profile_name(name)?;
         let name = name.trim();
-        if name.is_empty() || name.chars().count() > 48 {
-            return Err("Profile name must contain 1–48 characters.".into());
-        }
         let mut copy = source;
         copy.id = unique_id(name);
         copy.name = name.to_owned();
@@ -300,18 +359,61 @@ impl ProfileStore {
         for name in FILES {
             let source = source_root.join(name);
             let target = target_root.join(name);
-            if source.is_file() && !target.exists() {
-                fs::copy(&source, &target)
-                    .map_err(|e| format!("{} -> {}: {e}", source.display(), target.display()))?;
-                copied.push((*name).to_owned());
+            match fs::symlink_metadata(&source) {
+                Ok(metadata) if metadata.file_type().is_symlink() => {
+                    return Err(format!(
+                        "Refusing to migrate symbolic link {}.",
+                        source.display()
+                    ));
+                }
+                Ok(metadata) if metadata.is_file() => {
+                    match fs::symlink_metadata(&target) {
+                        Ok(existing) if existing.file_type().is_symlink() => {
+                            return Err(format!(
+                                "Refusing to write through symbolic link {}.",
+                                target.display()
+                            ));
+                        }
+                        Ok(_) => continue,
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                        Err(error) => return Err(format!("{}: {error}", target.display())),
+                    }
+                    copy_legacy_file(&source, &target)?;
+                    copied.push((*name).to_owned());
+                }
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(format!("{}: {error}", source.display())),
             }
         }
         for name in DIRECTORIES {
             let source = source_root.join(name);
             let target = target_root.join(name);
-            if source.is_dir() && (!target.exists() || directory_is_empty(&target)?) {
-                copy_legacy_dir(&source, &target)?;
-                copied.push((*name).to_owned());
+            match fs::symlink_metadata(&source) {
+                Ok(metadata) if metadata.file_type().is_symlink() => {
+                    return Err(format!(
+                        "Refusing to migrate symbolic link {}.",
+                        source.display()
+                    ));
+                }
+                Ok(metadata) if metadata.is_dir() => {
+                    match fs::symlink_metadata(&target) {
+                        Ok(existing) if existing.file_type().is_symlink() || !existing.is_dir() => {
+                            return Err(format!(
+                                "Refusing to copy into unsafe destination {}.",
+                                target.display()
+                            ));
+                        }
+                        Ok(_) => {}
+                        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                        Err(error) => return Err(format!("{}: {error}", target.display())),
+                    }
+                    copy_legacy_dir(&source, &target)?;
+                    copied.push((*name).to_owned());
+                }
+                Ok(_) => {}
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                Err(error) => return Err(format!("{}: {error}", source.display())),
             }
         }
         Ok(copied)
@@ -319,19 +421,14 @@ impl ProfileStore {
 
     pub fn update(&self, profile: &InstanceProfile) -> Result<(), String> {
         profile.validate()?;
-        let dir = self.profile_dir(&profile.id)?;
-        if !dir.is_dir() {
-            return Err(format!("Profile {} does not exist.", profile.id));
-        }
+        let dir = self.game_dir(&profile.id)?;
         write_profile(&dir, profile)
     }
 
     /// Rename a profile without changing its stable ID, selected state or game data.
     pub fn rename(&self, id: &str, name: &str) -> Result<InstanceProfile, String> {
+        validate_profile_name(name)?;
         let name = name.trim();
-        if name.is_empty() || name.chars().count() > 48 {
-            return Err("Profile name must contain 1–48 characters.".into());
-        }
         let mut profile = self.get(id)?;
         profile.name = name.to_owned();
         self.update(&profile)?;
@@ -413,6 +510,25 @@ impl ProfileStore {
         Ok(profile)
     }
 
+    /// Enable or disable a selected mod without changing its pinned version.
+    /// The update is persisted atomically with the rest of the profile manifest.
+    pub fn set_mod_enabled(
+        &self,
+        id: &str,
+        project_id: &str,
+        enabled: bool,
+    ) -> Result<InstanceProfile, String> {
+        let mut profile = self.get(id)?;
+        let item = profile
+            .mods
+            .iter_mut()
+            .find(|item| item.project_id == project_id)
+            .ok_or_else(|| format!("Mod {project_id} is not in this profile."))?;
+        item.enabled = enabled;
+        self.update(&profile)?;
+        Ok(profile)
+    }
+
     pub fn remove_mod(&self, id: &str, project_id: &str) -> Result<InstanceProfile, String> {
         let mut profile = self.get(id)?;
         let before = profile.mods.len();
@@ -425,36 +541,138 @@ impl ProfileStore {
     }
 }
 
-fn directory_is_empty(path: &Path) -> Result<bool, String> {
-    let mut entries = fs::read_dir(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    Ok(entries.next().is_none())
-}
-
 /// Copy regular files and directories only; do not follow symbolic links
 /// from the legacy game directory into arbitrary locations.
+fn copy_legacy_file(source: &Path, target: &Path) -> Result<(), String> {
+    let metadata =
+        fs::symlink_metadata(source).map_err(|e| format!("{}: {e}", source.display()))?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(format!(
+            "Refusing to copy a non-regular file {}.",
+            source.display()
+        ));
+    }
+    let mut input = fs::File::open(source).map_err(|e| format!("{}: {e}", source.display()))?;
+    let mut output = match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(target)
+    {
+        Ok(file) => file,
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+            let existing =
+                fs::symlink_metadata(target).map_err(|e| format!("{}: {e}", target.display()))?;
+            if existing.file_type().is_symlink() || !existing.is_file() {
+                return Err(format!(
+                    "Refusing to copy into unsafe destination {}.",
+                    target.display()
+                ));
+            }
+            return Ok(());
+        }
+        Err(error) => return Err(format!("{}: {error}", target.display())),
+    };
+    if let Err(error) = std::io::copy(&mut input, &mut output) {
+        let _ = fs::remove_file(target);
+        return Err(format!(
+            "{} -> {}: {error}",
+            source.display(),
+            target.display()
+        ));
+    }
+    Ok(())
+}
+
 fn copy_legacy_dir(source: &Path, target: &Path) -> Result<(), String> {
-    fs::create_dir_all(target).map_err(|e| format!("{}: {e}", target.display()))?;
+    let source_metadata =
+        fs::symlink_metadata(source).map_err(|e| format!("{}: {e}", source.display()))?;
+    if source_metadata.file_type().is_symlink() || !source_metadata.is_dir() {
+        return Err(format!(
+            "Refusing to copy unsafe source directory {}.",
+            source.display()
+        ));
+    }
+    match fs::symlink_metadata(target) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+            return Err(format!(
+                "Refusing to copy into unsafe destination {}.",
+                target.display()
+            ));
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir(target).map_err(|e| format!("{}: {e}", target.display()))?;
+        }
+        Err(error) => return Err(format!("{}: {error}", target.display())),
+    }
     for entry in fs::read_dir(source).map_err(|e| format!("{}: {e}", source.display()))? {
         let entry = entry.map_err(|e| e.to_string())?;
         let kind = entry.file_type().map_err(|e| e.to_string())?;
         let from = entry.path();
         let to = target.join(entry.file_name());
-        if kind.is_dir() {
+        if kind.is_symlink() {
+            return Err(format!(
+                "Refusing to migrate symbolic link {}.",
+                from.display()
+            ));
+        } else if kind.is_dir() {
             copy_legacy_dir(&from, &to)?;
         } else if kind.is_file() {
-            fs::copy(&from, &to)
-                .map_err(|e| format!("{} -> {}: {e}", from.display(), to.display()))?;
+            copy_legacy_file(&from, &to)?;
+        } else {
+            return Err(format!(
+                "Refusing to migrate special file {}.",
+                from.display()
+            ));
         }
     }
     Ok(())
 }
 
 fn create_profile_dirs(dir: &Path) -> Result<(), String> {
-    fs::create_dir_all(dir.join("horizon-mods"))
-        .map_err(|e| format!("{}: {e}", dir.join("horizon-mods").display()))?;
-    for child in ["saves", "resourcepacks", "shaderpacks", "config"] {
-        fs::create_dir_all(dir.join(child))
-            .map_err(|e| format!("{}: {e}", dir.join(child).display()))?;
+    let profiles_root = dir
+        .parent()
+        .ok_or_else(|| "Profile directory has no parent.".to_owned())?;
+    let app_root = profiles_root
+        .parent()
+        .ok_or_else(|| "Profiles directory has no app-data parent.".to_owned())?;
+
+    match fs::symlink_metadata(app_root) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+            return Err("The app-data root is not a regular directory.".into());
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir_all(app_root).map_err(|e| format!("{}: {e}", app_root.display()))?;
+        }
+        Err(error) => return Err(format!("{}: {error}", app_root.display())),
+    }
+
+    match fs::symlink_metadata(profiles_root) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+            return Err("The profiles directory is not a regular directory.".into());
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir(profiles_root)
+                .map_err(|e| format!("{}: {e}", profiles_root.display()))?;
+        }
+        Err(error) => return Err(format!("{}: {error}", profiles_root.display())),
+    }
+
+    fs::create_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    for child in [
+        "horizon-mods",
+        "saves",
+        "resourcepacks",
+        "shaderpacks",
+        "config",
+    ] {
+        let path = dir.join(child);
+        if let Err(error) = fs::create_dir(&path) {
+            let _ = fs::remove_dir_all(dir);
+            return Err(format!("{}: {error}", path.display()));
+        }
     }
     Ok(())
 }
@@ -465,6 +683,19 @@ fn write_profile(dir: &Path, profile: &InstanceProfile) -> Result<(), String> {
     let text = serde_json::to_string_pretty(profile).map_err(|e| e.to_string())?;
     fs::write(&temp, text).map_err(|e| format!("{}: {e}", temp.display()))?;
     fs::rename(&temp, &path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Reject names that render inconsistently or inject control characters
+/// into profile labels and diagnostics. Names remain display metadata, never paths.
+fn validate_profile_name(name: &str) -> Result<(), String> {
+    let trimmed = name.trim();
+    if trimmed.is_empty() || trimmed.chars().count() > 48 {
+        return Err("Profile name must contain 1–48 characters.".into());
+    }
+    if trimmed.chars().any(char::is_control) {
+        return Err("Profile name must not contain control characters.".into());
+    }
+    Ok(())
 }
 
 fn validate_id(id: &str) -> Result<(), String> {
@@ -547,6 +778,43 @@ mod tests {
     }
 
     #[test]
+    fn rejects_duplicate_or_malformed_mod_selections() {
+        let temp = TestDir::new();
+        let store = ProfileStore::new(&temp.0);
+        let mut profile = store.create("Validated", "26.3").unwrap();
+        profile.mods = vec![
+            ModSelection {
+                project_id: "example-mod".into(),
+                version_id: "1.0.0".into(),
+                enabled: true,
+            },
+            ModSelection {
+                project_id: "example-mod".into(),
+                version_id: "2.0.0".into(),
+                enabled: true,
+            },
+        ];
+        assert!(
+            profile
+                .validate()
+                .unwrap_err()
+                .contains("more than one selected version")
+        );
+
+        profile.mods.pop();
+        profile.mods[0].version_id = " 1.0.0".into();
+        assert!(
+            profile
+                .validate()
+                .unwrap_err()
+                .contains("surrounding whitespace")
+        );
+
+        profile.mods[0].version_id = "1.0.0".into();
+        assert!(profile.validate().is_ok());
+    }
+
+    #[test]
     fn rejects_versions_the_bundled_runtime_cannot_launch() {
         let temp = TestDir::new();
         let store = ProfileStore::new(&temp.0);
@@ -606,6 +874,30 @@ mod tests {
             .unwrap();
         assert_eq!(store.get(&first.id).unwrap().mods.len(), 1);
         assert!(store.get(&second.id).unwrap().mods.is_empty());
+    }
+
+    #[test]
+    fn mod_enable_state_is_persisted_per_profile() {
+        let temp = TestDir::new();
+        let store = ProfileStore::new(&temp.0);
+        let first = store.create("First", "26.3").unwrap();
+        let second = store.create("Second", "26.3").unwrap();
+        store
+            .add_mod(
+                &first.id,
+                ModSelection {
+                    project_id: "sodium".into(),
+                    version_id: "1.0.0".into(),
+                    enabled: true,
+                },
+            )
+            .unwrap();
+
+        let updated = store.set_mod_enabled(&first.id, "sodium", false).unwrap();
+        assert!(!updated.mods[0].enabled);
+        assert!(!store.get(&first.id).unwrap().mods[0].enabled);
+        assert!(store.get(&second.id).unwrap().mods.is_empty());
+        assert!(store.set_mod_enabled(&first.id, "missing", false).is_err());
     }
 
     #[test]
@@ -753,6 +1045,156 @@ mod tests {
             fs::read_to_string(temp.0.join("options.txt")).unwrap(),
             "lang:de_de"
         );
+
+        // A retry must merge files that were absent on the first attempt without
+        // replacing data already present in the profile.
+        fs::create_dir_all(temp.0.join("saves/NewWorld")).unwrap();
+        fs::write(temp.0.join("saves/NewWorld/level.dat"), "new legacy world").unwrap();
+        let resumed = store.migrate_legacy_data(&profile.id).unwrap();
+        assert!(resumed.contains(&"saves".to_owned()));
+        assert_eq!(
+            fs::read_to_string(target.join("saves/NewWorld/level.dat")).unwrap(),
+            "new legacy world"
+        );
+        assert_eq!(
+            fs::read_to_string(target.join("saves/OldWorld/level.dat")).unwrap(),
+            "legacy world"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn legacy_migration_rejects_source_and_destination_symlinks() {
+        use std::os::unix::fs::symlink;
+
+        let temp = TestDir::new();
+        let store = ProfileStore::new(&temp.0);
+        let profile = store.create("Symlink safety", "26.3").unwrap();
+        let target = store.profile_dir(&profile.id).unwrap();
+        let outside = temp.0.join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("keep.txt"), "untouched").unwrap();
+
+        // A legacy source directory link must not cause migration to read outside the app root.
+        symlink(&outside, temp.0.join("saves")).unwrap();
+        assert!(store.migrate_legacy_data(&profile.id).is_err());
+        assert_eq!(
+            fs::read_to_string(outside.join("keep.txt")).unwrap(),
+            "untouched"
+        );
+        fs::remove_file(temp.0.join("saves")).unwrap();
+
+        // A profile destination link must not cause migration to write outside the profile.
+        fs::remove_dir(target.join("saves")).unwrap();
+        symlink(&outside, target.join("saves")).unwrap();
+        fs::create_dir_all(temp.0.join("saves/World")).unwrap();
+        fs::write(temp.0.join("saves/World/level.dat"), "legacy").unwrap();
+        assert!(store.migrate_legacy_data(&profile.id).is_err());
+        assert!(!outside.join("World/level.dat").exists());
+        assert_eq!(
+            fs::read_to_string(outside.join("keep.txt")).unwrap(),
+            "untouched"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn profile_store_rejects_symlinked_roots_manifests_and_selection() {
+        use std::os::unix::fs::symlink;
+
+        // The instances root itself must not redirect profile reads outside the app data root.
+        let root_temp = TestDir::new();
+        let root_store = ProfileStore::new(&root_temp.0);
+        let root_profile = root_store.create("Root link", "26.3").unwrap();
+        root_store.select(&root_profile.id).unwrap();
+        let outside_root = root_temp.0.join("outside-instances");
+        fs::create_dir_all(&outside_root).unwrap();
+        fs::rename(
+            root_store.profiles_dir(),
+            root_temp.0.join("instances-real"),
+        )
+        .unwrap();
+        symlink(&outside_root, root_store.profiles_dir()).unwrap();
+        assert!(root_store.list().is_err());
+        assert!(root_store.game_dir(&root_profile.id).is_err());
+        assert!(root_store.selected_id().is_err());
+
+        // A profile-directory symlink must not redirect selected-profile checks.
+        let profile_temp = TestDir::new();
+        let profile_store = ProfileStore::new(&profile_temp.0);
+        let linked_profile = profile_store.create("Profile link", "26.3").unwrap();
+        profile_store.select(&linked_profile.id).unwrap();
+        let outside_profile = profile_temp.0.join("outside-profile");
+        fs::create_dir_all(&outside_profile).unwrap();
+        fs::write(
+            outside_profile.join("profile.json"),
+            serde_json::to_string(&linked_profile).unwrap(),
+        )
+        .unwrap();
+        let profile_dir = profile_store.profile_dir(&linked_profile.id).unwrap();
+        fs::rename(&profile_dir, profile_temp.0.join("profile-real")).unwrap();
+        symlink(&outside_profile, &profile_dir).unwrap();
+        assert!(profile_store.selected_id().is_err());
+
+        // A manifest symlink must not be read as a profile's metadata.
+        let manifest_temp = TestDir::new();
+        let manifest_store = ProfileStore::new(&manifest_temp.0);
+        let profile = manifest_store.create("Manifest link", "26.3").unwrap();
+        let profile_dir = manifest_store.profile_dir(&profile.id).unwrap();
+        let outside_manifest = manifest_temp.0.join("outside-profile.json");
+        fs::write(&outside_manifest, serde_json::to_string(&profile).unwrap()).unwrap();
+        fs::remove_file(profile_dir.join("profile.json")).unwrap();
+        symlink(&outside_manifest, profile_dir.join("profile.json")).unwrap();
+        assert!(manifest_store.get(&profile.id).is_err());
+        assert!(manifest_store.game_dir(&profile.id).is_err());
+        assert!(manifest_store.list().is_err());
+
+        // The selected-instance pointer is also data, not a path to follow.
+        let selection_temp = TestDir::new();
+        let selection_store = ProfileStore::new(&selection_temp.0);
+        let selected = selection_store.create("Selection link", "26.3").unwrap();
+        selection_store.select(&selected.id).unwrap();
+        let outside_selection = selection_temp.0.join("outside-selection");
+        fs::write(&outside_selection, selected.id.as_bytes()).unwrap();
+        fs::remove_file(selection_temp.0.join("selected-instance")).unwrap();
+        symlink(
+            &outside_selection,
+            selection_temp.0.join("selected-instance"),
+        )
+        .unwrap();
+        assert!(selection_store.selected_id().is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn profile_creation_rejects_a_symlinked_profiles_directory() {
+        use std::os::unix::fs::symlink;
+
+        let temp = TestDir::new();
+        let outside = temp.0.join("outside-instances");
+        fs::create_dir_all(&outside).unwrap();
+        symlink(&outside, temp.0.join(PROFILES_DIR)).unwrap();
+
+        let store = ProfileStore::new(&temp.0);
+        assert!(store.create("Must stay inside", "26.3").is_err());
+        assert_eq!(fs::read_dir(&outside).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn profile_names_reject_empty_overlong_and_control_characters() {
+        assert!(validate_profile_name("   ").is_err());
+        assert!(validate_profile_name(&"x".repeat(49)).is_err());
+        assert!(validate_profile_name("Survival\nAdmin").is_err());
+        assert!(validate_profile_name("Survival\u{001b}[31m").is_err());
+        assert!(validate_profile_name("  Survival  ").is_ok());
+
+        let temp = TestDir::new();
+        let store = ProfileStore::new(&temp.0);
+        assert!(store.create("Bad\nName", "26.3").is_err());
+        let profile = store.create("Valid", "26.3").unwrap();
+        assert!(store.rename(&profile.id, "Bad\tName").is_err());
+        assert!(store.duplicate(&profile.id, "Bad\rName").is_err());
+        assert_eq!(store.get(&profile.id).unwrap().name, "Valid");
     }
 
     #[test]

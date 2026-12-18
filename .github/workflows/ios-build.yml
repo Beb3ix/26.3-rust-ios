@@ -1,20 +1,8 @@
 name: iOS IPA build
 
+# Full Apple-target builds are expensive. Run them manually for release candidates
+# or high-impact changes; ordinary Rust/UI iterations use the focused regression workflows.
 on:
-  push:
-    branches:
-      - main
-      - launcher-redesign
-      - fix/launcher-resource-installer-race
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "crates/**"
-      - "packaging/ios/**"
-      - "docs/media/brand/icon-1024.png"
-      - ".github/workflows/ios-build.yml"
-  # iOS builds are intentionally manual on other branches: launcher work is committed in batches,
-  # and the full Apple-target build should run only for a release candidate.
   workflow_dispatch:
     inputs:
       release_version:
@@ -22,14 +10,6 @@ on:
         required: false
         default: ""
         type: string
-  pull_request:
-    paths:
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "crates/**"
-      - "packaging/ios/**"
-      - "docs/media/brand/icon-1024.png"
-      - ".github/workflows/ios-build.yml"
 permissions:
   contents: write
 

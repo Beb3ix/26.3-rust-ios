@@ -1,14 +1,17 @@
 //! The calls themselves. UIKit's are main-thread only: each takes the main thread's marker and does
 //! nothing without it (the game calls them from its event loop, on the main thread).
 use horizon_client_input::gamepad::{Button, GlyphStyle, PadState};
+use objc2::mutability::MainThreadOnly;
 use objc2::rc::Retained;
-use objc2::runtime::AnyObject;
-use objc2_foundation::{MainThreadMarker, NSDictionary, NSString, NSURL};
+use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
+use objc2::{ClassType, DeclaredClass, declare_class, msg_send_id};
+use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSString, NSURL};
 use objc2_game_controller::{
     GCController, GCControllerButtonInput, GCControllerDirectionPad, GCDevice,
 };
 use objc2_ui_kit::{
     UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication,
+    UIDocumentPickerDelegate, UIDocumentPickerMode, UIDocumentPickerViewController,
     UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIPasteboard, UIViewController,
 };
 use std::cell::RefCell;
@@ -36,6 +39,106 @@ pub fn copy_text(text: &str) {
 pub fn pasted_text() -> Option<String> {
     // Safety: as above; string returns nil when the pasteboard holds no text.
     unsafe { UIPasteboard::generalPasteboard().string() }.map(|s| s.to_string())
+}
+
+thread_local! {
+    /// The picker keeps its delegate weakly; retain it until its result is consumed.
+    static DOCUMENT_PICKER_DELEGATE: RefCell<Option<Retained<HmodPickerDelegate>>> = const { RefCell::new(None) };
+    static DOCUMENT_PICKER_RESULT: RefCell<Option<super::DocumentPickerResult>> = const { RefCell::new(None) };
+}
+
+declare_class!(
+    struct HmodPickerDelegate;
+
+    unsafe impl ClassType for HmodPickerDelegate {
+        type Super = NSObject;
+        type Mutability = MainThreadOnly;
+        const NAME: &'static str = "HorizonHmodPickerDelegate";
+    }
+
+    impl DeclaredClass for HmodPickerDelegate {
+        type Ivars = ();
+    }
+
+    unsafe impl NSObjectProtocol for HmodPickerDelegate {}
+
+    unsafe impl UIDocumentPickerDelegate for HmodPickerDelegate {
+        #[method(documentPicker:didPickDocumentsAtURLs:)]
+        fn documentPicker_didPickDocumentsAtURLs(
+            &self,
+            _controller: &UIDocumentPickerViewController,
+            urls: &NSArray<NSURL>,
+        ) {
+            // SAFETY: UIKit invokes this delegate on the main thread; the picker supplies
+            // an NSArray of valid NSURL objects for the selected document.
+            let path = unsafe {
+                urls.firstObject()
+                    .and_then(|url| url.path())
+                    .map(|path| std::path::PathBuf::from(path.to_string()))
+            };
+            DOCUMENT_PICKER_RESULT.with_borrow_mut(|result| {
+                *result = Some(match path {
+                    Some(path) => super::DocumentPickerResult::Selected(path),
+                    None => super::DocumentPickerResult::Failed(
+                        "The selected document did not provide a local file path.".into(),
+                    ),
+                });
+            });
+        }
+
+        #[method(documentPickerWasCancelled:)]
+        fn documentPickerWasCancelled(&self, _controller: &UIDocumentPickerViewController) {
+            DOCUMENT_PICKER_RESULT.with_borrow_mut(|result| {
+                *result = Some(super::DocumentPickerResult::Cancelled);
+            });
+        }
+    }
+);
+
+impl HmodPickerDelegate {
+    fn new(mtm: MainThreadMarker) -> Retained<Self> {
+        let this = mtm.alloc().set_ivars(());
+        // SAFETY: NSObject's init is the designated initializer for this delegate.
+        unsafe { msg_send_id![super(this), init] }
+    }
+}
+
+#[allow(deprecated)]
+pub fn pick_hmod(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) -> bool {
+    let (Some(mtm), Some(view_controller)) = (MainThreadMarker::new(), view_controller) else {
+        return false;
+    };
+    // SAFETY: winit supplies the live root view controller for the active iOS window.
+    let view_controller: &UIViewController = unsafe { view_controller.cast().as_ref() };
+    let allowed_types = NSArray::from_id_slice(&[NSString::from_str("public.data")]);
+    // Import mode gives the app a sandboxed copy, avoiding long-lived security-scoped URLs.
+    let picker = unsafe {
+        UIDocumentPickerViewController::initWithDocumentTypes_inMode(
+            mtm.alloc(),
+            &allowed_types,
+            UIDocumentPickerMode::Import,
+        )
+    };
+    let delegate = HmodPickerDelegate::new(mtm);
+    // SAFETY: the picker and delegate are alive, and all UIKit calls run on the main thread.
+    unsafe {
+        picker.setAllowsMultipleSelection(false);
+        picker.setShouldShowFileExtensions(true);
+        picker.setDelegate(Some(ProtocolObject::from_ref(&*delegate)));
+    }
+    DOCUMENT_PICKER_RESULT.with_borrow_mut(|result| *result = None);
+    DOCUMENT_PICKER_DELEGATE.with_borrow_mut(|slot| *slot = Some(delegate));
+    // SAFETY: called on the main thread with a live presenter and picker.
+    unsafe { view_controller.presentViewController_animated_completion(&picker, true, None) };
+    true
+}
+
+pub fn take_document_picker_result() -> Option<super::DocumentPickerResult> {
+    let result = DOCUMENT_PICKER_RESULT.with_borrow_mut(Option::take);
+    if result.is_some() {
+        DOCUMENT_PICKER_DELEGATE.with_borrow_mut(|slot| *slot = None);
+    }
+    result
 }
 
 thread_local! {

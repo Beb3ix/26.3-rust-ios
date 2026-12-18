@@ -240,7 +240,19 @@ pub fn download_profile_files(
 ) -> Result<DownloadReport, String> {
     manifest.validate()?;
     let root = profile_dir.as_ref();
-    fs::create_dir_all(root).map_err(|e| format!("{}: {e}", root.display()))?;
+    match fs::symlink_metadata(root) {
+        Ok(metadata) if metadata.file_type().is_symlink() || !metadata.is_dir() => {
+            return Err(format!(
+                "Download profile root is not a regular directory: {}.",
+                root.display()
+            ));
+        }
+        Ok(_) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            fs::create_dir_all(root).map_err(|e| format!("{}: {e}", root.display()))?;
+        }
+        Err(error) => return Err(format!("{}: {error}", root.display())),
+    }
     let root = fs::canonicalize(root).map_err(|e| format!("{}: {e}", root.display()))?;
     let mut report = DownloadReport::default();
     for entry in &manifest.files {
@@ -456,6 +468,28 @@ mod tests {
         let mut value = manifest();
         value.files[0].size_bytes = MAX_FILE_BYTES + 1;
         assert!(value.validate().is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_a_symlinked_profile_root_before_downloading() {
+        use std::os::unix::fs::symlink;
+
+        let base = std::env::temp_dir().join(format!(
+            "horizon-download-root-link-{}-{}",
+            std::process::id(),
+            TEMP_ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        let outside = base.join("outside");
+        let linked = base.join("linked-profile");
+        fs::create_dir_all(&outside).unwrap();
+        symlink(&outside, &linked).unwrap();
+
+        let error = download_profile_files(&manifest(), &linked).unwrap_err();
+        assert!(error.contains("not a regular directory"));
+        assert!(!outside.join("assets").exists());
+
+        let _ = fs::remove_dir_all(base);
     }
 
     #[test]

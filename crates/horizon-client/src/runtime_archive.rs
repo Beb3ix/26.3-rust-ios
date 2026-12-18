@@ -48,16 +48,80 @@ fn try_acquire_install_lock(lock: &Mutex<()>) -> Result<MutexGuard<'_, ()>, Stri
 /// safely extracts it, locates horizon-resources.json, then atomically publishes
 /// that directory as <data directory>/resources.
 pub fn install_pinned_github_release_resources(data_dir: impl AsRef<Path>) -> Result<u64, String> {
-    install_pinned_github_release_resources_with_progress(data_dir, |_, _| {})
+    install_pinned_github_release_resources_with_progress(data_dir, |_, _, _| {})
 }
 
-/// Same pinned installer with byte-level download progress for the launcher UI.
+/// The current stage reported by the pinned resource installer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InstallStage {
+    Download,
+    Extract,
+}
+
+/// Validate the installed resource bundle before treating it as ready.
+///
+/// The old two-marker check accepted stale or truncated folders. The runtime
+/// manifest pins the data version, while these files are consumed by the
+/// registry, block-facts and renderer loaders. Reject symlinks and empty files
+/// before the game loader opens them.
+pub fn validate_resource_root(root: &Path) -> Result<(), String> {
+    let root_metadata = fs::symlink_metadata(root)
+        .map_err(|error| format!("Папка ресурсов недоступна: {error}"))?;
+    if root_metadata.file_type().is_symlink() || !root_metadata.is_dir() {
+        return Err("Папка ресурсов должна быть обычной директорией.".into());
+    }
+
+    let read_json = |name: &str| -> Result<serde_json::Value, String> {
+        let path = root.join(name);
+        let metadata = fs::symlink_metadata(&path)
+            .map_err(|error| format!("Не найден файл ресурсов {name}: {error}"))?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() == 0 {
+            return Err(format!(
+                "Файл ресурсов {name} отсутствует, пуст или небезопасен."
+            ));
+        }
+        serde_json::from_reader(File::open(&path).map_err(|error| format!("{name}: {error}"))?)
+            .map_err(|error| format!("Повреждён JSON ресурсов {name}: {error}"))
+    };
+
+    let manifest = read_json("horizon-resources.json")?;
+    if manifest
+        .get("data_version")
+        .and_then(serde_json::Value::as_i64)
+        != Some(i64::from(horizon_world::DATA_VERSION))
+    {
+        return Err("Ресурсы относятся к другой версии данных Horizon.".into());
+    }
+
+    let behaviours = read_json("block-behaviours.json")?;
+    if behaviours.is_null() {
+        return Err("Файл block-behaviours.json не содержит данных.".into());
+    }
+    let facts = read_json("facts.json")?;
+    if facts.is_null() {
+        return Err("Файл facts.json не содержит данных.".into());
+    }
+    let tags = read_json("block-tags.json")?;
+    if !tags.is_object() {
+        return Err("Файл block-tags.json имеет неверную структуру.".into());
+    }
+
+    let assets = root.join("assets");
+    let assets_metadata = fs::symlink_metadata(&assets)
+        .map_err(|error| format!("Папка assets не найдена: {error}"))?;
+    if assets_metadata.file_type().is_symlink() || !assets_metadata.is_dir() {
+        return Err("Папка assets отсутствует или небезопасна.".into());
+    }
+    Ok(())
+}
+
+/// Same pinned installer with byte-level download and extraction progress for the launcher UI.
 pub fn install_pinned_github_release_resources_with_progress<F>(
     data_dir: impl AsRef<Path>,
     on_progress: F,
 ) -> Result<u64, String>
 where
-    F: FnMut(u64, u64),
+    F: FnMut(InstallStage, u64, u64),
 {
     let _guard = try_acquire_install_lock(&INSTALL_LOCK)?;
     install_archive(ARCHIVE_URL, data_dir.as_ref(), on_progress)
@@ -65,7 +129,7 @@ where
 
 fn install_archive<F>(url: &str, data_dir: &Path, mut on_progress: F) -> Result<u64, String>
 where
-    F: FnMut(u64, u64),
+    F: FnMut(InstallStage, u64, u64),
 {
     fs::create_dir_all(data_dir).map_err(|e| format!("Папка данных приложения: {e}"))?;
     let root = fs::canonicalize(data_dir).map_err(|e| e.to_string())?;
@@ -88,11 +152,16 @@ where
     let backup = root.join(format!(".horizon-resources-{id}.backup"));
 
     let result = (|| {
-        download_archive(url, &zip_path, &mut on_progress)?;
+        download_archive(url, &zip_path, &mut |done, total| {
+            on_progress(InstallStage::Download, done, total);
+        })?;
 
         fs::create_dir(&stage).map_err(|e| format!("Подготовка распаковки: {e}"))?;
-        extract_safely(&zip_path, &stage)?;
+        extract_safely_with_progress(&zip_path, &stage, |done, total| {
+            on_progress(InstallStage::Extract, done, total);
+        })?;
         let resource_root = find_resource_root(&stage)?;
+        validate_resource_root(&resource_root)?;
         if fs::symlink_metadata(&target).is_ok_and(|m| m.file_type().is_symlink()) {
             return Err("Папка resources является символической ссылкой.".into());
         }
@@ -338,14 +407,32 @@ fn find_resource_root(stage: &Path) -> Result<PathBuf, String> {
 }
 
 fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
+    extract_safely_with_progress(zip_path, destination, |_, _| {})
+}
+
+fn extract_safely_with_progress<F>(
+    zip_path: &Path,
+    destination: &Path,
+    mut on_progress: F,
+) -> Result<(), String>
+where
+    F: FnMut(u64, u64),
+{
     let file = File::open(zip_path).map_err(|e| format!("Открытие ZIP: {e}"))?;
     let mut archive = ZipArchive::new(file).map_err(|e| format!("Повреждённый ZIP: {e}"))?;
     if archive.is_empty() || archive.len() > MAX_ENTRIES {
         return Err("Недопустимое количество файлов в ZIP.".into());
     }
+    let total_expanded = (0..archive.len()).try_fold(0u64, |total, index| {
+        let entry = archive
+            .by_index(index)
+            .map_err(|e| format!("Чтение ZIP: {e}"))?;
+        Ok::<u64, String>(total.saturating_add(entry.size()))
+    })?;
     let mut seen = HashSet::new();
     let mut expanded = 0u64;
     let mut buffer = [0u8; 64 * 1024];
+    on_progress(0, total_expanded);
     for index in 0..archive.len() {
         let mut entry = archive
             .by_index(index)
@@ -379,13 +466,15 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
                 return Err("Тип записи ZIP не совпадает с файлом.".into());
             }
         }
-        expanded = expanded.saturating_add(entry.size());
-        if expanded > MAX_EXPANDED {
+        let next_expanded = expanded.saturating_add(entry.size());
+        if next_expanded > MAX_EXPANDED {
             return Err("Распакованный архив превышает лимит 12 ГБ.".into());
         }
         let path = destination.join(relative);
         if entry.is_dir() {
             fs::create_dir_all(&path).map_err(|e| format!("Создание папки: {e}"))?;
+            expanded = next_expanded;
+            on_progress(expanded, total_expanded);
             continue;
         }
         fs::create_dir_all(path.parent().ok_or("У файла ZIP нет родительской папки.")?)
@@ -396,6 +485,7 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
             .open(&path)
             .map_err(|e| format!("Создание файла {}: {e}", path.display()))?;
         let mut copied = 0u64;
+        let mut last_reported = 0u64;
         loop {
             let count = entry
                 .read(&mut buffer)
@@ -410,6 +500,10 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
             output
                 .write_all(&buffer[..count])
                 .map_err(|e| format!("Запись распакованного файла: {e}"))?;
+            if copied.saturating_sub(last_reported) >= 1024 * 1024 {
+                on_progress(expanded.saturating_add(copied), total_expanded);
+                last_reported = copied;
+            }
         }
         if copied != entry.size() {
             return Err("Размер распакованного файла не совпадает.".into());
@@ -417,7 +511,10 @@ fn extract_safely(zip_path: &Path, destination: &Path) -> Result<(), String> {
         output
             .sync_all()
             .map_err(|e| format!("Сохранение распакованного файла: {e}"))?;
+        expanded = next_expanded;
+        on_progress(expanded, total_expanded);
     }
+    on_progress(total_expanded, total_expanded);
     Ok(())
 }
 
@@ -568,6 +665,59 @@ mod tests {
         assert_eq!(ARCHIVE_SHA256.len(), 64);
     }
     #[test]
+    fn validates_resource_root_and_rejects_stale_data_versions() {
+        let temp = temporary_test_dir("resource-root-validation");
+        fs::create_dir(temp.join("assets")).unwrap();
+        fs::write(
+            temp.join("horizon-resources.json"),
+            format!(r#"{{"data_version":{}}}"#, horizon_world::DATA_VERSION),
+        )
+        .unwrap();
+        fs::write(temp.join("block-behaviours.json"), "{}").unwrap();
+        fs::write(temp.join("facts.json"), "{}").unwrap();
+        fs::write(temp.join("block-tags.json"), "{}").unwrap();
+
+        assert!(validate_resource_root(&temp).is_ok());
+
+        fs::write(temp.join("horizon-resources.json"), r#"{"data_version":0}"#).unwrap();
+        assert!(
+            validate_resource_root(&temp)
+                .unwrap_err()
+                .contains("другой версии")
+        );
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn resource_validation_rejects_symlinked_markers() {
+        use std::os::unix::fs::symlink;
+
+        let temp = temporary_test_dir("resource-root-symlink");
+        fs::create_dir(temp.join("assets")).unwrap();
+        fs::write(
+            temp.join("horizon-resources.json"),
+            format!(r#"{{"data_version":{}}}"#, horizon_world::DATA_VERSION),
+        )
+        .unwrap();
+        fs::write(temp.join("block-behaviours.json"), "{}").unwrap();
+        fs::write(temp.join("facts.json"), "{}").unwrap();
+        fs::write(temp.join("block-tags.json.real"), "{}").unwrap();
+        symlink(
+            temp.join("block-tags.json.real"),
+            temp.join("block-tags.json"),
+        )
+        .unwrap();
+
+        assert!(
+            validate_resource_root(&temp)
+                .unwrap_err()
+                .contains("небезопасен")
+        );
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
     fn marker_must_be_present() {
         let temp = std::env::temp_dir().join(format!(
             "horizon-marker-test-{}",
@@ -624,6 +774,28 @@ mod tests {
         let destination = temp.join("out");
         fs::create_dir_all(&destination).unwrap();
         assert!(extract_safely(&archive_path, &destination).is_err());
+        let _ = fs::remove_dir_all(temp);
+    }
+
+    #[test]
+    fn extraction_reports_monotonic_byte_progress() {
+        let temp = temporary_test_dir("extract-progress");
+        let archive = temp.join("progress.zip");
+        write_test_zip(&archive, &[("one.txt", b"first"), ("two.txt", b"second")]);
+        let destination = temp.join("out");
+        fs::create_dir_all(&destination).unwrap();
+
+        let mut progress = Vec::new();
+        extract_safely_with_progress(&archive, &destination, |done, total| {
+            progress.push((done, total));
+        })
+        .unwrap();
+
+        assert_eq!(progress.first(), Some(&(0, 11)));
+        assert_eq!(progress.last(), Some(&(11, 11)));
+        assert!(progress.windows(2).all(|pair| pair[0].0 <= pair[1].0));
+        assert_eq!(fs::read(destination.join("one.txt")).unwrap(), b"first");
+        assert_eq!(fs::read(destination.join("two.txt")).unwrap(), b"second");
         let _ = fs::remove_dir_all(temp);
     }
 
