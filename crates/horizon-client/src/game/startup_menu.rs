@@ -3263,17 +3263,24 @@ impl Loading {
                     let compact_label = if horizon_client::auth::current().is_some() {
                         "ВЫЙТИ ИЗ MICROSOFT"
                     } else {
-                        match self
-                            .menu
-                            .account_sign_in
-                            .as_ref()
-                            .map(horizon_account::SignIn::state)
+                        #[cfg(target_os = "ios")]
                         {
-                            Some(horizon_account::SignInState::Starting) => "ОТМЕНИТЬ ВХОД",
-                            Some(horizon_account::SignInState::Code(_)) => {
-                                "ОТКРЫТЬ MICROSOFT.COM/LINK"
+                            match self
+                                .menu
+                                .account_sign_in
+                                .as_ref()
+                                .map(horizon_account::SignIn::state)
+                            {
+                                Some(horizon_account::SignInState::Starting) => "ОТМЕНИТЬ ВХОД",
+                                Some(horizon_account::SignInState::Code(_)) => {
+                                    "ОТКРЫТЬ MICROSOFT.COM/LINK"
+                                }
+                                _ => "ВОЙТИ ЧЕРЕЗ MICROSOFT",
                             }
-                            _ => "ВОЙТИ ЧЕРЕЗ MICROSOFT",
+                        }
+                        #[cfg(not(target_os = "ios"))]
+                        {
+                            "ВОЙТИ ЧЕРЕЗ MICROSOFT"
                         }
                     };
                     batch.text(
