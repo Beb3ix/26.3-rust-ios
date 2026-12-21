@@ -279,6 +279,15 @@ fn launcher_clip_width(atlas: &HudAtlas, text: &str) -> f32 {
     display.max(body)
 }
 
+fn launcher_navigation_text_width(atlas: &HudAtlas, text: &str) -> f32 {
+    horizon_client::ui_theme::measure_hud(
+        atlas,
+        horizon_client::ui_theme::Face::PixelSemibold,
+        11.0,
+        text,
+    )
+}
+
 fn launcher_navigation_text(
     batch: &mut HudBatch,
     atlas: &HudAtlas,
@@ -287,12 +296,7 @@ fn launcher_navigation_text(
     y: f32,
     color: u32,
 ) {
-    let width = horizon_client::ui_theme::measure_hud(
-        atlas,
-        horizon_client::ui_theme::Face::PixelSemibold,
-        11.0,
-        text,
-    );
+    let width = launcher_navigation_text_width(atlas, text);
     let mut ui = horizon_client::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
     ui.text_line(
         horizon_client::ui_theme::Face::PixelSemibold,
@@ -5862,6 +5866,21 @@ mod tests {
             assert!(y >= 0.0 && y + dialog_height <= height);
             assert!(button_y + 32.0 <= y + dialog_height);
             assert!(button_width >= 100.0);
+        }
+    }
+
+    #[test]
+    fn bottom_navigation_labels_fit_the_iphone_portrait_and_landscape_tabs() {
+        let atlas = HudAtlas::build(Path::new("/nonexistent/horizon-navigation-test-assets")).unwrap();
+        let labels = ["ГЛАВНАЯ", "СБОРКИ", "МОДЫ", "АККАУНТ", "НАСТР."];
+        for width in [390.0_f32, 562.5_f32] {
+            let item_width = width / labels.len() as f32;
+            for label in labels {
+                assert!(
+                    launcher_navigation_text_width(&atlas, label) <= item_width - 12.0,
+                    "navigation label {label} must fit a {item_width}px iPhone tab"
+                );
+            }
         }
     }
 
