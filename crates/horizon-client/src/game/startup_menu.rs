@@ -3391,8 +3391,8 @@ impl Loading {
                 builds_y,
                 content_width,
                 builds_height,
-                horizon_client::hud::rgba(51, 91, 91, 255),
-                horizon_client::hud::rgba(31, 59, 66, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.lip),
             );
             launcher_text(
                 batch,
@@ -3491,8 +3491,8 @@ impl Loading {
                     offline_button_y,
                     content_width - 20.0,
                     offline_button_height,
-                    horizon_client::hud::rgba(53, 105, 157, 255),
-                    horizon_client::hud::rgba(35, 69, 106, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.lip),
                 );
                 launcher_text(
                     batch,
@@ -3529,14 +3529,14 @@ impl Loading {
                         content_width - 20.0,
                         42.0,
                         if horizon_client::auth::current().is_some() {
-                            horizon_client::hud::rgba(139, 66, 75, 255)
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.danger)
                         } else {
-                            horizon_client::hud::rgba(49, 166, 119, 255)
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.face)
                         },
                         if horizon_client::auth::current().is_some() {
-                            horizon_client::hud::rgba(91, 43, 52, 255)
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.outline)
                         } else {
-                            horizon_client::hud::rgba(31, 105, 80, 255)
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.face_lip)
                         },
                     );
                     let compact_label = if horizon_client::auth::current().is_some() {
@@ -3688,8 +3688,8 @@ impl Loading {
                                         account_button_y,
                                         content_width,
                                         42.0,
-                                        horizon_client::hud::rgba(139, 66, 75, 255),
-                                        horizon_client::hud::rgba(91, 43, 52, 255),
+                                        launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
+                                        launcher_theme_color(horizon_theme::BLOCKS_DARK.outline),
                                     );
                                     launcher_text(
                                         batch,
@@ -3731,8 +3731,8 @@ impl Loading {
                                         account_button_y,
                                         content_width,
                                         42.0,
-                                        horizon_client::hud::rgba(49, 166, 119, 255),
-                                        horizon_client::hud::rgba(31, 105, 80, 255),
+                                        launcher_theme_color(horizon_theme::BLOCKS_DARK.face),
+                                        launcher_theme_color(horizon_theme::BLOCKS_DARK.face_lip),
                                     );
                                     launcher_text(
                                         batch,
@@ -3774,8 +3774,8 @@ impl Loading {
                                         account_button_y,
                                         content_width,
                                         42.0,
-                                        horizon_client::hud::rgba(49, 166, 119, 255),
-                                        horizon_client::hud::rgba(31, 105, 80, 255),
+                                        launcher_theme_color(horizon_theme::BLOCKS_DARK.face),
+                                        launcher_theme_color(horizon_theme::BLOCKS_DARK.face_lip),
                                     );
                                     launcher_text(
                                         batch,
@@ -3893,8 +3893,8 @@ impl Loading {
                         button_y,
                         button_width,
                         32.0,
-                        horizon_client::hud::rgba(83, 100, 124, 255),
-                        horizon_client::hud::rgba(48, 61, 80, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.lip),
                     );
                     launcher_text(
                         batch,
@@ -3912,8 +3912,8 @@ impl Loading {
                         button_y,
                         button_width,
                         32.0,
-                        horizon_client::hud::rgba(49, 166, 119, 255),
-                        horizon_client::hud::rgba(31, 105, 80, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.face),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.face_lip),
                     );
                     launcher_text(
                         batch,
@@ -4007,7 +4007,7 @@ impl Loading {
                         let row = index / 2;
                         let x = left + 14.0 + column as f32 * (tile_width + gap);
                         let y = game_card_y + 48.0 + row as f32 * 30.0;
-                        let color = horizon_client::hud::rgba(53, 105, 157, 255);
+                        let color = launcher_theme_color(horizon_theme::BLOCKS_DARK.button);
                         launcher_draw_button(
                             batch,
                             atlas,
@@ -4016,7 +4016,7 @@ impl Loading {
                             tile_width,
                             26.0,
                             color,
-                            horizon_client::hud::rgba(35, 69, 106, 255),
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.lip),
                         );
                         launcher_text(
                             batch,
@@ -4035,8 +4035,8 @@ impl Loading {
                         game_button_y,
                         content_width - 20.0,
                         28.0,
-                        horizon_client::hud::rgba(41, 79, 111, 255),
-                        horizon_client::hud::rgba(29, 55, 79, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.lip),
                     );
                     launcher_text(
                         batch,
@@ -4055,8 +4055,8 @@ impl Loading {
                         game_button_y,
                         content_width - 20.0,
                         30.0,
-                        horizon_client::hud::rgba(53, 105, 157, 255),
-                        horizon_client::hud::rgba(35, 69, 106, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.lip),
                     );
                     launcher_text(
                         batch,
@@ -4117,8 +4117,8 @@ impl Loading {
                     resources_button_y,
                     content_width - 20.0,
                     30.0,
-                    horizon_client::hud::rgba(44, 153, 125, 255),
-                    horizon_client::hud::rgba(29, 94, 82, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.face),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.face_lip),
                 );
                 launcher_text(
                     batch,
@@ -4824,8 +4824,8 @@ impl Loading {
             58.0,
             104.0,
             42.0,
-            horizon_client::hud::rgba(39, 169, 145, 255),
-            horizon_client::hud::rgba(27, 105, 103, 255),
+            launcher_theme_color(horizon_theme::BLOCKS_DARK.face),
+            launcher_theme_color(horizon_theme::BLOCKS_DARK.face_lip),
         );
         launcher_text(
             batch,
