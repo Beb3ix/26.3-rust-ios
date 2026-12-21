@@ -2427,17 +2427,14 @@ impl Loading {
             && self.menu.profile_name_edit.is_none()
         {
             if !self.menu.launcher_sidebar_open
-                && let Some(index) = launcher_bottom_nav_index(
-                    self.menu.cursor.0,
-                    self.menu.cursor.1,
-                    width,
-                    height,
-                )
+                && let Some(index) =
+                    launcher_bottom_nav_index(self.menu.cursor.0, self.menu.cursor.1, width, height)
             {
-                self.menu.launcher_page = launcher_page_from_navigation_index(index);
-                if self.menu.launcher_page == LauncherPage::Mods {
+                let next_page = launcher_page_from_navigation_index(index);
+                if next_page == LauncherPage::Mods && self.menu.launcher_page != next_page {
                     self.menu.local_mods_profile = None;
                 }
+                self.menu.launcher_page = next_page;
                 return;
             }
 
@@ -2466,10 +2463,11 @@ impl Loading {
                     let index = ((y - nav_top) / row_step).floor() as usize;
                     let row_y = nav_top + index as f32 * row_step;
                     if y <= row_y + row_height {
-                        self.menu.launcher_page = launcher_page_from_navigation_index(index);
-                        if self.menu.launcher_page == LauncherPage::Mods {
+                        let next_page = launcher_page_from_navigation_index(index);
+                        if next_page == LauncherPage::Mods && self.menu.launcher_page != next_page {
                             self.menu.local_mods_profile = None;
                         }
+                        self.menu.launcher_page = next_page;
                     }
                 }
                 self.menu.launcher_sidebar_open = false;
@@ -3075,14 +3073,7 @@ impl Loading {
             }
             // Small square glyph keeps the compact bar legible without
             // shrinking the Pixelify labels below their minimum touch size.
-            batch.fill(
-                atlas,
-                center - 3.0,
-                top + 12.0,
-                6.0,
-                6.0,
-                color,
-            );
+            batch.fill(atlas, center - 3.0, top + 12.0, 6.0, 6.0, color);
             launcher_navigation_text(batch, atlas, label, center, top + 31.0, color);
         }
     }
@@ -5882,7 +5873,10 @@ mod tests {
         let item_width = width / 5.0;
         for index in 0..5 {
             let center = (index as f32 + 0.5) * item_width;
-            assert_eq!(launcher_bottom_nav_index(center, top + 29.0, width, height), Some(index));
+            assert_eq!(
+                launcher_bottom_nav_index(center, top + 29.0, width, height),
+                Some(index)
+            );
             assert_eq!(
                 launcher_page_from_navigation_index(index),
                 [
@@ -5895,11 +5889,26 @@ mod tests {
             );
         }
         assert_eq!(launcher_bottom_nav_index(0.0, top, width, height), Some(0));
-        assert_eq!(launcher_bottom_nav_index(width, height, width, height), Some(4));
-        assert_eq!(launcher_bottom_nav_index(width / 2.0, top - 0.1, width, height), None);
-        assert_eq!(launcher_bottom_nav_index(width / 2.0, height + 0.1, width, height), None);
-        assert_eq!(launcher_bottom_nav_index(-0.1, top + 20.0, width, height), None);
-        assert_eq!(launcher_bottom_nav_index(width + 0.1, top + 20.0, width, height), None);
+        assert_eq!(
+            launcher_bottom_nav_index(width, height, width, height),
+            Some(4)
+        );
+        assert_eq!(
+            launcher_bottom_nav_index(width / 2.0, top - 0.1, width, height),
+            None
+        );
+        assert_eq!(
+            launcher_bottom_nav_index(width / 2.0, height + 0.1, width, height),
+            None
+        );
+        assert_eq!(
+            launcher_bottom_nav_index(-0.1, top + 20.0, width, height),
+            None
+        );
+        assert_eq!(
+            launcher_bottom_nav_index(width + 0.1, top + 20.0, width, height),
+            None
+        );
     }
 
     #[test]
