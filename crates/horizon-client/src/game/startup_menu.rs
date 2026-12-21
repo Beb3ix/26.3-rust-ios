@@ -246,7 +246,13 @@ fn launcher_sidebar_layout(height: f32) -> (f32, f32, f32) {
 }
 
 fn launcher_profile_list_top(height: f32) -> f32 {
-    if height < 350.0 { 104.0 } else { 112.0 }
+    if height < 300.0 {
+        98.0
+    } else if height < 350.0 {
+        104.0
+    } else {
+        112.0
+    }
 }
 
 fn launcher_profile_card_height(height: f32) -> f32 {
@@ -337,10 +343,16 @@ fn launcher_build_action_index(x: f32, left: f32, content_width: f32) -> Option<
 
 fn launcher_profile_visible_rows(height: f32, has_status: bool) -> usize {
     let list_top = launcher_profile_list_top(height);
-    let card_step = launcher_profile_card_height(height) + 8.0;
+    let card_height = launcher_profile_card_height(height);
+    let row_step = card_height + 8.0;
     let status_space = if has_status { 24.0 } else { 0.0 };
-    ((launcher_build_actions_y(height) - list_top - 8.0 - status_space).max(0.0) / card_step)
-        .floor() as usize
+    let available = (launcher_build_actions_y(height) - list_top - 8.0 - status_space)
+        .max(0.0);
+    if available < card_height {
+        0
+    } else {
+        1 + ((available - card_height) / row_step).floor() as usize
+    }
 }
 
 /// Scrollbar thumb geometry for the Builds list. Returns (top, height).
@@ -558,7 +570,13 @@ fn launcher_mod_folder_button_y(height: f32) -> f32 {
 }
 
 fn launcher_mod_list_top(height: f32) -> f32 {
-    if height < 350.0 { 134.0 } else { 140.0 }
+    if height < 300.0 {
+        130.0
+    } else if height < 350.0 {
+        134.0
+    } else {
+        140.0
+    }
 }
 
 fn launcher_mod_row_height(height: f32) -> f32 {
@@ -599,7 +617,7 @@ fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
         let section_y = 180.0;
         // Very short landscape uses a single action row; there is not enough
         // vertical space for the explanatory Microsoft text and a separate CTA.
-        let button_y = 166.0;
+        let button_y = if height < 280.0 { 165.0 } else { 166.0 };
         (section_y, section_y + 24.0, section_y + 48.0, button_y)
     } else if height < 390.0 {
         let section_y: f32 = 180.0;
@@ -653,9 +671,24 @@ fn launcher_settings_category_index(
 }
 
 fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
-    if height < 350.0 {
+    if height < 280.0 {
+        // The iPhone landscape safe viewport is shorter than the raw HUD.
+        // Shift both compact cards up so the second action clears navigation.
+        let card_height = 68.0;
+        let game_card_y = 80.0;
+        let game_button_y = game_card_y + 34.0;
+        let resources_card_y = game_card_y + card_height + 3.0;
+        let resources_button_y = resources_card_y + 34.0;
+        (
+            game_card_y,
+            game_button_y,
+            resources_card_y,
+            resources_button_y,
+            card_height,
+        )
+    } else if height < 350.0 {
         // Fit both settings actions above the persistent phone navigation bar
-        // on the shortest landscape viewports.
+        // on short landscape viewports.
         let card_height = 68.0;
         let game_card_y = 86.0;
         let game_button_y = game_card_y + 34.0;
@@ -5211,6 +5244,45 @@ mod tests {
         assert!(dialog_y >= 0.0 && dialog_y + dialog_height <= height);
         assert!(button_y + 32.0 <= dialog_y + dialog_height);
         assert!(button_width >= 100.0);
+    }
+
+    #[test]
+    fn iphone_landscape_safe_area_keeps_short_controls_inside_the_viewport() {
+        // iPhone 12 landscape: 633 × 293 logical HUD units before UIKit
+        // insets, then 562.5 × 277.25 after the side and home-indicator areas.
+        let insets = launcher_safe_insets_to_hud([0.0, 47.0, 21.0, 47.0], 3.0, 4.0);
+        assert_eq!(insets, [0.0, 35.25, 15.75, 35.25]);
+        let width = 633.0 - insets[1] - insets[3];
+        let height = 293.0 - insets[0] - insets[2];
+        assert!((width - 562.5).abs() < 0.001);
+        assert!((height - 277.25).abs() < 0.001);
+
+        let bottom_navigation_top = height - 58.0;
+        let actions_top = launcher_build_actions_y(height);
+        let profile_rows = launcher_profile_visible_rows(height, false);
+        assert_eq!(profile_rows, 1);
+        let profile_bottom = launcher_profile_list_top(height)
+            + launcher_profile_card_height(height);
+        assert!(profile_bottom + 8.0 <= actions_top);
+        assert!(actions_top + 52.0 <= bottom_navigation_top - 12.0);
+
+        let mod_rows = launcher_mod_visible_rows(height);
+        assert_eq!(mod_rows, 1);
+        let mod_bottom = launcher_mod_list_top(height) + launcher_mod_row_height(height);
+        let mod_folder_y = launcher_mod_folder_button_y(height);
+        assert!(mod_bottom + 8.0 <= mod_folder_y);
+        assert!(mod_folder_y + 26.0 <= bottom_navigation_top - 6.0);
+
+        let account_button_y = launcher_account_layout(height).3;
+        assert!(account_button_y + 42.0 <= bottom_navigation_top - 12.0);
+        let mod_detail_button_y = launcher_mod_detail_button_y(height);
+        assert!(mod_detail_button_y + 42.0 <= bottom_navigation_top - 12.0);
+
+        let (_, game_button_y, resources_card_y, resources_button_y, card_height) =
+            launcher_settings_layout(height);
+        assert!(game_button_y + 30.0 <= resources_card_y);
+        assert!(resources_button_y + 30.0 <= bottom_navigation_top);
+        assert!(resources_card_y + card_height <= bottom_navigation_top);
     }
 
     #[test]
