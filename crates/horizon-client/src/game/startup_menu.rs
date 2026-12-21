@@ -5695,6 +5695,8 @@ mod tests {
                 launcher_offline_account_layout(height);
             let offline_card_bottom = 78.0 + card_height;
             assert!(offline_button_y + offline_button_height <= offline_card_bottom);
+            let offline_name_y = launcher_offline_account_layout(height).1;
+            assert!(offline_name_y + 18.0 <= offline_button_y, "offline nickname and action must not overlap");
 
             let (section_y, description_y, code_y, account_button_y) =
                 launcher_account_layout(height);
@@ -5702,7 +5704,7 @@ mod tests {
             if height < 350.0 {
                 // Compact landscape intentionally replaces the multi-line
                 // Microsoft card with a single action row.
-                assert_eq!(account_button_y, 166.0);
+                assert_eq!(account_button_y, 174.0);
                 assert!(account_button_y >= section_y - 14.0);
                 assert!(account_button_y + 42.0 <= height - 58.0 - 12.0);
             } else {
@@ -5996,8 +5998,26 @@ mod tests {
             assert!(game_button_y + 30.0 <= resources_card_y);
             assert!(resources_button_y + 30.0 <= height - 58.0);
             assert!(resources_button_y >= resources_card_y);
+            let resources_height = launcher_settings_resource_card_height(height);
+            assert!(resources_button_y + 30.0 <= resources_card_y + resources_height);
+            assert!(resources_card_y + resources_height <= height - 58.0);
             assert!(card_height >= 68.0);
         }
+    }
+
+    #[test]
+    fn iphone_portrait_settings_tiles_hints_and_actions_have_real_clearance() {
+        let (game_y, game_button_y, resources_y, resources_button_y, game_height) =
+            launcher_settings_layout(763.0);
+        let last_tile_bottom = game_y + 48.0 + 4.0 * 30.0 + 26.0;
+        assert!(last_tile_bottom + 8.0 <= game_button_y);
+        assert!(game_button_y + 28.0 <= game_y + game_height);
+        assert!(game_y + game_height + 12.0 <= resources_y);
+        let resources_bottom = resources_y + launcher_settings_resource_card_height(763.0);
+        let hint_bottom = resources_y + 48.0 + 18.0;
+        assert!(hint_bottom + 8.0 <= resources_button_y);
+        assert!(resources_button_y + 30.0 <= resources_bottom);
+        assert!(resources_bottom <= 763.0 - 58.0);
     }
 
     #[test]
@@ -6315,7 +6335,7 @@ mod tests {
         for height in [291.0, 320.0, 349.0, 375.0, 390.0, 430.0] {
             let (heading_y, description_y, code_y, button_y) = launcher_account_layout(height);
             if height < 350.0 {
-                assert_eq!(button_y, 166.0);
+                assert_eq!(button_y, 174.0);
                 assert!(button_y + 42.0 <= height - 58.0 - 12.0);
             } else {
                 assert!(heading_y < description_y && description_y < code_y);
