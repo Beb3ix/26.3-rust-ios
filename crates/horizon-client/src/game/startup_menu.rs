@@ -4399,7 +4399,11 @@ impl Loading {
                     },
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 ),
-                (2, "НАЗАД", launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft)),
+                (
+                    2,
+                    "НАЗАД",
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
+                ),
             ] {
                 let text_x =
                     button_x[index] + (button_width - launcher_text_width(atlas, label)) / 2.0;
