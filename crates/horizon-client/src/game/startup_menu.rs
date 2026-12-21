@@ -5722,7 +5722,7 @@ mod tests {
 
     #[test]
     fn compact_account_sections_do_not_overlap_or_leave_the_viewport() {
-        for height in [291.0, 320.0, 375.0] {
+        for height in [291.0, 320.0, 375.0, 390.0, 420.0] {
             let (card_height, _, offline_button_y, offline_button_height) =
                 launcher_offline_account_layout(height);
             let offline_card_bottom = 78.0 + card_height;
@@ -6367,14 +6367,17 @@ mod tests {
 
     #[test]
     fn account_actions_stay_above_navigation_on_compact_phones() {
-        for height in [291.0, 320.0, 349.0, 375.0, 390.0, 430.0] {
+        for height in [291.0, 320.0, 349.0, 375.0, 390.0, 420.0, 430.0, 499.0, 500.0] {
             let (heading_y, description_y, code_y, button_y) = launcher_account_layout(height);
-            if height < 350.0 {
-                assert_eq!(button_y, 174.0);
+            if height < 430.0 {
+                // Compact landscape omits the multi-line instructions and
+                // exposes one tappable Microsoft action row.
+                let expected_y = if height < 350.0 { 174.0 } else { 188.0 };
+                assert_eq!(button_y, expected_y);
                 assert!(button_y + 42.0 <= height - 58.0 - 12.0);
             } else {
                 assert!(heading_y < description_y && description_y < code_y);
-                assert!(button_y >= code_y + 12.0);
+                assert!(button_y >= code_y + 18.0);
                 assert!(button_y + 42.0 <= height - 58.0 - 12.0);
             }
         }
