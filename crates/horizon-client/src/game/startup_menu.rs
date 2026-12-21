@@ -665,7 +665,8 @@ fn launcher_mod_visible_rows(height: f32) -> usize {
 fn launcher_mod_detail_visible_lines(height: f32) -> usize {
     let list_top = 142.0;
     let bottom = launcher_mod_detail_button_y(height) - 24.0;
-    ((bottom - list_top).max(0.0) / 12.0).floor() as usize
+    // Geist body copy uses an 18 HUD-unit line box, matching launcher_text.
+    ((bottom - list_top).max(0.0) / 18.0).floor() as usize
 }
 
 fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
@@ -798,44 +799,88 @@ fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
     }
 }
 
+/// Wrap a paragraph using the exact Geist/Pixelify width model used by the
+/// launcher renderer. Long file names and capability identifiers are split
+/// rather than clipped at the right edge of a narrow phone viewport.
+fn launcher_wrap_text(atlas: &HudAtlas, value: &str, max_width: f32) -> Vec<String> {
+    if max_width <= 0.0 {
+        return Vec::new();
+    }
+
+    let mut lines = Vec::new();
+    for paragraph in value.lines() {
+        let mut current = String::new();
+        for word in paragraph.split_whitespace() {
+            let mut chunks = Vec::new();
+            let mut chunk = String::new();
+            for character in word.chars() {
+                let mut candidate = chunk.clone();
+                candidate.push(character);
+                if !chunk.is_empty() && launcher_clip_width(atlas, &candidate) > max_width {
+                    chunks.push(std::mem::take(&mut chunk));
+                    chunk.push(character);
+                } else {
+                    chunk = candidate;
+                }
+            }
+            if !chunk.is_empty() {
+                chunks.push(chunk);
+            }
+
+            for part in chunks {
+                if current.is_empty() {
+                    current = part;
+                    continue;
+                }
+                let candidate = format!("{current} {part}");
+                if launcher_clip_width(atlas, &candidate) <= max_width {
+                    current = candidate;
+                } else {
+                    lines.push(std::mem::take(&mut current));
+                    current = part;
+                }
+            }
+        }
+        if !current.is_empty() {
+            lines.push(current);
+        }
+    }
+    lines
+}
+
 fn local_mod_detail_lines(
     item: &horizon_client::mod_list::LocalMod,
     atlas: &HudAtlas,
     width: f32,
-) -> Vec<horizon_client::text::Text> {
-    use horizon_client::text::Text;
+) -> Vec<String> {
     let mut lines = Vec::new();
     for line in [
         format!("Файл: {}", item.file_name),
         format!("Сторона: {}", item.side),
         "Описание:".to_owned(),
     ] {
-        lines.extend(atlas.font.split(&Text::literal(line), width));
+        lines.extend(launcher_wrap_text(atlas, &line, width));
     }
     let description = if item.description.trim().is_empty() {
         "Описание не указано."
     } else {
         item.description.trim()
     };
-    lines.extend(atlas.font.split(&Text::literal(description), width));
-    lines.extend(
-        atlas
-            .font
-            .split(&Text::literal("Запрашиваемые разрешения:"), width),
-    );
+    lines.extend(launcher_wrap_text(atlas, description, width));
+    lines.extend(launcher_wrap_text(
+        atlas,
+        "Запрашиваемые разрешения:",
+        width,
+    ));
     if item.capabilities.is_empty() {
-        lines.extend(
-            atlas
-                .font
-                .split(&Text::literal("Нет дополнительных разрешений."), width),
-        );
+        lines.extend(launcher_wrap_text(
+            atlas,
+            "Нет дополнительных разрешений.",
+            width,
+        ));
     } else {
         for capability in &item.capabilities {
-            lines.extend(
-                atlas
-                    .font
-                    .split(&Text::literal(format!("- {capability}")), width),
-            );
+            lines.extend(launcher_wrap_text(atlas, &format!("- {capability}"), width));
         }
     }
     lines
@@ -4328,14 +4373,15 @@ impl Loading {
             let detail_width = content_width - 24.0;
             let lines = local_mod_detail_lines(item, atlas, detail_width);
             let list_top = 142.0;
-            let line_height = 12.0;
+            let line_height = 18.0;
             let button_y = launcher_mod_detail_button_y(height);
             let bottom = button_y - 24.0;
             let visible = launcher_mod_detail_visible_lines(height);
             let max_scroll = lines.len().saturating_sub(visible.max(1));
             let scroll = self.menu.mod_details_scroll.min(max_scroll);
             for (index, line) in lines.iter().skip(scroll).take(visible.max(1)).enumerate() {
-                batch.text_styled(
+                launcher_text(
+                    batch,
                     atlas,
                     line,
                     left + 12.0,
@@ -5338,6 +5384,27 @@ mod tests {
     }
 
     #[test]
+    fn geist_mod_detail_wrapping_keeps_cyrillic_and_long_file_names_inside_the_card() {
+        let atlas = HudAtlas::build(Path::new("/nonexistent/horizon-mod-wrap-test-assets")).unwrap();
+        let width = 148.0;
+        let prose = launcher_wrap_text(
+            &atlas,
+            "Описание: этот мод добавляет дополнительные интерфейсные возможности.",
+            width,
+        );
+        assert!(prose.len() > 1);
+        assert!(prose.iter().all(|line| launcher_clip_width(&atlas, line) <= width + 0.01));
+        assert!(prose.join(" ").contains("Описание:"));
+        assert!(prose.join(" ").contains("возможности."));
+
+        let filename = "very_long_mod_package_identifier_26_3_release.hmod";
+        let chunks = launcher_wrap_text(&atlas, filename, 72.0);
+        assert!(chunks.len() > 1);
+        assert_eq!(chunks.concat(), filename);
+        assert!(chunks.iter().all(|line| launcher_clip_width(&atlas, line) <= 72.0 + 0.01));
+    }
+
+    #[test]
     fn compact_build_status_uses_reserved_space_above_action_bar() {
         for height in [277.25_f32, 280.0, 291.0, 320.0, 375.0, 390.0, 844.0] {
             let actions_y = launcher_build_actions_y(height);
@@ -5813,7 +5880,7 @@ mod tests {
             );
             assert_eq!(
                 launcher_mod_detail_visible_lines(height),
-                ((mod_detail_button_y - 24.0 - 142.0).max(0.0) / 12.0).floor() as usize
+                ((mod_detail_button_y - 24.0 - 142.0).max(0.0) / 18.0).floor() as usize
             );
         }
     }
