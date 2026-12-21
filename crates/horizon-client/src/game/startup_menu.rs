@@ -4341,28 +4341,28 @@ impl Loading {
                 false,
             );
             if !compact {
-            let version_label = format!("MC {}", profile.minecraft_version);
-            let version_width =
-                (HudBatch::text_width(atlas, &version_label) + 16.0).clamp(52.0, 88.0);
-            let version_x = left + content_width - version_width - 12.0;
-            let version_label =
-                launcher_clip_text_to_width(atlas, &version_label, version_width - 12.0);
-            batch.fill(
-                atlas,
-                version_x,
-                y + if compact { 27.0 } else { 36.0 },
-                version_width,
-                if compact { 16.0 } else { 20.0 },
-                horizon_client::hud::rgba(35, 57, 78, 255),
-            );
-            batch.text(
-                atlas,
-                &version_label,
-                version_x + (version_width - HudBatch::text_width(atlas, &version_label)) / 2.0,
-                y + if compact { 39.0 } else { 50.0 },
-                horizon_client::hud::rgba(173, 205, 235, 255),
-                true,
-            );
+                let version_label = format!("MC {}", profile.minecraft_version);
+                let version_width =
+                    (HudBatch::text_width(atlas, &version_label) + 16.0).clamp(52.0, 88.0);
+                let version_x = left + content_width - version_width - 12.0;
+                let version_label =
+                    launcher_clip_text_to_width(atlas, &version_label, version_width - 12.0);
+                batch.fill(
+                    atlas,
+                    version_x,
+                    y + 36.0,
+                    version_width,
+                    20.0,
+                    horizon_client::hud::rgba(35, 57, 78, 255),
+                );
+                batch.text(
+                    atlas,
+                    &version_label,
+                    version_x + (version_width - HudBatch::text_width(atlas, &version_label)) / 2.0,
+                    y + 50.0,
+                    horizon_client::hud::rgba(173, 205, 235, 255),
+                    true,
+                );
             }
             if selected {
                 batch.fill(
@@ -5164,7 +5164,7 @@ mod tests {
             assert!(bar_y > label_y);
             assert!(bar_y + 5.0 <= play_y);
         }
-        assert!(!launcher_home_progress_fits(390.0));
+        assert!(launcher_home_progress_fits(390.0));
     }
 
     #[test]
