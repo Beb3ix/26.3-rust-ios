@@ -189,6 +189,16 @@ enum ResourceInstallMessage {
 
 /// Shared sidebar geometry for both drawing and hit-testing.
 /// Compact landscape layouts reserve enough room for all five destinations.
+/// Convert UIKit safe-area values from points to the launcher's HUD units.
+fn launcher_safe_insets_to_hud(
+    points: [f32; 4],
+    native_scale: f32,
+    gui_scale: f32,
+) -> [f32; 4] {
+    let factor = native_scale.max(1.0) / gui_scale.max(1.0);
+    points.map(|inset| (inset * factor).max(0.0))
+}
+
 fn launcher_sidebar_layout(height: f32) -> (f32, f32, f32) {
     if height < 390.0 {
         (88.0, 28.0, 2.0)
@@ -2171,6 +2181,26 @@ impl Loading {
                 window.set_ime_allowed(false);
             }
         }
+    }
+
+    fn launcher_safe_insets(&self, batch: &HudBatch) -> [f32; 4] {
+        #[cfg(target_os = "ios")]
+        let points = self
+            .window
+            .as_ref()
+            .map(|window| {
+                horizon_ios::safe_area_insets(super::ui_view_controller(window))
+            })
+            .unwrap_or([0.0; 4]);
+        #[cfg(not(target_os = "ios"))]
+        let points = [0.0; 4];
+
+        let native_scale = self
+            .window
+            .as_ref()
+            .map(|window| window.scale_factor() as f32)
+            .unwrap_or(1.0);
+        launcher_safe_insets_to_hud(points, native_scale, batch.scale)
     }
 
     fn profile_manager_click(&mut self) {
