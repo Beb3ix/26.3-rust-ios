@@ -88,14 +88,7 @@ fn launcher_draw_card(
         9.0,
         horizon_client::hud::rgba(75, 94, 117, 190),
     );
-    ui.rounded(
-        x + 1.0,
-        y + 1.0,
-        3.0,
-        (height - 2.0).max(0.0),
-        1.5,
-        accent,
-    );
+    ui.rounded(x + 1.0, y + 1.0, 3.0, (height - 2.0).max(0.0), 1.5, accent);
     ui.finish();
     batch.fill(
         atlas,
@@ -168,14 +161,7 @@ fn launcher_draw_button(
         horizon_client::hud::rgba(255, 255, 255, 48),
     );
     ui.finish();
-    batch.fill(
-        atlas,
-        x + 9.0,
-        y + 1.0,
-        (width - 18.0).max(0.0),
-        1.0,
-        top,
-    );
+    batch.fill(atlas, x + 9.0, y + 1.0, (width - 18.0).max(0.0), 1.0, top);
 }
 
 enum ResourceInstallMessage {
@@ -190,11 +176,7 @@ enum ResourceInstallMessage {
 /// Shared sidebar geometry for both drawing and hit-testing.
 /// Compact landscape layouts reserve enough room for all five destinations.
 /// Convert UIKit safe-area values from points to the launcher's HUD units.
-fn launcher_safe_insets_to_hud(
-    points: [f32; 4],
-    native_scale: f32,
-    gui_scale: f32,
-) -> [f32; 4] {
+fn launcher_safe_insets_to_hud(points: [f32; 4], native_scale: f32, gui_scale: f32) -> [f32; 4] {
     let factor = native_scale.max(1.0) / gui_scale.max(1.0);
     points.map(|inset| (inset * factor).max(0.0))
 }
@@ -1386,11 +1368,7 @@ impl Loading {
         #[cfg(target_os = "ios")]
         if let Some(window) = &self.window {
             let points = horizon_ios::safe_area_insets(super::ui_view_controller(window));
-            return launcher_safe_insets_to_gui(
-                points,
-                window.scale_factor() as f32,
-                batch.scale,
-            );
+            return launcher_safe_insets_to_hud(points, window.scale_factor() as f32, batch.scale);
         }
         let _ = batch;
         [0.0; 4]
@@ -1901,8 +1879,7 @@ impl Loading {
             let full_width = batch.width;
             let full_height = batch.height;
             launcher_draw_background(batch, &gui.atlas, full_width, full_height);
-            let [safe_top, safe_left, safe_bottom, safe_right] =
-                self.launcher_safe_insets(batch);
+            let [safe_top, safe_left, safe_bottom, safe_right] = self.launcher_safe_insets(batch);
             let start = batch.vertices.len();
             batch.width = (full_width - safe_left - safe_right).max(1.0);
             batch.height = (full_height - safe_top - safe_bottom).max(1.0);
@@ -2183,70 +2160,45 @@ impl Loading {
         }
     }
 
-    fn launcher_safe_insets(&self, batch: &HudBatch) -> [f32; 4] {
-        #[cfg(target_os = "ios")]
-        let points = self
-            .window
-            .as_ref()
-            .map(|window| {
-                horizon_ios::safe_area_insets(super::ui_view_controller(window))
-            })
-            .unwrap_or([0.0; 4]);
-        #[cfg(not(target_os = "ios"))]
-        let points = [0.0; 4];
-
-        let native_scale = self
-            .window
-            .as_ref()
-            .map(|window| window.scale_factor() as f32)
-            .unwrap_or(1.0);
-        launcher_safe_insets_to_hud(points, native_scale, batch.scale)
-    }
-
     fn profile_manager_click(&mut self) {
         let batch = self.launcher_layout_batch();
         let width = batch.width;
         let height = batch.height;
-        let [safe_top, safe_left, safe_bottom, safe_right] =
-            self.launcher_safe_insets(&batch);
-        let content_height = (height - safe_top - safe_bottom).max(0.0);
+        // The batch and pointer coordinates are already expressed relative to
+        // the safe viewport; do not subtract UIKit insets a second time.
+        let content_height = height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
         if self.menu.pending_delete_profile.is_none()
             && self.menu.pending_mod_delete.is_none()
             && self.menu.profile_name_edit.is_none()
         {
-            let menu_button_x = width - safe_right - 52.0;
+            let menu_button_x = width - 52.0;
             if self.menu.cursor.0 >= menu_button_x
-                && self.menu.cursor.0 <= width - safe_right
-                && self.menu.cursor.1 >= safe_top + 8.0
-                && self.menu.cursor.1 <= safe_top + 50.0
+                && self.menu.cursor.0 <= width
+                && self.menu.cursor.1 >= 8.0
+                && self.menu.cursor.1 <= 50.0
             {
                 self.menu.launcher_sidebar_open = !self.menu.launcher_sidebar_open;
                 return;
             }
             if self.menu.launcher_sidebar_open {
-                let drawer_width = (width * 0.72)
-                    .clamp(220.0, 280.0)
-                    .min(width - safe_left - safe_right - 48.0);
-                let drawer_left = safe_left;
-                let nav_height = (content_height).max(240.0);
+                let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
+                let drawer_left = 0.0;
+                let nav_height = content_height.max(240.0);
                 let (nav_top, row_height, row_gap) = launcher_sidebar_layout(nav_height);
-                let nav_top = safe_top + nav_top;
                 let row_step = row_height + row_gap;
                 let x = self.menu.cursor.0;
                 let y = self.menu.cursor.1;
                 let in_drawer = x >= drawer_left && x <= drawer_left + drawer_width;
-                let footer_top = height - safe_bottom - 92.0;
+                let footer_top = height - 92.0;
                 if in_drawer
                     && content_height >= 440.0
                     && y >= footer_top
-                    && y <= height - safe_bottom
+                    && y <= height
                 {
                     self.menu.launcher_page = LauncherPage::Account;
-                } else if in_drawer
-                    && (nav_top..nav_top + 5.0 * row_step - row_gap).contains(&y)
-                {
+                } else if in_drawer && (nav_top..nav_top + 5.0 * row_step - row_gap).contains(&y) {
                     let index = ((y - nav_top) / row_step).floor() as usize;
                     let row_y = nav_top + index as f32 * row_step;
                     if y <= row_y + row_height {
@@ -2816,14 +2768,10 @@ impl Loading {
     fn draw_launcher_navigation(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
-        let [safe_top, safe_left, safe_bottom, safe_right] =
-            self.launcher_safe_insets(batch);
-        let usable_height = (height - safe_top - safe_bottom).max(0.0);
-
-        // Keep the menu affordance clear of the Dynamic Island/notch when
-        // UIKit reports a right-side inset in landscape.
-        let button_x = width - safe_right - 52.0;
-        let button_y = safe_top + 8.0;
+        // draw_menu has already translated this canvas into the safe viewport.
+        let usable_height = height;
+        let button_x = width - 52.0;
+        let button_y = 8.0;
         launcher_draw_button(
             batch,
             atlas,
@@ -2849,9 +2797,8 @@ impl Loading {
             return;
         }
 
-        let available_width = (width - safe_left - safe_right - 48.0).max(0.0);
-        let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(available_width);
-        let drawer_left = safe_left;
+        let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
+        let drawer_left = 0.0;
         batch.fill(
             atlas,
             0.0,
@@ -2862,12 +2809,7 @@ impl Loading {
         );
         batch.fill_gradient(
             atlas,
-            (
-                drawer_left,
-                safe_top,
-                drawer_width,
-                usable_height,
-            ),
+            (drawer_left, 0.0, drawer_width, usable_height),
             horizon_client::hud::rgba(28, 42, 60, 255),
             horizon_client::hud::rgba(14, 22, 34, 255),
         );
@@ -2876,7 +2818,7 @@ impl Loading {
             atlas,
             "HORIZON",
             drawer_left + 20.0,
-            safe_top + 42.0,
+            42.0,
             horizon_client::hud::rgba(245, 247, 252, 255),
             true,
         );
@@ -2885,14 +2827,14 @@ impl Loading {
             atlas,
             "MINECRAFT RUST · 26.3",
             drawer_left + 20.0,
-            safe_top + 64.0,
+            64.0,
             horizon_client::hud::rgba(145, 158, 178, 255),
             false,
         );
         batch.fill(
             atlas,
             drawer_left + 16.0,
-            safe_top + 82.0,
+            82.0,
             (drawer_width - 32.0).max(0.0),
             1.0,
             horizon_client::hud::rgba(65, 77, 96, 255),
@@ -2907,7 +2849,6 @@ impl Loading {
             LauncherPage::Settings => 4,
         };
         let (nav_top, row_height, row_gap) = launcher_sidebar_layout(usable_height);
-        let nav_top = safe_top + nav_top;
         for (index, label) in labels.iter().enumerate() {
             let y = nav_top + index as f32 * (row_height + row_gap);
             if index == selected {
@@ -2952,7 +2893,7 @@ impl Loading {
         // Keep account context available from every launcher page, like
         // Pojav's account entry in the navigation shell.
         if usable_height >= 440.0 {
-            let footer_y = height - safe_bottom - 92.0;
+            let footer_y = height - 92.0;
             batch.fill(
                 atlas,
                 drawer_left + 16.0,
@@ -4294,7 +4235,7 @@ impl Loading {
             ] {
                 let text_x =
                     button_x[index] + (button_width - launcher_text_width(atlas, label)) / 2.0;
-                launcher_text(batch,atlas, label, text_x, button_y + 25.0, color, true);
+                launcher_text(batch, atlas, label, text_x, button_y + 25.0, color, true);
             }
             if delete_confirm {
                 launcher_text(
