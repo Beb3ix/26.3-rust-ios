@@ -114,20 +114,19 @@ fn launcher_sidebar_layout(height: f32) -> (f32, f32, f32) {
 }
 
 fn launcher_profile_list_top(height: f32) -> f32 {
-    if height < 350.0 { 104.0 } else { 112.0 }
+    if height < 430.0 { 104.0 } else { 112.0 }
 }
 
 fn launcher_profile_card_height(height: f32) -> f32 {
-    if height < 350.0 { 48.0 } else { 64.0 }
+    if height < 430.0 { 48.0 } else { 64.0 }
 }
 
 /// Keep launcher actions clear of the persistent bottom navigation bar.
 fn launcher_home_button_layout(height: f32) -> (f32, f32, f32) {
     if height < 390.0 {
-        // Landscape iPhones have very little vertical space. Keep the selected
-        // profile and Play action separated; build management remains reachable
-        // from the navigation drawer instead of overlapping the Play button.
-        (height - 48.0, 38.0, height + 1.0)
+        // On the shortest landscape viewports hide the secondary Builds action,
+        // but keep Play above the persistent bottom navigation.
+        (height - 58.0 - 12.0 - 42.0, 42.0, height + 1.0)
     } else if height < 500.0 {
         let navigation_top = height - 58.0;
         let builds_height = launcher_home_builds_height(height);
@@ -171,7 +170,7 @@ fn launcher_home_progress_fits(height: f32) -> bool {
 }
 
 fn launcher_home_profile_card_height(height: f32) -> f32 {
-    if height < 390.0 { 76.0 } else { 92.0 }
+    if height < 430.0 { 76.0 } else { 92.0 }
 }
 
 fn launcher_build_actions_y(height: f32) -> f32 {
@@ -415,17 +414,17 @@ fn launcher_mod_folder_button_y(height: f32) -> f32 {
 }
 
 fn launcher_mod_list_top(height: f32) -> f32 {
-    if height < 350.0 { 134.0 } else { 140.0 }
+    if height < 430.0 { 132.0 } else { 140.0 }
 }
 
 fn launcher_mod_row_height(height: f32) -> f32 {
-    if height < 350.0 { 48.0 } else { 72.0 }
+    if height < 430.0 { 48.0 } else { 72.0 }
 }
 
 fn launcher_mod_visible_rows(height: f32) -> usize {
     // A single compact row keeps the package summary and folder actions from
     // competing for the remaining vertical space on short landscape screens.
-    if height < 350.0 {
+    if height < 430.0 {
         return 1;
     }
     let list_top = launcher_mod_list_top(height);
@@ -442,10 +441,10 @@ fn launcher_mod_detail_visible_lines(height: f32) -> usize {
 }
 
 fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
-    if height < 390.0 {
+    if height < 430.0 {
         // Keep the label, nickname and action on separate baselines while
         // retaining the compact card's existing footprint.
-        (82.0, 114.0, 132.0, 28.0)
+        (82.0, 108.0, 130.0, 28.0)
     } else {
         // Reserve a full text line before the edit action so the button never
         // paints across the offline nickname on landscape and portrait phones.
@@ -463,7 +462,7 @@ fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
         let button_y = 166.0;
         (section_y, section_y + 24.0, section_y + 48.0, button_y)
     } else {
-        let section_y = if height < 390.0 { 180.0 } else { 216.0 };
+        let section_y = if height < 430.0 { 180.0 } else { 216.0 };
         let button_y = if height < 500.0 {
             height - 58.0 - 42.0 - 12.0
         } else {
@@ -508,9 +507,9 @@ fn launcher_settings_category_index(
 }
 
 fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
-    if height < 350.0 {
-        // Fit both settings actions above the persistent phone navigation bar
-        // on the shortest landscape viewports.
+    if height < 500.0 {
+        // Compact landscape settings: each card has a heading and one action.
+        // The ten category shortcuts are shown on the taller portrait layout.
         let card_height = 68.0;
         let game_card_y = 86.0;
         let game_button_y = game_card_y + 34.0;
@@ -2952,7 +2951,7 @@ impl Loading {
                     (content_width - 88.0).max(24.0),
                 ),
                 left + 68.0,
-                if height < 390.0 { 152.0 } else { 160.0 },
+                if height < 430.0 { 152.0 } else { 160.0 },
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
             );
@@ -2961,7 +2960,7 @@ impl Loading {
                 atlas,
                 &launcher_clip_text_to_width(atlas, &details, content_width - 82.0),
                 left + 68.0,
-                if height < 390.0 { 174.0 } else { 184.0 },
+                if height < 430.0 { 174.0 } else { 184.0 },
                 horizon_client::hud::rgba(165, 177, 195, 255),
                 false,
             );
@@ -2991,7 +2990,7 @@ impl Loading {
                     content_width - 32.0,
                 ),
                 left + 16.0,
-                if height < 390.0 { 162.0 } else { 174.0 },
+                if height < 430.0 { 162.0 } else { 174.0 },
                 horizon_client::hud::rgba(145, 158, 178, 255),
                 false,
             );
@@ -3675,11 +3674,11 @@ impl Loading {
                     atlas,
                     &launcher_clip_text_to_width(atlas, "НАСТРОЙКИ ИГРЫ", content_width - 28.0),
                     left + 14.0,
-                    game_card_y + if height < 350.0 { 16.0 } else { 24.0 },
+                    game_card_y + if height < 500.0 { 16.0 } else { 24.0 },
                     horizon_client::hud::rgba(130, 195, 255, 255),
                     true,
                 );
-                if (350.0..500.0).contains(&height) {
+                if false {
                     batch.text(
                         atlas,
                         &launcher_clip_text_to_width(
@@ -3789,7 +3788,7 @@ impl Loading {
                         content_width - 28.0,
                     ),
                     left + 14.0,
-                    resources_card_y + if height < 350.0 { 16.0 } else { 24.0 },
+                    resources_card_y + if height < 500.0 { 16.0 } else { 24.0 },
                     horizon_client::hud::rgba(130, 220, 170, 255),
                     true,
                 );
@@ -3801,7 +3800,7 @@ impl Loading {
                         .unwrap_or("Загрузка начинается только по вашему запросу."),
                     content_width - 28.0,
                 );
-                if height >= 350.0 {
+                if height >= 500.0 {
                     batch.text(
                         atlas,
                         &resource_hint,
@@ -4112,7 +4111,7 @@ impl Loading {
                 atlas,
                 &title,
                 left + 12.0,
-                y + if height < 350.0 { 17.0 } else { 20.0 },
+                y + if height < 430.0 { 17.0 } else { 20.0 },
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
             );
@@ -4122,7 +4121,7 @@ impl Loading {
                     atlas,
                     &error,
                     left + 12.0,
-                    y + if height < 350.0 { 36.0 } else { 48.0 },
+                    y + if height < 430.0 { 36.0 } else { 48.0 },
                     horizon_client::hud::rgba(255, 145, 145, 255),
                     false,
                 );
@@ -4300,7 +4299,7 @@ impl Loading {
                     horizon_client::hud::rgba(74, 103, 135, 255)
                 },
             );
-            let compact = height < 350.0;
+            let compact = height < 430.0;
             let avatar_size = if compact { 28.0 } else { 36.0 };
             let avatar_x = left + 12.0;
             let avatar_y = y + (card_height - avatar_size) / 2.0;
@@ -4402,7 +4401,7 @@ impl Loading {
                 left,
                 list_top,
                 content_width,
-                if height < 350.0 { 48.0 } else { 112.0 },
+                if height < 430.0 { 48.0 } else { 112.0 },
                 horizon_client::hud::rgba(32, 36, 44, 255),
             );
             batch.fill(
@@ -4417,16 +4416,16 @@ impl Loading {
                 atlas,
                 &launcher_clip_text_to_width(atlas, "СБОРОК ПОКА НЕТ", content_width - 32.0),
                 left + 16.0,
-                list_top + if height < 350.0 { 28.0 } else { 30.0 },
+                list_top + if height < 430.0 { 28.0 } else { 30.0 },
                 horizon_client::hud::rgba(240, 244, 250, 255),
                 true,
             );
-            if height >= 350.0 {
+            if height >= 430.0 {
                 batch.text(
                     atlas,
                     &launcher_clip_text_to_width(
                         atlas,
-                        "Нажмите «СОЗДАТЬ», чтобы начать.",
+                        "Нажмите «СОЗДАТЬ", чтобы начать.",
                         content_width - 32.0,
                     ),
                     left + 16.0,
