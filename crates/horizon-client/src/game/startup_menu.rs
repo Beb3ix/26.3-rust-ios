@@ -3766,7 +3766,9 @@ impl Loading {
                                         if self.menu.account_error.is_some() {
                                             launcher_theme_color(horizon_theme::BLOCKS_DARK.danger)
                                         } else {
-                                            launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft)
+                                            launcher_theme_color(
+                                                horizon_theme::BLOCKS_DARK.ink_soft,
+                                            )
                                         },
                                         false,
                                     );
@@ -4337,7 +4339,11 @@ impl Loading {
             }
             let action = if item.enabled { "ВЫКЛ." } else { "ВКЛ." };
             for (index, label, color) in [
-                (0, action, launcher_theme_color(horizon_theme::BLOCKS_DARK.ink)),
+                (
+                    0,
+                    action,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
+                ),
                 (
                     1,
                     if delete_confirm {
@@ -5269,8 +5275,7 @@ mod tests {
             let visible = launcher_profile_visible_rows(height, true);
             if visible > 0 {
                 let last_bottom = launcher_profile_list_top(height)
-                    + (visible - 1) as f32
-                        * (launcher_profile_card_height(height) + 8.0)
+                    + (visible - 1) as f32 * (launcher_profile_card_height(height) + 8.0)
                     + launcher_profile_card_height(height);
                 assert!(last_bottom + 8.0 <= status_y);
             }
