@@ -717,35 +717,31 @@ fn launcher_mod_detail_visible_lines(height: f32) -> usize {
 
 fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
     if height < 390.0 {
-        // Compress the local-profile card so the Microsoft section can follow
-        // it without covering the offline-name action on landscape phones.
-        (82.0, 116.0, 128.0, 28.0)
+        // Keep the offline nickname on its own line, then place the action
+        // below it with a real text-line gap inside the card.
+        (90.0, 116.0, 134.0, 28.0)
     } else {
-        (108.0, 132.0, 144.0, 34.0)
+        (124.0, 136.0, 160.0, 34.0)
     }
 }
 
 fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
     if height < 350.0 {
-        let section_y = 180.0;
-        // Very short landscape uses a single action row; there is not enough
-        // vertical space for the explanatory Microsoft text and a separate CTA.
-        let button_y = if height < 280.0 { 165.0 } else { 166.0 };
-        (section_y, section_y + 24.0, section_y + 48.0, button_y)
+        // The compact landscape card contains one Microsoft action only.
+        let section_y = 188.0;
+        let button_y = 174.0;
+        (section_y, section_y + 24.0, section_y + 40.0, button_y)
     } else if height < 390.0 {
-        let section_y: f32 = 180.0;
-        // On slightly taller landscape screens, keep the code/help text above
-        // the sign-in action and reserve the persistent bottom navigation area.
+        let section_y: f32 = 188.0;
         let button_y: f32 = (section_y + 48.0 + 12.0).min(height - 58.0 - 42.0 - 12.0);
-        (section_y, section_y + 24.0, section_y + 48.0, button_y)
+        (section_y, section_y + 24.0, section_y + 42.0, button_y)
+    } else if height < 500.0 {
+        let section_y = 222.0;
+        let button_y = height - 58.0 - 42.0 - 12.0;
+        (section_y, section_y + 24.0, section_y + 42.0, button_y)
     } else {
-        let section_y = 216.0;
-        let button_y = if height < 500.0 {
-            height - 58.0 - 42.0 - 12.0
-        } else {
-            286.0
-        };
-        (section_y, section_y + 26.0, section_y + 50.0, button_y)
+        let section_y = 236.0;
+        (section_y, section_y + 26.0, section_y + 50.0, 316.0)
     }
 }
 
@@ -785,64 +781,43 @@ fn launcher_settings_category_index(
 
 fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
     if height < 280.0 {
-        // The iPhone landscape safe viewport is shorter than the raw HUD.
-        // Shift both compact cards up so the second action clears navigation.
+        let card_height = 68.0;
+        let game_card_y = 70.0;
+        let game_button_y = game_card_y + 38.0;
+        let resources_card_y = 142.0;
+        let resources_button_y = resources_card_y + 38.0;
+        (game_card_y, game_button_y, resources_card_y, resources_button_y, card_height)
+    } else if height < 350.0 {
         let card_height = 68.0;
         let game_card_y = 80.0;
-        let game_button_y = game_card_y + 34.0;
-        let resources_card_y = game_card_y + card_height + 3.0;
-        let resources_button_y = resources_card_y + 34.0;
-        (
-            game_card_y,
-            game_button_y,
-            resources_card_y,
-            resources_button_y,
-            card_height,
-        )
-    } else if height < 350.0 {
-        // Fit both settings actions above the persistent phone navigation bar
-        // on short landscape viewports.
-        let card_height = 68.0;
-        let game_card_y = 86.0;
-        let game_button_y = game_card_y + 34.0;
+        let game_button_y = game_card_y + 38.0;
         let resources_card_y = game_card_y + card_height + 4.0;
-        let resources_button_y = resources_card_y + 34.0;
-        (
-            game_card_y,
-            game_button_y,
-            resources_card_y,
-            resources_button_y,
-            card_height,
-        )
+        let resources_button_y = resources_card_y + 38.0;
+        (game_card_y, game_button_y, resources_card_y, resources_button_y, card_height)
     } else if height >= 500.0 {
-        // Portrait layouts expose direct category shortcuts inside the game
-        // settings card; compact landscape keeps the single-row fallback.
-        let card_height = 232.0;
+        // Ten category tiles use five complete rows. Keep the global settings
+        // action below the fifth row and reserve a separate, taller resources
+        // card so its hint never sits behind the install button.
+        let card_height = 240.0;
         let game_card_y = 104.0;
-        let game_button_y = game_card_y + 196.0;
+        let game_button_y = game_card_y + 204.0;
         let resources_card_y = game_card_y + card_height + 12.0;
-        let resources_button_y = resources_card_y + 44.0;
-        (
-            game_card_y,
-            game_button_y,
-            resources_card_y,
-            resources_button_y,
-            card_height,
-        )
+        let resources_button_y = resources_card_y + 76.0;
+        (game_card_y, game_button_y, resources_card_y, resources_button_y, card_height)
     } else {
-        let card_height = 82.0;
-        let game_card_y = 104.0;
-        let game_button_y = game_card_y + card_height - 38.0;
-        let resources_card_y = game_card_y + card_height + 12.0;
-        let resources_button_y = resources_card_y + card_height - 38.0;
-        (
-            game_card_y,
-            game_button_y,
-            resources_card_y,
-            resources_button_y,
-            card_height,
-        )
+        // Intermediate-height windows show a short explanation, then an action;
+        // the old layout placed the explanation directly behind that button.
+        let card_height = 100.0;
+        let game_card_y = 80.0;
+        let game_button_y = game_card_y + 68.0;
+        let resources_card_y = game_card_y + card_height + 8.0;
+        let resources_button_y = resources_card_y + 66.0;
+        (game_card_y, game_button_y, resources_card_y, resources_button_y, card_height)
     }
+}
+
+fn launcher_settings_resource_card_height(height: f32) -> f32 {
+    if height >= 500.0 { 112.0 } else if height >= 350.0 { 100.0 } else { 68.0 }
 }
 
 /// Wrap a paragraph using the exact Geist/Pixelify width model used by the
@@ -3851,7 +3826,7 @@ impl Loading {
                         batch,
                         atlas,
                         left + 10.0,
-                        166.0,
+                        account_button_y,
                         content_width - 20.0,
                         42.0,
                         if horizon_client::auth::current().is_some() {
@@ -3893,7 +3868,7 @@ impl Loading {
                         atlas,
                         &launcher_clip_text_to_width(atlas, compact_label, content_width - 28.0),
                         left + 14.0,
-                        192.0,
+                        account_button_y + 26.0,
                         launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         true,
                     );
@@ -4402,7 +4377,7 @@ impl Loading {
                     left,
                     resources_card_y,
                     content_width,
-                    if height >= 500.0 { 82.0 } else { card_height },
+                    launcher_settings_resource_card_height(height),
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                 );
                 launcher_text(
@@ -4432,7 +4407,7 @@ impl Loading {
                         atlas,
                         &resource_hint,
                         left + 14.0,
-                        resources_card_y + 35.0,
+                        resources_card_y + if height >= 500.0 { 48.0 } else { 40.0 },
                         launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                         false,
                     );
@@ -5022,31 +4997,6 @@ impl Loading {
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                 false,
             );
-            let version_label = format!("MC {}", profile.minecraft_version);
-            let version_width =
-                (launcher_text_width(atlas, &version_label) + 16.0).clamp(52.0, 88.0);
-            let version_x = left + content_width - version_width - 12.0;
-            let version_label =
-                launcher_clip_text_to_width(atlas, &version_label, version_width - 12.0);
-            launcher_draw_button(
-                batch,
-                atlas,
-                version_x,
-                y + if compact { 27.0 } else { 36.0 },
-                version_width,
-                if compact { 16.0 } else { 20.0 },
-                launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
-                launcher_theme_color(horizon_theme::BLOCKS_DARK.lip),
-            );
-            launcher_text(
-                batch,
-                atlas,
-                &version_label,
-                version_x + (version_width - launcher_text_width(atlas, &version_label)) / 2.0,
-                y + if compact { 39.0 } else { 50.0 },
-                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
-                true,
-            );
             if selected {
                 batch.fill(
                     atlas,
@@ -5483,29 +5433,6 @@ impl Loading {
                 button_y + 21.0,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 true,
-            );
-        }
-        if height >= 500.0 {
-            if self.menu.profiles.len() > visible.max(1) {
-                let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
-                launcher_text(
-                    batch,
-                    atlas,
-                    &hint,
-                    left + content_width - 112.0,
-                    height - 28.0,
-                    launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
-                    false,
-                );
-            }
-            launcher_text(
-                batch,
-                atlas,
-                "Миры и настройки выбранной сборки хранятся отдельно.",
-                28.0,
-                height - 78.0,
-                launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
-                false,
             );
         }
     }
