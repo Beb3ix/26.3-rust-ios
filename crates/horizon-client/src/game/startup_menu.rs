@@ -5074,8 +5074,23 @@ mod tests {
     }
 
     #[test]
+    fn landscape_account_cards_keep_nickname_and_microsoft_action_separate() {
+        let (offline_height, nickname_y, edit_y, edit_height) =
+            launcher_offline_account_layout(390.0);
+        assert_eq!(offline_height, 82.0);
+        assert!(nickname_y + 12.0 <= edit_y);
+        assert!(edit_y + edit_height <= 78.0 + offline_height);
+
+        let (heading_y, description_y, code_y, button_y) = launcher_account_layout(390.0);
+        assert!(heading_y < description_y);
+        assert!(description_y < code_y);
+        assert!(code_y + 10.0 <= button_y);
+        assert!(button_y + 42.0 <= 390.0 - 58.0);
+    }
+
+    #[test]
     fn compact_settings_actions_remain_visible_and_have_separate_hit_regions() {
-        for height in [280.0, 291.0, 320.0, 349.0, 350.0, 375.0, 430.0, 844.0] {
+        for height in [280.0, 291.0, 320.0, 349.0, 350.0, 375.0, 390.0, 430.0, 844.0] {
             let (game_card_y, game_button_y, resources_card_y, resources_button_y, card_height) =
                 launcher_settings_layout(height);
             if height >= 500.0 {
