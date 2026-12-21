@@ -4364,23 +4364,31 @@ impl Loading {
                 left + button_width + button_gap,
                 left + 2.0 * (button_width + button_gap),
             ];
+            let theme = horizon_theme::BLOCKS_DARK;
             let fills = [
-                launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
+                launcher_theme_color(theme.button),
                 if delete_confirm {
-                    launcher_theme_color(horizon_theme::BLOCKS_DARK.danger)
+                    launcher_theme_color(theme.danger)
                 } else {
-                    launcher_theme_color(horizon_theme::BLOCKS_DARK.outline)
+                    launcher_theme_color(theme.button)
                 },
-                launcher_theme_color(horizon_theme::BLOCKS_DARK.panel),
+                launcher_theme_color(theme.panel),
+            ];
+            let lips = [
+                launcher_theme_color(theme.lip),
+                launcher_theme_color(theme.outline),
+                launcher_theme_color(theme.outline),
             ];
             for index in 0..3 {
-                batch.fill(
+                launcher_draw_button(
+                    batch,
                     atlas,
                     button_x[index],
                     button_y,
                     button_width,
                     42.0,
                     fills[index],
+                    lips[index],
                 );
             }
             let action = if item.enabled { "ВЫКЛ." } else { "ВКЛ." };
@@ -4580,7 +4588,16 @@ impl Loading {
                 ),
             ] {
                 let button_width = half_width - 2.0;
-                batch.fill(atlas, x, folder_button_y, button_width, 26.0, color);
+                launcher_draw_button(
+                    batch,
+                    atlas,
+                    x,
+                    folder_button_y,
+                    button_width,
+                    26.0,
+                    color,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.lip),
+                );
                 launcher_text(
                     batch,
                     atlas,
@@ -4594,13 +4611,15 @@ impl Loading {
         }
         #[cfg(not(target_os = "ios"))]
         {
-            batch.fill(
+            launcher_draw_button(
+                batch,
                 atlas,
                 left,
                 folder_button_y,
                 content_width,
                 26.0,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.lip),
             );
             let folder_label = "ОТКРЫТЬ ПАПКУ МОДОВ";
             launcher_text(
@@ -4732,13 +4751,15 @@ impl Loading {
             let version_x = left + content_width - version_width - 12.0;
             let version_label =
                 launcher_clip_text_to_width(atlas, &version_label, version_width - 12.0);
-            batch.fill(
+            launcher_draw_button(
+                batch,
                 atlas,
                 version_x,
                 y + if compact { 27.0 } else { 36.0 },
                 version_width,
                 if compact { 16.0 } else { 20.0 },
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.lip),
             );
             launcher_text(
                 batch,
@@ -4764,7 +4785,7 @@ impl Loading {
                     &launcher_clip_text_to_width(atlas, "ВЫБРАНА", 60.0),
                     left + content_width - 76.0,
                     y + if compact { 17.0 } else { 28.0 },
-                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                     true,
                 );
             }
