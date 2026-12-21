@@ -1806,6 +1806,21 @@ impl Loading {
                 self.settings.file.bool("hideSplashTexts"),
             );
         }
+
+        // A visible build stamp makes sideloaded IPA versions unambiguous.
+        // Keep it subtle and anchored to the bottom-right safe visual edge.
+        let build_version = option_env!("HORIZON_BUILD_VERSION")
+            .unwrap_or(env!("CARGO_PKG_VERSION"));
+        let build_label = format!("HORIZON {build_version}");
+        let label_width = HudBatch::text_width(&gui.atlas, &build_label);
+        batch.text(
+            &gui.atlas,
+            &build_label,
+            (batch.width - label_width - 8.0).max(4.0),
+            batch.height - 8.0,
+            horizon_client::hud::rgba(132, 148, 169, 180),
+            false,
+        );
     }
 
     #[cfg(target_os = "ios")]
