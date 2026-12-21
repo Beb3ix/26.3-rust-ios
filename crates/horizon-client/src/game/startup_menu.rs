@@ -218,30 +218,6 @@ fn launcher_text_width(atlas: &HudAtlas, text: &str) -> f32 {
 }
 
 /// Raised action surface with a subtle top highlight; hitboxes remain unchanged.
-fn launcher_draw_button(
-    batch: &mut HudBatch,
-    atlas: &HudAtlas,
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-    top: u32,
-    bottom: u32,
-) {
-    let mut ui = crate::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
-    ui.rounded(x, y, width, height, 9.0, bottom);
-    ui.border(
-        x,
-        y,
-        width,
-        height,
-        9.0,
-        horizon_client::hud::rgba(255, 255, 255, 48),
-    );
-    ui.finish();
-    batch.fill(atlas, x + 9.0, y + 1.0, (width - 18.0).max(0.0), 1.0, top);
-}
-
 enum ResourceInstallMessage {
     Progress {
         stage: horizon_client::runtime_archive::InstallStage,
