@@ -212,11 +212,21 @@ fn launcher_home_account_chip_layout(
     left: f32,
     content_width: f32,
 ) -> Option<(f32, f32)> {
-    if width < 420.0 {
+    if width < 390.0 {
         return None;
     }
-    let chip_width = if width < 520.0 { 126.0 } else { 154.0 };
-    let x = left + content_width - chip_width - 12.0;
+    let chip_width = if width < 420.0 {
+        100.0
+    } else if width < 520.0 {
+        126.0
+    } else {
+        154.0
+    };
+    // Place the account chip to the left of the menu trigger and keep it
+    // inside the header card. Both surfaces remain separate tap targets.
+    let card_right = left + content_width;
+    let menu_left = width - 52.0;
+    let x = (card_right - chip_width - 12.0).min(menu_left - 8.0 - chip_width);
     Some((x, chip_width))
 }
 
@@ -5134,9 +5144,10 @@ mod tests {
     }
 
     #[test]
-    fn home_account_chip_is_available_and_inside_header_on_supported_widths() {
-        assert_eq!(launcher_home_account_chip_layout(390.0, 20.0, 350.0), None);
+    fn home_account_chip_fits_iphone_widths_without_overlapping_menu_trigger() {
+        assert_eq!(launcher_home_account_chip_layout(389.0, 20.0, 349.0), None);
         for (width, expected_chip_width) in [
+            (390.0_f32, 100.0_f32),
             (420.0_f32, 126.0_f32),
             (480.0_f32, 126.0_f32),
             (520.0_f32, 154.0_f32),
@@ -5146,10 +5157,15 @@ mod tests {
             let left = (width - content_width) / 2.0;
             let (x, chip_width) =
                 launcher_home_account_chip_layout(width, left, content_width).unwrap();
+            let menu_left = width - 52.0;
             assert_eq!(chip_width, expected_chip_width);
             assert!(
                 x >= left + 210.0,
                 "account chip must not cover the Horizon title"
+            );
+            assert!(
+                x + chip_width <= menu_left - 8.0,
+                "account chip and menu trigger must have an 8 pt gap"
             );
             assert!(x + chip_width <= left + content_width - 12.0);
         }
