@@ -5602,8 +5602,10 @@ mod tests {
 
     #[test]
     fn geist_mod_detail_wrapping_keeps_cyrillic_and_long_file_names_inside_the_card() {
-        let atlas =
-            HudAtlas::build(std::path::std::path::Path::new("/nonexistent/horizon-mod-wrap-test-assets")).unwrap();
+        let atlas = HudAtlas::build(std::path::Path::new(
+            "/nonexistent/horizon-mod-wrap-test-assets",
+        ))
+        .unwrap();
         let width = 148.0;
         let prose = launcher_wrap_text(
             &atlas,
@@ -5979,8 +5981,10 @@ mod tests {
 
     #[test]
     fn bottom_navigation_labels_fit_the_iphone_portrait_and_landscape_tabs() {
-        let atlas =
-            HudAtlas::build(std::path::std::path::Path::new("/nonexistent/horizon-navigation-test-assets")).unwrap();
+        let atlas = HudAtlas::build(std::path::Path::new(
+            "/nonexistent/horizon-navigation-test-assets",
+        ))
+        .unwrap();
         let labels = ["ГЛАВНАЯ", "СБОРКИ", "МОДЫ", "АККАУНТ", "НАСТР."];
         for width in [390.0_f32, 562.5_f32] {
             let item_width = width / labels.len() as f32;
