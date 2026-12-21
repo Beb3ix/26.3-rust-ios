@@ -5036,6 +5036,31 @@ mod tests {
     }
 
     #[test]
+    fn portrait_settings_category_tiles_follow_the_36pt_rendered_grid() {
+        let left = 20.0;
+        let width = 350.0;
+        let top = 152.0;
+        let tile_width = (width - 36.0) / 2.0;
+        let x = left + 14.0 + tile_width / 2.0;
+        for row in 0..5 {
+            let y = top + row as f32 * 36.0 + 15.0;
+            assert_eq!(
+                launcher_settings_category_index(x, y, left, width, top),
+                Some(row * 2)
+            );
+        }
+        assert_eq!(
+            launcher_settings_category_index(x, top + 32.0, left, width, top),
+            None,
+            "the 6 pt gap between rendered rows must remain non-interactive"
+        );
+        let (card_y, button_y, _, _, card_height) = launcher_settings_layout(844.0);
+        let last_tile_bottom = card_y + 48.0 + 4.0 * 36.0 + 30.0;
+        assert!(last_tile_bottom + 8.0 <= button_y);
+        assert!(button_y + 28.0 <= card_y + card_height);
+    }
+
+    #[test]
     fn compact_mod_rows_fit_above_folder_actions_and_match_hit_regions() {
         for height in [280.0, 291.0, 320.0, 349.0, 350.0, 375.0, 430.0, 844.0] {
             let row_height = launcher_mod_row_height(height);
