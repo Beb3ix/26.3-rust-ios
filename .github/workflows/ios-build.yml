@@ -88,6 +88,8 @@ jobs:
         run: cargo test --locked -p horizon-client --no-default-features --lib mod_list::tests
 
       - name: Build iOS client
+        env:
+          HORIZON_BUILD_VERSION: 0.1.${{ github.run_number }}
         run: cargo build --release --locked --target aarch64-apple-ios -p horizon-client --bin horizon-client --no-default-features --features audio
 
       - name: Package unsigned IPA
