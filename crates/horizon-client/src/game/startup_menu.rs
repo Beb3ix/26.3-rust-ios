@@ -53,21 +53,42 @@ fn launcher_draw_card(
     height: f32,
     accent: u32,
 ) {
-    batch.fill_gradient(
-        atlas,
-        (x, y, width, height),
-        horizon_client::hud::rgba(36, 48, 65, 255),
-        horizon_client::hud::rgba(23, 32, 47, 255),
-    );
-    batch.fill(
-        atlas,
+    // Rounded surfaces are rasterized at the active GUI scale, so borders
+    // stay crisp on Retina displays without changing the layout coordinates.
+    let mut ui = crate::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
+    ui.rounded(
         x,
         y,
         width,
-        1.0,
-        horizon_client::hud::rgba(75, 94, 117, 255),
+        height,
+        9.0,
+        horizon_client::hud::rgba(23, 32, 47, 255),
     );
-    batch.fill(atlas, x, y, 3.0, height, accent);
+    ui.border(
+        x,
+        y,
+        width,
+        height,
+        9.0,
+        horizon_client::hud::rgba(75, 94, 117, 190),
+    );
+    ui.rounded(
+        x + 1.0,
+        y + 1.0,
+        3.0,
+        (height - 2.0).max(0.0),
+        1.5,
+        accent,
+    );
+    ui.finish();
+    batch.fill(
+        atlas,
+        x + 10.0,
+        y + 1.0,
+        (width - 20.0).max(0.0),
+        1.0,
+        horizon_client::hud::rgba(255, 255, 255, 24),
+    );
 }
 
 /// Raised action surface with a subtle top highlight; hitboxes remain unchanged.
@@ -81,14 +102,24 @@ fn launcher_draw_button(
     top: u32,
     bottom: u32,
 ) {
-    batch.fill_gradient(atlas, (x, y, width, height), top, bottom);
-    batch.fill(
-        atlas,
+    let mut ui = crate::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
+    ui.rounded(x, y, width, height, 9.0, bottom);
+    ui.border(
         x,
         y,
         width,
+        height,
+        9.0,
+        horizon_client::hud::rgba(255, 255, 255, 48),
+    );
+    ui.finish();
+    batch.fill(
+        atlas,
+        x + 9.0,
+        y + 1.0,
+        (width - 18.0).max(0.0),
         1.0,
-        horizon_client::hud::rgba(255, 255, 255, 38),
+        top,
     );
 }
 
