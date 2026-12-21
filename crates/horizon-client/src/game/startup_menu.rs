@@ -786,14 +786,26 @@ fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
         let game_button_y = game_card_y + 38.0;
         let resources_card_y = 142.0;
         let resources_button_y = resources_card_y + 38.0;
-        (game_card_y, game_button_y, resources_card_y, resources_button_y, card_height)
+        (
+            game_card_y,
+            game_button_y,
+            resources_card_y,
+            resources_button_y,
+            card_height,
+        )
     } else if height < 350.0 {
         let card_height = 68.0;
         let game_card_y = 80.0;
         let game_button_y = game_card_y + 38.0;
         let resources_card_y = game_card_y + card_height + 4.0;
         let resources_button_y = resources_card_y + 38.0;
-        (game_card_y, game_button_y, resources_card_y, resources_button_y, card_height)
+        (
+            game_card_y,
+            game_button_y,
+            resources_card_y,
+            resources_button_y,
+            card_height,
+        )
     } else if height >= 500.0 {
         // Ten category tiles use five complete rows. Keep the global settings
         // action below the fifth row and reserve a separate, taller resources
@@ -803,7 +815,13 @@ fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
         let game_button_y = game_card_y + 204.0;
         let resources_card_y = game_card_y + card_height + 12.0;
         let resources_button_y = resources_card_y + 76.0;
-        (game_card_y, game_button_y, resources_card_y, resources_button_y, card_height)
+        (
+            game_card_y,
+            game_button_y,
+            resources_card_y,
+            resources_button_y,
+            card_height,
+        )
     } else {
         // Intermediate-height windows show a short explanation, then an action;
         // the old layout placed the explanation directly behind that button.
@@ -812,12 +830,24 @@ fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
         let game_button_y = game_card_y + 68.0;
         let resources_card_y = game_card_y + card_height + 8.0;
         let resources_button_y = resources_card_y + 66.0;
-        (game_card_y, game_button_y, resources_card_y, resources_button_y, card_height)
+        (
+            game_card_y,
+            game_button_y,
+            resources_card_y,
+            resources_button_y,
+            card_height,
+        )
     }
 }
 
 fn launcher_settings_resource_card_height(height: f32) -> f32 {
-    if height >= 500.0 { 112.0 } else if height >= 350.0 { 100.0 } else { 68.0 }
+    if height >= 500.0 {
+        112.0
+    } else if height >= 350.0 {
+        100.0
+    } else {
+        68.0
+    }
 }
 
 /// Wrap a paragraph using the exact Geist/Pixelify width model used by the
@@ -2158,8 +2188,8 @@ impl Loading {
         }
 
         // Show the exact build identity in the installed launcher.
-        let build_version = option_env!("HORIZON_BUILD_VERSION")
-            .unwrap_or(env!("CARGO_PKG_VERSION"));
+        let build_version =
+            option_env!("HORIZON_BUILD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
         let build_label = format!("HORIZON {build_version}");
         let label_width = HudBatch::text_width(&gui.atlas, &build_label);
         batch.text(
@@ -5696,7 +5726,10 @@ mod tests {
             let offline_card_bottom = 78.0 + card_height;
             assert!(offline_button_y + offline_button_height <= offline_card_bottom);
             let offline_name_y = launcher_offline_account_layout(height).1;
-            assert!(offline_name_y + 18.0 <= offline_button_y, "offline nickname and action must not overlap");
+            assert!(
+                offline_name_y + 18.0 <= offline_button_y,
+                "offline nickname and action must not overlap"
+            );
 
             let (section_y, description_y, code_y, account_button_y) =
                 launcher_account_layout(height);
