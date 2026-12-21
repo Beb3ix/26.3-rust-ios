@@ -3636,8 +3636,8 @@ impl Loading {
                             account_button_y,
                             content_width,
                             42.0,
-                            horizon_client::hud::rgba(139, 66, 75, 255),
-                            horizon_client::hud::rgba(91, 43, 52, 255),
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.outline),
                         );
                         launcher_text(
                             batch,
@@ -4381,25 +4381,14 @@ impl Loading {
             .enumerate()
         {
             let y = list_top + index as f32 * (row_height + row_gap);
-            let fill = if item.problem.is_some() {
-                horizon_client::hud::rgba(48, 34, 39, 255)
+            let row_accent = if item.problem.is_some() {
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.danger)
             } else if item.enabled {
-                horizon_client::hud::rgba(31, 57, 48, 255)
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.success)
             } else {
-                horizon_client::hud::rgba(27, 34, 47, 255)
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.rule)
             };
-            batch.fill_gradient(
-                atlas,
-                (left, y, content_width, row_height),
-                if item.problem.is_some() {
-                    horizon_client::hud::rgba(60, 40, 47, 255)
-                } else if item.enabled {
-                    horizon_client::hud::rgba(34, 61, 55, 255)
-                } else {
-                    horizon_client::hud::rgba(36, 48, 65, 255)
-                },
-                fill,
-            );
+            launcher_draw_card(batch, atlas, left, y, content_width, row_height, row_accent);
             batch.fill(
                 atlas,
                 left,
@@ -4855,31 +4844,32 @@ impl Loading {
         let action_gap = 8.0;
         let action_width = (content_width - action_gap * 4.0) / 5.0;
         let has_selected_profile = self.menu.selected_profile.is_some();
+        let theme = horizon_theme::BLOCKS_DARK;
         let actions = [
             (
                 "Копия",
-                horizon_client::hud::rgba(78, 93, 117, 255),
-                horizon_client::hud::rgba(49, 62, 82, 255),
+                launcher_theme_color(theme.button),
+                launcher_theme_color(theme.lip),
             ),
             (
                 "Имя",
-                horizon_client::hud::rgba(89, 105, 135, 255),
-                horizon_client::hud::rgba(56, 69, 96, 255),
+                launcher_theme_color(theme.button),
+                launcher_theme_color(theme.lip),
             ),
             (
                 "Удалить",
-                horizon_client::hud::rgba(146, 69, 77, 255),
-                horizon_client::hud::rgba(91, 42, 49, 255),
+                launcher_theme_color(theme.danger),
+                launcher_theme_color(theme.outline),
             ),
             (
                 "Настр.",
-                horizon_client::hud::rgba(69, 112, 145, 255),
-                horizon_client::hud::rgba(39, 68, 91, 255),
+                launcher_theme_color(theme.button),
+                launcher_theme_color(theme.lip),
             ),
             (
                 "Играть",
-                horizon_client::hud::rgba(58, 157, 107, 255),
-                horizon_client::hud::rgba(33, 94, 66, 255),
+                launcher_theme_color(theme.face),
+                launcher_theme_color(theme.face_lip),
             ),
         ];
         for (index, (label, top, bottom)) in actions.iter().enumerate() {
@@ -4888,8 +4878,8 @@ impl Loading {
                 (*top, *bottom)
             } else {
                 (
-                    horizon_client::hud::rgba(59, 64, 74, 255),
-                    horizon_client::hud::rgba(39, 44, 54, 255),
+                    launcher_theme_color(theme.panel),
+                    launcher_theme_color(theme.outline),
                 )
             };
             launcher_draw_button(batch, atlas, x, actions_y, action_width, 52.0, top, bottom);
@@ -5109,8 +5099,8 @@ impl Loading {
                 button_y,
                 button_width,
                 32.0,
-                horizon_client::hud::rgba(83, 100, 124, 255),
-                horizon_client::hud::rgba(48, 61, 80, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.lip),
             );
             launcher_text(
                 batch,
@@ -5128,8 +5118,8 @@ impl Loading {
                 button_y,
                 button_width,
                 32.0,
-                horizon_client::hud::rgba(49, 166, 119, 255),
-                horizon_client::hud::rgba(31, 105, 80, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.face),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.face_lip),
             );
             launcher_text(
                 batch,
