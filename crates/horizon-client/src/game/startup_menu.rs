@@ -2145,7 +2145,10 @@ impl Loading {
                 LauncherPage::Builds => self.draw_profile_manager(batch, &gui.atlas),
                 page => self.draw_launcher_info(batch, &gui.atlas, page),
             }
-            if !self.game_loading_started {
+            if !self.game_loading_started
+                && self.menu.profile_name_edit.is_none()
+                && self.menu.pending_delete_profile.is_none()
+            {
                 self.draw_launcher_navigation(batch, &gui.atlas);
             }
             batch.translate_since(start, safe_left, safe_top);
