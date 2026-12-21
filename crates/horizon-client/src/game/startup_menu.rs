@@ -2207,30 +2207,44 @@ impl Loading {
         let batch = self.launcher_layout_batch();
         let width = batch.width;
         let height = batch.height;
+        let [safe_top, safe_left, safe_bottom, safe_right] =
+            self.launcher_safe_insets(&batch);
+        let content_height = (height - safe_top - safe_bottom).max(0.0);
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
         if self.menu.pending_delete_profile.is_none()
             && self.menu.pending_mod_delete.is_none()
             && self.menu.profile_name_edit.is_none()
         {
-            let menu_button_x = width - 52.0;
+            let menu_button_x = width - safe_right - 52.0;
             if self.menu.cursor.0 >= menu_button_x
-                && self.menu.cursor.0 <= width
-                && self.menu.cursor.1 >= 8.0
-                && self.menu.cursor.1 <= 50.0
+                && self.menu.cursor.0 <= width - safe_right
+                && self.menu.cursor.1 >= safe_top + 8.0
+                && self.menu.cursor.1 <= safe_top + 50.0
             {
                 self.menu.launcher_sidebar_open = !self.menu.launcher_sidebar_open;
                 return;
             }
             if self.menu.launcher_sidebar_open {
-                let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
-                let (nav_top, row_height, row_gap) = launcher_sidebar_layout(height);
+                let drawer_width = (width * 0.72)
+                    .clamp(220.0, 280.0)
+                    .min(width - safe_left - safe_right - 48.0);
+                let drawer_left = safe_left;
+                let nav_height = (content_height).max(240.0);
+                let (nav_top, row_height, row_gap) = launcher_sidebar_layout(nav_height);
+                let nav_top = safe_top + nav_top;
                 let row_step = row_height + row_gap;
                 let x = self.menu.cursor.0;
                 let y = self.menu.cursor.1;
-                if x <= drawer_width && height >= 440.0 && y >= height - 92.0 && y <= height {
+                let in_drawer = x >= drawer_left && x <= drawer_left + drawer_width;
+                let footer_top = height - safe_bottom - 92.0;
+                if in_drawer
+                    && content_height >= 440.0
+                    && y >= footer_top
+                    && y <= height - safe_bottom
+                {
                     self.menu.launcher_page = LauncherPage::Account;
-                } else if x <= drawer_width
+                } else if in_drawer
                     && (nav_top..nav_top + 5.0 * row_step - row_gap).contains(&y)
                 {
                     let index = ((y - nav_top) / row_step).floor() as usize;
