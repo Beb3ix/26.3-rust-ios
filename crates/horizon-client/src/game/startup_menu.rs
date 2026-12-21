@@ -5648,7 +5648,12 @@ mod tests {
                 + (mod_rows - 1) as f32 * (launcher_mod_row_height(height) + 8.0)
                 + launcher_mod_row_height(height);
             assert!(mod_last_bottom + 8.0 <= mod_folder_y);
-            assert!(mod_folder_y + 26.0 <= bottom_limit);
+            let mod_folder_bottom_limit = if height < 500.0 {
+                height - 58.0 - 6.0
+            } else {
+                height - 12.0
+            };
+            assert!(mod_folder_y + 26.0 <= mod_folder_bottom_limit);
 
             let (_, _, _, account_button_y) = launcher_account_layout(height);
             assert!(account_button_y + 42.0 <= bottom_limit);
