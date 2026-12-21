@@ -279,6 +279,33 @@ fn launcher_clip_width(atlas: &HudAtlas, text: &str) -> f32 {
     display.max(body)
 }
 
+fn launcher_navigation_text(
+    batch: &mut HudBatch,
+    atlas: &HudAtlas,
+    text: &str,
+    center_x: f32,
+    y: f32,
+    color: u32,
+) {
+    let width = horizon_client::ui_theme::measure_hud(
+        atlas,
+        horizon_client::ui_theme::Face::PixelSemibold,
+        11.0,
+        text,
+    );
+    let mut ui = horizon_client::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
+    ui.text_line(
+        horizon_client::ui_theme::Face::PixelSemibold,
+        11.0,
+        16.0,
+        center_x - width / 2.0,
+        y,
+        color,
+        text,
+    );
+    ui.finish();
+}
+
 /// Progress and completion messages emitted by the background resource installer.
 enum ResourceInstallMessage {
     Progress {
@@ -304,6 +331,24 @@ fn launcher_sidebar_layout(height: f32) -> (f32, f32, f32) {
         (92.0, 38.0, 5.0)
     } else {
         (98.0, 46.0, 8.0)
+    }
+}
+
+fn launcher_bottom_nav_index(x: f32, y: f32, width: f32, height: f32) -> Option<usize> {
+    if width <= 0.0 || height < 58.0 || x < 0.0 || x > width || y < height - 58.0 || y > height {
+        return None;
+    }
+    let item_width = width / 5.0;
+    Some(((x / item_width).floor() as usize).min(4))
+}
+
+fn launcher_page_from_navigation_index(index: usize) -> LauncherPage {
+    match index {
+        0 => LauncherPage::Home,
+        1 => LauncherPage::Builds,
+        2 => LauncherPage::Mods,
+        3 => LauncherPage::Account,
+        _ => LauncherPage::Settings,
     }
 }
 
@@ -2381,6 +2426,21 @@ impl Loading {
             && self.menu.pending_mod_delete.is_none()
             && self.menu.profile_name_edit.is_none()
         {
+            if !self.menu.launcher_sidebar_open
+                && let Some(index) = launcher_bottom_nav_index(
+                    self.menu.cursor.0,
+                    self.menu.cursor.1,
+                    width,
+                    height,
+                )
+            {
+                self.menu.launcher_page = launcher_page_from_navigation_index(index);
+                if self.menu.launcher_page == LauncherPage::Mods {
+                    self.menu.local_mods_profile = None;
+                }
+                return;
+            }
+
             let menu_button_x = width - 52.0;
             if self.menu.cursor.0 >= menu_button_x
                 && self.menu.cursor.0 <= width
@@ -2406,13 +2466,7 @@ impl Loading {
                     let index = ((y - nav_top) / row_step).floor() as usize;
                     let row_y = nav_top + index as f32 * row_step;
                     if y <= row_y + row_height {
-                        self.menu.launcher_page = match index {
-                            0 => LauncherPage::Home,
-                            1 => LauncherPage::Builds,
-                            2 => LauncherPage::Mods,
-                            3 => LauncherPage::Account,
-                            _ => LauncherPage::Settings,
-                        };
+                        self.menu.launcher_page = launcher_page_from_navigation_index(index);
                         if self.menu.launcher_page == LauncherPage::Mods {
                             self.menu.local_mods_profile = None;
                         }
@@ -2969,6 +3023,70 @@ impl Loading {
         }
     }
 
+    fn draw_launcher_bottom_navigation(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
+        let width = batch.width;
+        let height = batch.height;
+        let top = (height - 58.0).max(0.0);
+        let theme = horizon_theme::BLOCKS_DARK;
+        batch.fill(
+            atlas,
+            0.0,
+            top,
+            width,
+            height - top,
+            launcher_theme_color(theme.side),
+        );
+        batch.fill(
+            atlas,
+            0.0,
+            top,
+            width,
+            1.0,
+            launcher_theme_color(theme.rule),
+        );
+
+        let labels = ["ГЛАВНАЯ", "СБОРКИ", "МОДЫ", "АККАУНТ", "НАСТР."];
+        let selected = match self.menu.launcher_page {
+            LauncherPage::Home => 0,
+            LauncherPage::Builds => 1,
+            LauncherPage::Mods => 2,
+            LauncherPage::Account => 3,
+            LauncherPage::Settings => 4,
+        };
+        let item_width = width / labels.len() as f32;
+        for (index, label) in labels.iter().enumerate() {
+            let item_left = index as f32 * item_width;
+            let center = item_left + item_width / 2.0;
+            let active = index == selected;
+            let color = if active {
+                launcher_theme_color(theme.accent)
+            } else {
+                launcher_theme_color(theme.muted)
+            };
+            if active {
+                batch.fill(
+                    atlas,
+                    item_left + (item_width - 28.0) / 2.0,
+                    top + 3.0,
+                    28.0,
+                    2.0,
+                    color,
+                );
+            }
+            // Small square glyph keeps the compact bar legible without
+            // shrinking the Pixelify labels below their minimum touch size.
+            batch.fill(
+                atlas,
+                center - 3.0,
+                top + 12.0,
+                6.0,
+                6.0,
+                color,
+            );
+            launcher_navigation_text(batch, atlas, label, center, top + 31.0, color);
+        }
+    }
+
     fn draw_launcher_navigation(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
@@ -2999,6 +3117,8 @@ impl Loading {
                 ink,
             );
         }
+
+        self.draw_launcher_bottom_navigation(batch, atlas);
 
         if !self.menu.launcher_sidebar_open {
             return;
@@ -5752,6 +5872,34 @@ mod tests {
             assert!(button_y + 32.0 <= y + dialog_height);
             assert!(button_width >= 100.0);
         }
+    }
+
+    #[test]
+    fn bottom_navigation_hitboxes_match_the_five_visible_tabs() {
+        let width = 562.5_f32;
+        let height = 277.25_f32;
+        let top = height - 58.0;
+        let item_width = width / 5.0;
+        for index in 0..5 {
+            let center = (index as f32 + 0.5) * item_width;
+            assert_eq!(launcher_bottom_nav_index(center, top + 29.0, width, height), Some(index));
+            assert_eq!(
+                launcher_page_from_navigation_index(index),
+                [
+                    LauncherPage::Home,
+                    LauncherPage::Builds,
+                    LauncherPage::Mods,
+                    LauncherPage::Account,
+                    LauncherPage::Settings,
+                ][index]
+            );
+        }
+        assert_eq!(launcher_bottom_nav_index(0.0, top, width, height), Some(0));
+        assert_eq!(launcher_bottom_nav_index(width, height, width, height), Some(4));
+        assert_eq!(launcher_bottom_nav_index(width / 2.0, top - 0.1, width, height), None);
+        assert_eq!(launcher_bottom_nav_index(width / 2.0, height + 0.1, width, height), None);
+        assert_eq!(launcher_bottom_nav_index(-0.1, top + 20.0, width, height), None);
+        assert_eq!(launcher_bottom_nav_index(width + 0.1, top + 20.0, width, height), None);
     }
 
     #[test]
