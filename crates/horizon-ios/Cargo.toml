@@ -21,7 +21,6 @@ objc2-ui-kit = { version = "0.2.2", features = [
     "UIView",
     "UIViewController",
     "UIGeometry",
-    "objc2-core-foundation",
     "UIAlertController",
     "UIFeedbackGenerator",
     "UIImpactFeedbackGenerator",
