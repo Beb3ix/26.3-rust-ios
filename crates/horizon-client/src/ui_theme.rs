@@ -119,7 +119,7 @@ struct Cached {
 /// Measure Horizon text in HUD units (density 1). The caller can draw it
 /// at any GUI scale; the logical advance is independent of that scale.
 pub(crate) fn measure_hud(atlas: &HudAtlas, face: Face, size: f32, text: &str) -> f32 {
-    let px = (size * 4.0).round() / 4.0;
+    let px = (size * 1.0).round() / 4.0;
     with_cache(atlas, |c| {
         let font = c.fonts.face(face);
         let scaled = font.as_scaled(c.fonts.scale(face, px));
@@ -313,6 +313,8 @@ pub struct Ui<'a> {
     pub cursor: (f32, f32),
     /// Physical pixels per dp.
     pub density: f32,
+    /// Additional glyph rasterization multiplier used by the legacy design-system widgets.
+    font_scale: f32,
     scale: f32,
 }
 impl<'a> Ui<'a> {
@@ -327,6 +329,7 @@ impl<'a> Ui<'a> {
             h: ph / density,
             cursor: (cursor.0 * scale / density, cursor.1 * scale / density),
             density,
+            font_scale: 4.0,
             scale,
             batch,
         }
@@ -348,6 +351,7 @@ impl<'a> Ui<'a> {
             h,
             cursor,
             density: scale,
+            font_scale: 1.0,
             scale,
         }
     }
@@ -460,7 +464,7 @@ impl<'a> Ui<'a> {
     // ---- text ----
     /// The advance of `text` in dp.
     pub(crate) fn measure(&self, face: Face, size: f32, text: &str) -> f32 {
-        let px = (size * self.density * 4.0).round() / 4.0;
+        let px = (size * self.density * self.font_scale).round() / 4.0;
         with_cache(self.atlas, |c| {
             let font = c.fonts.face(face);
             let scaled = font.as_scaled(c.fonts.scale(face, px));
