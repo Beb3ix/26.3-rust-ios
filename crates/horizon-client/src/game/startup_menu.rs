@@ -5054,6 +5054,16 @@ mod tests {
     use super::*;
 
     #[test]
+    fn iphone_landscape_safe_area_insets_convert_to_hud_coordinates() {
+        let insets = launcher_safe_insets_to_hud([0.0, 47.0, 21.0, 47.0], 3.0, 4.0);
+        assert_eq!(insets, [0.0, 35.25, 15.75, 35.25]);
+        assert_eq!(
+            launcher_safe_insets_to_hud([0.0; 4], 3.0, 4.0),
+            [0.0; 4]
+        );
+    }
+
+    #[test]
     fn home_account_chip_is_available_and_inside_header_on_supported_widths() {
         assert_eq!(launcher_home_account_chip_layout(390.0, 20.0, 350.0), None);
         for (width, expected_chip_width) in [
