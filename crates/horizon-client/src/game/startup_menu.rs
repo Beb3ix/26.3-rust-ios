@@ -376,7 +376,9 @@ fn launcher_home_button_layout(height: f32) -> (f32, f32, f32) {
         // Landscape iPhones have very little vertical space. Keep the selected
         // profile and Play action separated; build management remains reachable
         // from the navigation drawer instead of overlapping the Play button.
-        (height - 48.0, 38.0, height + 1.0)
+        // The profile card is compressed to 52 units; keep the Play control
+        // eight units above the persistent 58-unit bottom navigation.
+        (height - 104.0, 38.0, height + 1.0)
     } else if height < 500.0 {
         let navigation_top = height - 58.0;
         let builds_height = launcher_home_builds_height(height);
@@ -424,21 +426,24 @@ fn launcher_home_progress_layout(height: f32) -> (f32, f32) {
 }
 
 fn launcher_home_progress_fits(height: f32) -> bool {
+    // At the shortest landscape sizes the profile card and Play action leave
+    // no safe row for a separate progress label and bar.
+    if height < 390.0 {
+        return false;
+    }
     let (label_y, bar_y) = launcher_home_progress_layout(height);
     let profile_bottom = 112.0 + launcher_home_profile_card_height(height);
     label_y >= profile_bottom + 4.0 && bar_y + 5.0 <= launcher_home_button_layout(height).0
 }
 
 fn launcher_home_profile_card_height(height: f32) -> f32 {
-    if height < 390.0 { 76.0 } else { 92.0 }
+    if height < 390.0 { 52.0 } else { 92.0 }
 }
 
 fn launcher_build_actions_y(height: f32) -> f32 {
-    if height < 500.0 {
-        height - 58.0 - 12.0 - 52.0
-    } else {
-        height - 52.0 - 12.0
-    }
+    // The persistent bottom navigation is present in both iPhone
+    // orientations, including the 390 × 763 safe portrait viewport.
+    height - 58.0 - 12.0 - 52.0
 }
 
 /// Exact action-bar geometry shared by the Builds renderer and pointer handler.
@@ -669,19 +674,11 @@ fn launcher_profile_row_index(
 }
 
 fn launcher_mod_detail_button_y(height: f32) -> f32 {
-    if height < 500.0 {
-        height - 58.0 - 12.0 - 42.0
-    } else {
-        height - 42.0 - 12.0
-    }
+    height - 58.0 - 12.0 - 42.0
 }
 
 fn launcher_mod_folder_button_y(height: f32) -> f32 {
-    if height < 500.0 {
-        height - 58.0 - 6.0 - 26.0
-    } else {
-        height - 38.0
-    }
+    height - 58.0 - 6.0 - 26.0
 }
 
 fn launcher_mod_list_top(height: f32) -> f32 {
@@ -3170,7 +3167,12 @@ impl Loading {
             );
         }
 
-        self.draw_launcher_bottom_navigation(batch, atlas);
+        if self.menu.profile_name_edit.is_none()
+            && self.menu.pending_delete_profile.is_none()
+            && self.menu.pending_mod_delete.is_none()
+        {
+            self.draw_launcher_bottom_navigation(batch, atlas);
+        }
 
         if !self.menu.launcher_sidebar_open {
             return;
@@ -3432,15 +3434,6 @@ impl Loading {
                 profile_card_height,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
             );
-            launcher_draw_card(
-                batch,
-                atlas,
-                left + 14.0,
-                126.0,
-                42.0,
-                42.0,
-                launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
-            );
             let profile_initial = profile
                 .name
                 .chars()
@@ -3448,47 +3441,96 @@ impl Loading {
                 .unwrap_or('H')
                 .to_uppercase()
                 .to_string();
-            launcher_text(
-                batch,
-                atlas,
-                &profile_initial,
-                left + 27.0,
-                153.0,
-                launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
-                true,
-            );
-            launcher_text(
-                batch,
-                atlas,
-                &launcher_clip_text_to_width(atlas, "ВЫБРАННАЯ СБОРКА", content_width - 88.0),
-                left + 68.0,
-                134.0,
-                launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
-                true,
-            );
-            launcher_text(
-                batch,
-                atlas,
-                &launcher_clip_text_to_width(
+            if height < 390.0 {
+                // Short landscape: one compact profile line, followed by Play.
+                launcher_draw_card(
+                    batch,
                     atlas,
-                    &profile.name,
-                    (content_width - 88.0).max(24.0),
-                ),
-                left + 68.0,
-                if height < 390.0 { 152.0 } else { 160.0 },
-                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
-                true,
-            );
-            let details = format!("Версия 26.3  ·  отдельная папка профиля");
-            launcher_text(
-                batch,
-                atlas,
-                &launcher_clip_text_to_width(atlas, &details, content_width - 82.0),
-                left + 68.0,
-                if height < 390.0 { 174.0 } else { 184.0 },
-                launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
-                false,
-            );
+                    left + 12.0,
+                    123.0,
+                    30.0,
+                    30.0,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
+                );
+                launcher_text(
+                    batch,
+                    atlas,
+                    &profile_initial,
+                    left + 21.0,
+                    129.0,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
+                    true,
+                );
+                launcher_text(
+                    batch,
+                    atlas,
+                    "ВЫБРАННАЯ СБОРКА",
+                    left + 52.0,
+                    126.0,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
+                    true,
+                );
+                launcher_text(
+                    batch,
+                    atlas,
+                    &launcher_clip_text_to_width(atlas, &profile.name, content_width - 72.0),
+                    left + 52.0,
+                    144.0,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
+                    true,
+                );
+            } else {
+                launcher_draw_card(
+                    batch,
+                    atlas,
+                    left + 14.0,
+                    126.0,
+                    42.0,
+                    42.0,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
+                );
+                launcher_text(
+                    batch,
+                    atlas,
+                    &profile_initial,
+                    left + 27.0,
+                    153.0,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
+                    true,
+                );
+                launcher_text(
+                    batch,
+                    atlas,
+                    &launcher_clip_text_to_width(atlas, "ВЫБРАННАЯ СБОРКА", content_width - 88.0),
+                    left + 68.0,
+                    134.0,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
+                    true,
+                );
+                launcher_text(
+                    batch,
+                    atlas,
+                    &launcher_clip_text_to_width(
+                        atlas,
+                        &profile.name,
+                        (content_width - 88.0).max(24.0),
+                    ),
+                    left + 68.0,
+                    160.0,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
+                    true,
+                );
+                let details = "Версия 26.3  ·  отдельная папка профиля";
+                launcher_text(
+                    batch,
+                    atlas,
+                    &launcher_clip_text_to_width(atlas, details, content_width - 82.0),
+                    left + 68.0,
+                    184.0,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
+                    false,
+                );
+            }
         } else {
             launcher_draw_card(
                 batch,
@@ -3504,23 +3546,25 @@ impl Loading {
                 atlas,
                 &launcher_clip_text_to_width(atlas, "НЕТ ВЫБРАННОЙ СБОРКИ", content_width - 32.0),
                 left + 16.0,
-                138.0,
+                130.0,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                 true,
             );
-            launcher_text(
-                batch,
-                atlas,
-                &launcher_clip_text_to_width(
+            if height >= 390.0 {
+                launcher_text(
+                    batch,
                     atlas,
-                    "Откройте раздел «Сборки», чтобы создать профиль.",
-                    content_width - 32.0,
-                ),
-                left + 16.0,
-                if height < 390.0 { 162.0 } else { 174.0 },
-                launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
-                false,
-            );
+                    &launcher_clip_text_to_width(
+                        atlas,
+                        "Откройте раздел «Сборки», чтобы создать профиль.",
+                        content_width - 32.0,
+                    ),
+                    left + 16.0,
+                    174.0,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
+                    false,
+                );
+            }
         }
         // Keep progress visible on both portrait and landscape phones. The
         // previous height guard hid every status/progress detail on compact
@@ -3593,12 +3637,13 @@ impl Loading {
                 );
             } else if !self.game_loading_started {
                 let (play_y, _, _) = launcher_home_button_layout(height);
+                let status_y = if height < 390.0 { 92.0 } else { play_y - 22.0 };
                 launcher_text(
                     batch,
                     atlas,
                     &launcher_clip_text_to_width(atlas, &status, content_width),
                     left,
-                    play_y - 16.0,
+                    status_y,
                     if status.starts_with("Ошибка") || status.starts_with("Не удалось")
                     {
                         launcher_theme_color(horizon_theme::BLOCKS_DARK.danger)
@@ -5511,7 +5556,7 @@ mod tests {
         assert_eq!(launcher_topbar_height(844.0, insets[0]), 103.0);
         assert_eq!(launcher_topbar_height(293.0, 0.0), 56.0);
 
-        let bottom_limit = height - 12.0;
+        let bottom_limit = height - 70.0;
         let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
         assert!(play_y + play_height <= builds_y);
         assert!(builds_y + launcher_home_builds_height(height) <= bottom_limit);
@@ -5844,13 +5889,10 @@ mod tests {
                     + row_height;
                 assert!(last_row_bottom + 8.0 <= folder_y);
             }
-            if height < 500.0 {
-                // Compact landscape reserves the persistent bottom navigation.
-                assert!(folder_y + 26.0 <= height - 58.0 - 6.0);
-            } else {
-                // Tall portrait uses the drawer, not the bottom navigation bar.
-                assert!(folder_y + 26.0 <= height - 12.0);
-            }
+            assert!(
+                folder_y + 26.0 <= height - 58.0 - 6.0,
+                "mod folder actions must stay above the persistent navigation"
+            );
         }
     }
 
@@ -5868,11 +5910,7 @@ mod tests {
             let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
             assert!(play_y >= 112.0 + launcher_home_profile_card_height(height));
             assert!(play_y + play_height <= builds_y);
-            let bottom_limit = if height < 500.0 {
-                height - 70.0
-            } else {
-                height - 12.0
-            };
+            let bottom_limit = height - 70.0;
             if height < 390.0 {
                 // Compact landscape moves Builds into the drawer; the Home
                 // shortcut is intentionally not rendered in this viewport.
@@ -5896,12 +5934,7 @@ mod tests {
                 + (mod_rows - 1) as f32 * (launcher_mod_row_height(height) + 8.0)
                 + launcher_mod_row_height(height);
             assert!(mod_last_bottom + 8.0 <= mod_folder_y);
-            let mod_folder_bottom_limit = if height < 500.0 {
-                height - 58.0 - 6.0
-            } else {
-                height - 12.0
-            };
-            assert!(mod_folder_y + 26.0 <= mod_folder_bottom_limit);
+            assert!(mod_folder_y + 26.0 <= height - 58.0 - 6.0);
 
             let (_, _, _, account_button_y) = launcher_account_layout(height);
             assert!(account_button_y + 42.0 <= bottom_limit);
@@ -5927,6 +5960,24 @@ mod tests {
     }
 
     #[test]
+    fn persistent_bottom_navigation_does_not_cover_iphone_page_actions() {
+        for height in [277.25_f32, 390.0_f32, 430.0_f32, 763.0_f32] {
+            let navigation_top = height - 58.0;
+            let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
+            assert!(play_y + play_height <= navigation_top - 8.0);
+            if height >= 390.0 {
+                assert!(builds_y + launcher_home_builds_height(height) <= navigation_top - 12.0);
+            }
+
+            assert!(launcher_build_actions_y(height) + 52.0 <= navigation_top - 12.0);
+            assert!(launcher_mod_detail_button_y(height) + 42.0 <= navigation_top - 12.0);
+            assert!(launcher_mod_folder_button_y(height) + 26.0 <= navigation_top - 6.0);
+        }
+        assert_eq!(launcher_home_profile_card_height(277.25), 52.0);
+        assert_eq!(launcher_home_profile_card_height(390.0), 92.0);
+    }
+
+    #[test]
     fn bottom_navigation_labels_fit_the_iphone_portrait_and_landscape_tabs() {
         let atlas =
             HudAtlas::build(Path::new("/nonexistent/horizon-navigation-test-assets")).unwrap();
@@ -5944,48 +5995,48 @@ mod tests {
 
     #[test]
     fn bottom_navigation_hitboxes_match_the_five_visible_tabs() {
-        let width = 562.5_f32;
-        let height = 277.25_f32;
-        let top = height - 58.0;
-        let item_width = width / 5.0;
-        for index in 0..5 {
-            let center = (index as f32 + 0.5) * item_width;
+        for (width, height) in [(562.5_f32, 277.25_f32), (390.0_f32, 763.0_f32)] {
+            let top = height - 58.0;
+            let item_width = width / 5.0;
+            for index in 0..5 {
+                let center = (index as f32 + 0.5) * item_width;
+                assert_eq!(
+                    launcher_bottom_nav_index(center, top + 29.0, width, height),
+                    Some(index)
+                );
+                assert_eq!(
+                    launcher_page_from_navigation_index(index),
+                    [
+                        LauncherPage::Home,
+                        LauncherPage::Builds,
+                        LauncherPage::Mods,
+                        LauncherPage::Account,
+                        LauncherPage::Settings,
+                    ][index]
+                );
+            }
+            assert_eq!(launcher_bottom_nav_index(0.0, top, width, height), Some(0));
             assert_eq!(
-                launcher_bottom_nav_index(center, top + 29.0, width, height),
-                Some(index)
+                launcher_bottom_nav_index(width, height, width, height),
+                Some(4)
             );
             assert_eq!(
-                launcher_page_from_navigation_index(index),
-                [
-                    LauncherPage::Home,
-                    LauncherPage::Builds,
-                    LauncherPage::Mods,
-                    LauncherPage::Account,
-                    LauncherPage::Settings,
-                ][index]
+                launcher_bottom_nav_index(width / 2.0, top - 0.1, width, height),
+                None
+            );
+            assert_eq!(
+                launcher_bottom_nav_index(width / 2.0, height + 0.1, width, height),
+                None
+            );
+            assert_eq!(
+                launcher_bottom_nav_index(-0.1, top + 20.0, width, height),
+                None
+            );
+            assert_eq!(
+                launcher_bottom_nav_index(width + 0.1, top + 20.0, width, height),
+                None
             );
         }
-        assert_eq!(launcher_bottom_nav_index(0.0, top, width, height), Some(0));
-        assert_eq!(
-            launcher_bottom_nav_index(width, height, width, height),
-            Some(4)
-        );
-        assert_eq!(
-            launcher_bottom_nav_index(width / 2.0, top - 0.1, width, height),
-            None
-        );
-        assert_eq!(
-            launcher_bottom_nav_index(width / 2.0, height + 0.1, width, height),
-            None
-        );
-        assert_eq!(
-            launcher_bottom_nav_index(-0.1, top + 20.0, width, height),
-            None
-        );
-        assert_eq!(
-            launcher_bottom_nav_index(width + 0.1, top + 20.0, width, height),
-            None
-        );
     }
 
     #[test]
@@ -6065,7 +6116,13 @@ mod tests {
 
     #[test]
     fn home_progress_indicator_stays_between_profile_card_and_play_action() {
-        for height in [280.0, 291.0, 320.0, 375.0, 430.0, 844.0] {
+        for height in [280.0, 291.0, 320.0, 375.0] {
+            assert!(
+                !launcher_home_progress_fits(height),
+                "short landscape uses the compact profile card and omits the separate progress row"
+            );
+        }
+        for height in [430.0, 844.0] {
             let (label_y, bar_y) = launcher_home_progress_layout(height);
             let (play_y, _, _) = launcher_home_button_layout(height);
             let card_bottom = 112.0 + launcher_home_profile_card_height(height);
