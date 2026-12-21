@@ -170,7 +170,13 @@ fn launcher_home_progress_fits(height: f32) -> bool {
 }
 
 fn launcher_home_profile_card_height(height: f32) -> f32 {
-    if height < 430.0 { 76.0 } else { 92.0 }
+    if height < 390.0 {
+        48.0
+    } else if height < 430.0 {
+        76.0
+    } else {
+        92.0
+    }
 }
 
 fn launcher_build_actions_y(height: f32) -> f32 {
@@ -5170,7 +5176,7 @@ mod tests {
 
     #[test]
     fn home_progress_indicator_stays_between_profile_card_and_play_action() {
-        for height in [280.0, 291.0, 320.0, 375.0, 430.0, 844.0] {
+        for height in [390.0, 430.0, 844.0] {
             let (label_y, bar_y) = launcher_home_progress_layout(height);
             let (play_y, _, _) = launcher_home_button_layout(height);
             let card_bottom = 112.0 + launcher_home_profile_card_height(height);
@@ -5179,7 +5185,9 @@ mod tests {
             assert!(bar_y > label_y);
             assert!(bar_y + 5.0 <= play_y);
         }
-        assert!(launcher_home_progress_fits(390.0));
+        for height in [280.0, 291.0, 320.0, 375.0] {
+            assert!(!launcher_home_progress_fits(height));
+        }
     }
 
     #[test]
@@ -5361,7 +5369,7 @@ mod tests {
 
     #[test]
     fn profile_row_hit_testing_excludes_gaps_and_respects_scroll_bounds() {
-        let height = 400.0;
+        let height = 430.0;
         assert_eq!(launcher_profile_row_index(112.0, height, 0, 2, 3), Some(0));
         assert_eq!(launcher_profile_row_index(175.9, height, 0, 2, 3), Some(0));
         assert_eq!(launcher_profile_row_index(176.0, height, 0, 2, 3), None);
