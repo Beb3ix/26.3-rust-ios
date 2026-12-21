@@ -43,7 +43,9 @@ pub fn safe_area_insets(view_controller: Option<std::ptr::NonNull<std::ffi::c_vo
     // SAFETY: winit supplies the live root controller, and this function has
     // verified that it is running on UIKit's main thread.
     let view_controller: &UIViewController = unsafe { view_controller.cast().as_ref() };
-    let view = view_controller.view();
+    let Some(view) = view_controller.view() else {
+        return [0.0; 4];
+    };
     // SAFETY: UIKit returns UIEdgeInsets, a four-CGFloat C struct. On the
     // arm64 iOS target its layout and Objective-C encoding match UiEdgeInsets.
     let insets: UiEdgeInsets = unsafe { objc2::msg_send![&*view, safeAreaInsets] };
