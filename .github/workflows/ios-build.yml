@@ -3,6 +3,9 @@ name: iOS IPA build
 # Full Apple-target builds are expensive. Run them manually for release candidates
 # or high-impact changes; ordinary Rust/UI iterations use the focused regression workflows.
 on:
+  push:
+    branches:
+      - fix/ios-offline-name-dialog
   workflow_dispatch:
     inputs:
       release_version:
