@@ -3528,7 +3528,6 @@ impl Loading {
                             );
                         }
                     }
-    
                 }
                 if let Some(name) = &self.menu.profile_name_edit {
                     // Keep the account-page editor identical to the profile-page
@@ -5080,7 +5079,11 @@ mod tests {
             assert!(play_y >= 112.0 + launcher_home_profile_card_height(height));
             assert!(play_y + play_height <= builds_y);
             let builds_bottom = builds_y + launcher_home_builds_height(height);
-            let bottom_limit = if height < 500.0 { height - 70.0 } else { height - 12.0 };
+            let bottom_limit = if height < 500.0 {
+                height - 70.0
+            } else {
+                height - 12.0
+            };
             assert!(builds_bottom <= bottom_limit);
 
             let profile_actions_y = launcher_build_actions_y(height);
