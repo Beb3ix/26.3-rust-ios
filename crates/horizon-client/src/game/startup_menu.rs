@@ -3713,7 +3713,7 @@ impl Loading {
                         let column = index % 2;
                         let row = index / 2;
                         let x = left + 14.0 + column as f32 * (tile_width + gap);
-                        let y = game_card_y + 48.0 + row as f32 * 30.0;
+                        let y = game_card_y + 48.0 + row as f32 * 36.0;
                         let color = horizon_client::hud::rgba(53, 105, 157, 255);
                         launcher_draw_button(
                             batch,
