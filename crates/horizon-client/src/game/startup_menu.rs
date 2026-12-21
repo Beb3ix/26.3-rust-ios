@@ -27,8 +27,8 @@ enum ProfileNameMode {
     OfflineName,
 }
 
-/// Unified Horizon visual system: deep navy surfaces with restrained blue/teal
-/// accents. Keep this renderer-only so layout and interaction logic stay intact.
+/// Horizon Blocks launcher styling, kept renderer-only so layout and interaction
+/// logic stay independent from the visual theme.
 fn launcher_theme_color(hex: u32) -> u32 {
     horizon_client::hud::rgba(
         ((hex >> 16) & 0xff) as u8,
@@ -232,7 +232,7 @@ fn launcher_clip_width(atlas: &HudAtlas, text: &str) -> f32 {
     display.max(body)
 }
 
-/// Raised action surface with a subtle top highlight; hitboxes remain unchanged.
+/// Progress and completion messages emitted by the background resource installer.
 enum ResourceInstallMessage {
     Progress {
         stage: horizon_client::runtime_archive::InstallStage,
