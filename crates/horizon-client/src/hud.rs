@@ -861,6 +861,15 @@ impl HudBatch {
     /// Clip the quads drawn since `start` to `[x0, x1) x [y0, y1)` (the
     /// GUI scissor): axis-aligned quads are cut with their UVs, others are
     /// kept or dropped by their centre.
+    /// Translate the vertices pushed since `start` by a GUI-space offset.
+    /// Used to place launcher content inside the platform safe area without
+    /// changing the renderer's full-window projection.
+    pub fn translate_since(&mut self, start: usize, x: f32, y: f32) {
+        for vertex in &mut self.vertices[start..] {
+            vertex.pos[0] += x;
+            vertex.pos[1] += y;
+        }
+    }
     /// Scale the vertices pushed since `start` about `(cx, cy)` (a GUI pose
     /// matrix of translate, scale, translate back).
     pub fn scale_since(&mut self, start: usize, cx: f32, cy: f32, sx: f32, sy: f32) {
