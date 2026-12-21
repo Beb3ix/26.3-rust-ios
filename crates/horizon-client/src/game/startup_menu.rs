@@ -3025,6 +3025,85 @@ impl Loading {
         }
     }
 
+fn launcher_draw_navigation_icon(
+    batch: &mut HudBatch,
+    atlas: &HudAtlas,
+    index: usize,
+    x: f32,
+    y: f32,
+    color: u32,
+) {
+    const ICONS: [[&str; 8]; 5] = [
+        [
+            "00011000",
+            "00111100",
+            "01111110",
+            "11011011",
+            "11011011",
+            "11000011",
+            "11000011",
+            "11111111",
+        ],
+        [
+            "11111111",
+            "10000001",
+            "10100101",
+            "10100101",
+            "10000001",
+            "11111111",
+            "00111100",
+            "00100100",
+        ],
+        [
+            "00111100",
+            "01000010",
+            "10011001",
+            "10100101",
+            "10100101",
+            "10011001",
+            "01000010",
+            "00111100",
+        ],
+        [
+            "00111100",
+            "01111110",
+            "01100110",
+            "00111100",
+            "00011000",
+            "00111100",
+            "01111110",
+            "11000011",
+        ],
+        [
+            "10000001",
+            "10110001",
+            "10011001",
+            "11111111",
+            "10011001",
+            "10110001",
+            "10000001",
+            "00000000",
+        ],
+    ];
+    let Some(pattern) = ICONS.get(index) else {
+        return;
+    };
+    for (row, pixels) in pattern.iter().enumerate() {
+        for (column, pixel) in pixels.bytes().enumerate() {
+            if pixel == b'1' {
+                batch.fill(
+                    atlas,
+                    x + column as f32 * 2.0,
+                    y + row as f32 * 2.0,
+                    2.0,
+                    2.0,
+                    color,
+                );
+            }
+        }
+    }
+}
+
     fn draw_launcher_bottom_navigation(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
@@ -3075,10 +3154,8 @@ impl Loading {
                     color,
                 );
             }
-            // Small square glyph keeps the compact bar legible without
-            // shrinking the Pixelify labels below their minimum touch size.
-            batch.fill(atlas, center - 3.0, top + 12.0, 6.0, 6.0, color);
-            launcher_navigation_text(batch, atlas, label, center, top + 31.0, color);
+            launcher_draw_navigation_icon(batch, atlas, index, center - 8.0, top + 8.0, color);
+            launcher_navigation_text(batch, atlas, label, center, top + 34.0, color);
         }
     }
 
