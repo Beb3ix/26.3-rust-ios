@@ -13,6 +13,7 @@ on:
       - "Cargo.lock"
       - "crates/**"
       - ".github/workflows/launcher-tests-linux.yml"
+      - ".github/workflows/ios-build.yml"
   pull_request:
     branches:
       - main
