@@ -3678,20 +3678,6 @@ impl Loading {
                     horizon_client::hud::rgba(130, 195, 255, 255),
                     true,
                 );
-                if false {
-                    batch.text(
-                        atlas,
-                        &launcher_clip_text_to_width(
-                            atlas,
-                            "Графика, звук, управление и другие разделы",
-                            content_width - 28.0,
-                        ),
-                        left + 14.0,
-                        game_card_y + 45.0,
-                        horizon_client::hud::rgba(185, 194, 208, 255),
-                        false,
-                    );
-                }
                 if height >= 500.0 {
                     let categories = [
                         ("ГРАФИКА", Page::Graphics),
@@ -4142,7 +4128,7 @@ impl Loading {
                 atlas,
                 status,
                 left + content_width - 88.0,
-                y + if height < 350.0 { 17.0 } else { 20.0 },
+                y + if height < 430.0 { 17.0 } else { 20.0 },
                 status_color,
                 true,
             );
@@ -4160,7 +4146,7 @@ impl Loading {
                     atlas,
                     &launcher_clip_text_to_width(atlas, &detail, content_width - 24.0),
                     left + 12.0,
-                    y + if height < 350.0 { 36.0 } else { 48.0 },
+                    y + if height < 430.0 { 36.0 } else { 48.0 },
                     horizon_client::hud::rgba(165, 177, 195, 255),
                     false,
                 );
@@ -4354,6 +4340,7 @@ impl Loading {
                 horizon_client::hud::rgba(139, 178, 193, 255),
                 false,
             );
+            if !compact {
             let version_label = format!("MC {}", profile.minecraft_version);
             let version_width =
                 (HudBatch::text_width(atlas, &version_label) + 16.0).clamp(52.0, 88.0);
@@ -4376,6 +4363,7 @@ impl Loading {
                 horizon_client::hud::rgba(173, 205, 235, 255),
                 true,
             );
+            }
             if selected {
                 batch.fill(
                     atlas,
@@ -4409,7 +4397,7 @@ impl Loading {
                 left,
                 list_top,
                 3.0,
-                if height < 350.0 { 48.0 } else { 112.0 },
+                if height < 430.0 { 48.0 } else { 112.0 },
                 horizon_client::hud::rgba(78, 132, 190, 255),
             );
             batch.text(
@@ -5061,12 +5049,12 @@ mod tests {
 
     #[test]
     fn compact_mod_rows_fit_above_folder_actions_and_match_hit_regions() {
-        for height in [280.0, 291.0, 320.0, 349.0, 350.0, 375.0, 430.0, 844.0] {
+        for height in [280.0, 291.0, 320.0, 349.0, 350.0, 375.0, 390.0, 430.0, 844.0] {
             let row_height = launcher_mod_row_height(height);
             let folder_y = launcher_mod_folder_button_y(height);
             let action_bottom_limit = height - 58.0 - 6.0;
             let visible = launcher_mod_visible_rows(height);
-            if height < 350.0 {
+            if height < 430.0 {
                 assert_eq!(row_height, 48.0);
                 assert_eq!(visible, 1);
             } else {
@@ -5204,7 +5192,9 @@ mod tests {
             for has_status in [false, true] {
                 let rows = launcher_profile_visible_rows(height, has_status);
                 assert!(rows >= 1);
-                let last_row_bottom = 112.0 + (rows - 1) as f32 * 72.0 + 64.0;
+                let card_height = launcher_profile_card_height(height);
+                let card_step = card_height + 8.0;
+                let last_row_bottom = launcher_profile_list_top(height) + (rows - 1) as f32 * card_step + card_height;
                 let status_space = if has_status { 24.0 } else { 0.0 };
                 assert!(
                     last_row_bottom + 8.0 + status_space <= profile_actions_y,
@@ -5217,7 +5207,8 @@ mod tests {
             let mod_folder_button_y = launcher_mod_folder_button_y(height);
             let visible_mod_rows = launcher_mod_visible_rows(height);
             assert!(visible_mod_rows >= 1);
-            let last_mod_row_bottom = 140.0 + (visible_mod_rows - 1) as f32 * 80.0 + 72.0;
+            let mod_row_height = launcher_mod_row_height(height);
+            let last_mod_row_bottom = launcher_mod_list_top(height) + (visible_mod_rows - 1) as f32 * (mod_row_height + 8.0) + mod_row_height;
             assert!(last_mod_row_bottom + 8.0 <= mod_folder_button_y);
             assert!(
                 mod_folder_button_y + 26.0 <= navigation_top - 6.0,
