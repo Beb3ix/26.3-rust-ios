@@ -209,6 +209,11 @@ fn launcher_draw_button(
     );
 }
 
+/// Center the 18-unit launcher text line box vertically inside a block button.
+fn launcher_button_label_y(button_y: f32, button_height: f32) -> f32 {
+    button_y + ((button_height - 18.0) / 2.0).max(0.0)
+}
+
 /// Draw headings and controls in Pixelify; explanatory text remains Geist.
 fn launcher_text(
     batch: &mut HudBatch,
@@ -3707,12 +3712,7 @@ impl Loading {
             atlas,
             play_label,
             left + (content_width - launcher_text_width(atlas, play_label)) / 2.0,
-            play_y
-                + if height < 500.0 {
-                    20.0
-                } else {
-                    play_height * 0.59
-                },
+            launcher_button_label_y(play_y, play_height),
             launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
             true,
         );
@@ -3733,7 +3733,7 @@ impl Loading {
                 atlas,
                 "УПРАВЛЕНИЕ СБОРКАМИ",
                 left + (content_width - launcher_text_width(atlas, "УПРАВЛЕНИЕ СБОРКАМИ")) / 2.0,
-                builds_y + if height < 500.0 { 26.0 } else { 29.0 },
+                launcher_button_label_y(builds_y, builds_height),
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 true,
             );
@@ -3836,7 +3836,7 @@ impl Loading {
                         content_width - 44.0,
                     ),
                     left + 22.0,
-                    offline_button_y + 22.0,
+                    launcher_button_label_y(offline_button_y, offline_button_height),
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                     true,
                 );
@@ -3900,7 +3900,7 @@ impl Loading {
                         atlas,
                         &launcher_clip_text_to_width(atlas, compact_label, content_width - 28.0),
                         left + 14.0,
-                        account_button_y + 26.0,
+                        launcher_button_label_y(account_button_y, 42.0),
                         launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         true,
                     );
@@ -3978,7 +3978,7 @@ impl Loading {
                                 content_width - 28.0,
                             ),
                             left + 14.0,
-                            account_button_y + 26.0,
+                            launcher_button_label_y(account_button_y, 42.0),
                             launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                             true,
                         );
@@ -4029,7 +4029,7 @@ impl Loading {
                                         atlas,
                                         "ОТМЕНИТЬ ВХОД",
                                         left + 14.0,
-                                        account_button_y + 26.0,
+                                        launcher_button_label_y(account_button_y, 42.0),
                                         launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                                         true,
                                     );
@@ -4075,7 +4075,7 @@ impl Loading {
                                             content_width - 28.0,
                                         ),
                                         left + 14.0,
-                                        account_button_y + 26.0,
+                                        launcher_button_label_y(account_button_y, 42.0),
                                         launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                                         true,
                                     );
@@ -4120,7 +4120,7 @@ impl Loading {
                                             content_width - 28.0,
                                         ),
                                         left + 14.0,
-                                        account_button_y + 26.0,
+                                        launcher_button_label_y(account_button_y, 42.0),
                                         launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                                         true,
                                     );
@@ -4235,7 +4235,7 @@ impl Loading {
                         atlas,
                         "ОТМЕНА",
                         cancel_x + (button_width - launcher_text_width(atlas, "ОТМЕНА")) / 2.0,
-                        button_y + 21.0,
+                        launcher_button_label_y(button_y, 32.0),
                         launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         true,
                     );
@@ -4254,7 +4254,7 @@ impl Loading {
                         atlas,
                         "СОХРАНИТЬ",
                         save_x + (button_width - launcher_text_width(atlas, "СОХРАНИТЬ")) / 2.0,
-                        button_y + 21.0,
+                        launcher_button_label_y(button_y, 32.0),
                         launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         true,
                     );
@@ -4357,7 +4357,7 @@ impl Loading {
                             atlas,
                             &launcher_clip_text_to_width(atlas, label, tile_width - 12.0),
                             x + 6.0,
-                            y + 18.0,
+                            launcher_button_label_y(y, 26.0),
                             launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                             true,
                         );
@@ -4377,7 +4377,7 @@ impl Loading {
                         atlas,
                         "ВСЕ НАСТРОЙКИ MINECRAFT",
                         left + 22.0,
-                        game_button_y + 19.0,
+                        launcher_button_label_y(game_button_y, 28.0),
                         launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         true,
                     );
@@ -4397,7 +4397,7 @@ impl Loading {
                         atlas,
                         "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT",
                         left + 22.0,
-                        game_button_y + 20.0,
+                        launcher_button_label_y(game_button_y, 30.0),
                         launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         true,
                     );
@@ -4459,7 +4459,7 @@ impl Loading {
                     atlas,
                     &launcher_clip_text_to_width(atlas, "УСТАНОВИТЬ РЕСУРСЫ", content_width - 44.0),
                     left + 22.0,
-                    resources_button_y + 20.0,
+                    launcher_button_label_y(resources_button_y, 30.0),
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                     true,
                 );
@@ -4699,7 +4699,15 @@ impl Loading {
             ] {
                 let text_x =
                     button_x[index] + (button_width - launcher_text_width(atlas, label)) / 2.0;
-                launcher_text(batch, atlas, label, text_x, button_y + 25.0, color, true);
+                launcher_text(
+                    batch,
+                    atlas,
+                    label,
+                    text_x,
+                    launcher_button_label_y(button_y, 42.0),
+                    color,
+                    true,
+                );
             }
             if delete_confirm {
                 launcher_text(
@@ -4887,7 +4895,7 @@ impl Loading {
                     atlas,
                     label,
                     x + (button_width - launcher_text_width(atlas, label)) / 2.0,
-                    folder_button_y + 18.0,
+                    launcher_button_label_y(folder_button_y, 26.0),
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                     true,
                 );
@@ -4911,7 +4919,7 @@ impl Loading {
                 atlas,
                 folder_label,
                 left + (content_width - launcher_text_width(atlas, folder_label)) / 2.0,
-                folder_button_y + 18.0,
+                launcher_button_label_y(folder_button_y, 26.0),
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 true,
             );
@@ -5162,7 +5170,7 @@ impl Loading {
             atlas,
             "+",
             create_x + 13.0,
-            86.0,
+            launcher_button_label_y(58.0, 42.0),
             launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
             true,
         );
@@ -5175,7 +5183,7 @@ impl Loading {
                 "СОЗДАТЬ"
             },
             create_x + 36.0,
-            84.0,
+            launcher_button_label_y(58.0, 42.0),
             horizon_client::hud::rgba(230, 240, 252, 255),
             true,
         );
@@ -5229,7 +5237,7 @@ impl Loading {
                 atlas,
                 label,
                 x + (action_width - text_width) / 2.0,
-                actions_y + 30.0,
+                launcher_button_label_y(actions_y, 52.0),
                 if has_selected_profile {
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face)
                 } else {
@@ -5447,7 +5455,7 @@ impl Loading {
                 atlas,
                 "ОТМЕНА",
                 cancel_x + (button_width - launcher_text_width(atlas, "ОТМЕНА")) / 2.0,
-                button_y + 21.0,
+                launcher_button_label_y(button_y, 32.0),
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 true,
             );
@@ -5466,7 +5474,7 @@ impl Loading {
                 atlas,
                 "СОХРАНИТЬ",
                 save_x + (button_width - launcher_text_width(atlas, "СОХРАНИТЬ")) / 2.0,
-                button_y + 21.0,
+                launcher_button_label_y(button_y, 32.0),
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 true,
             );
@@ -5786,6 +5794,17 @@ mod tests {
         let clipped = launcher_clip_account_text(&"A".repeat(80), 320.0);
         assert_eq!(clipped.chars().count(), 35);
         assert!(clipped.ends_with('…'));
+    }
+
+    #[test]
+    fn block_button_label_line_boxes_are_centered_inside_every_button_size() {
+        for height in [26.0_f32, 28.0, 30.0, 32.0, 38.0, 42.0, 52.0, 58.0] {
+            let top = 100.0;
+            let label_top = launcher_button_label_y(top, height);
+            assert!(label_top >= top);
+            assert!(label_top + 18.0 <= top + height);
+            assert!((label_top + 9.0 - (top + height / 2.0)).abs() <= 0.01);
+        }
     }
 
     #[test]
