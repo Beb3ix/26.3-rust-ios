@@ -219,13 +219,13 @@ fn launcher_text(
     color: u32,
     strong: bool,
 ) {
-    use crate::ui_theme::Face;
+    use horizon_client::ui_theme::Face;
     let (face, size, line) = if strong {
         (Face::PixelSemibold, 13.0, 18.0)
     } else {
         (Face::Regular, 12.0, 18.0)
     };
-    let mut ui = crate::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
+    let mut ui = horizon_client::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
     ui.text_line(face, size, line, x, y, color, text);
     ui.finish();
 }
@@ -239,21 +239,21 @@ fn launcher_mono_text(
     y: f32,
     color: u32,
 ) {
-    let mut ui = crate::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
-    ui.text_line(crate::ui_theme::Face::Mono, 12.0, 18.0, x, y, color, text);
+    let mut ui = horizon_client::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
+    ui.text_line(horizon_client::ui_theme::Face::Mono, 12.0, 18.0, x, y, color, text);
     ui.finish();
 }
 
 /// The width used for headings, buttons and navigation labels.
 fn launcher_text_width(atlas: &HudAtlas, text: &str) -> f32 {
-    crate::ui_theme::measure_hud(atlas, crate::ui_theme::Face::PixelSemibold, 13.0, text)
+    horizon_client::ui_theme::measure_hud(atlas, horizon_client::ui_theme::Face::PixelSemibold, 13.0, text)
 }
 
 /// Clipping must leave room for both the display face and regular Geist copy.
 fn launcher_clip_width(atlas: &HudAtlas, text: &str) -> f32 {
     let display =
-        crate::ui_theme::measure_hud(atlas, crate::ui_theme::Face::PixelSemibold, 13.0, text);
-    let body = crate::ui_theme::measure_hud(atlas, crate::ui_theme::Face::Regular, 12.0, text);
+        horizon_client::ui_theme::measure_hud(atlas, horizon_client::ui_theme::Face::PixelSemibold, 13.0, text);
+    let body = horizon_client::ui_theme::measure_hud(atlas, horizon_client::ui_theme::Face::Regular, 12.0, text);
     display.max(body)
 }
 
