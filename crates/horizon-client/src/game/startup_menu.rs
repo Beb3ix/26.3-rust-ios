@@ -424,6 +424,11 @@ fn launcher_mod_row_height(height: f32) -> f32 {
 }
 
 fn launcher_mod_visible_rows(height: f32) -> usize {
+    // Compact landscape has room for exactly one readable mod card. The
+    // generic capacity formula can otherwise count a partial second row.
+    if height < 350.0 {
+        return 1;
+    }
     let list_top = launcher_mod_list_top(height);
     let row_height = launcher_mod_row_height(height);
     let row_gap = 8.0;
@@ -448,11 +453,17 @@ fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
 }
 
 fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
-    if height < 390.0 {
+    if height < 350.0 {
         let section_y = 180.0;
-        // Compact landscape uses a single action row instead of the full
-        // explanatory Microsoft card, keeping it clear of bottom navigation.
+        // Very short landscape uses a single action row; there is not enough
+        // vertical space for the explanatory Microsoft text and a separate CTA.
         let button_y = 166.0;
+        (section_y, section_y + 24.0, section_y + 48.0, button_y)
+    } else if height < 390.0 {
+        let section_y = 180.0;
+        // On slightly taller landscape screens, keep the code/help text above
+        // the sign-in action and reserve the persistent bottom navigation area.
+        let button_y = (section_y + 48.0 + 12.0).min(height - 58.0 - 42.0 - 12.0);
         (section_y, section_y + 24.0, section_y + 48.0, button_y)
     } else {
         let section_y = 216.0;
