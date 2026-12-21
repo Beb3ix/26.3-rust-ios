@@ -488,8 +488,8 @@ fn launcher_settings_category_index(
     let gap = 8.0;
     let inset = 14.0;
     let tile_width = (content_width - inset * 2.0 - gap) / 2.0;
-    let row_step = 30.0;
-    let tile_height = 26.0;
+    let row_step = 36.0;
+    let tile_height = 30.0;
     if y < top || y > top + row_step * 4.0 + tile_height {
         return None;
     }
@@ -525,11 +525,12 @@ fn launcher_settings_layout(height: f32) -> (f32, f32, f32, f32, f32) {
             card_height,
         )
     } else if height >= 500.0 {
-        // Portrait layouts expose direct category shortcuts inside the game
-        // settings card; compact landscape keeps the single-row fallback.
-        let card_height = 232.0;
+        // Keep 10 category shortcuts on a 36 pt rhythm with enough line height
+        // for the pixel font. On iPhone 390x844, the full card now fits without
+        // labels touching the next row or the bottom action.
+        let card_height = 280.0;
         let game_card_y = 104.0;
-        let game_button_y = game_card_y + 196.0;
+        let game_button_y = game_card_y + 244.0;
         let resources_card_y = game_card_y + card_height + 12.0;
         let resources_button_y = resources_card_y + 44.0;
         (
@@ -3720,7 +3721,7 @@ impl Loading {
                             x,
                             y,
                             tile_width,
-                            26.0,
+                            30.0,
                             color,
                             horizon_client::hud::rgba(35, 69, 106, 255),
                         );
