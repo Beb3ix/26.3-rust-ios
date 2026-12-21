@@ -314,7 +314,7 @@ pub struct Ui<'a> {
     pub cursor: (f32, f32),
     /// Physical pixels per dp.
     pub density: f32,
-    /// Additional glyph rasterization multiplier used by the legacy design-system widgets.
+    /// Converts the nominal UI text size into physical font-atlas pixels.
     font_scale: f32,
     scale: f32,
 }
@@ -605,6 +605,40 @@ mod tests {
 
         assert!(!batch.patches.is_empty());
         assert!(!batch.vertices.is_empty());
+        let tallest_landscape_glyph = batch.patches.iter().map(|patch| patch.height).max().unwrap_or(0);
+        assert!(
+            tallest_landscape_glyph >= 20,
+            "landscape glyphs must be rasterized at the 4x Retina scale"
+        );
+
+        let mut portrait_batch = HudBatch::new([1170, 2532]);
+        assert_eq!(portrait_batch.scale, 3.0);
+        assert_eq!((portrait_batch.width, portrait_batch.height), (390.0, 844.0));
+        let mut portrait_ui = Ui::hud(&atlas, &mut portrait_batch, (0.0, 0.0));
+        let portrait_width = portrait_ui.text_line(
+            Face::Medium,
+            11.0,
+            13.0,
+            16.0,
+            24.0,
+            crate::hud::rgba(245, 247, 252, 255),
+            "Horizon · Сборки",
+        );
+        assert!(
+            (portrait_width - medium_width).abs() < 0.01,
+            "portrait text layout width must match the logical HUD measurement"
+        );
+        portrait_ui.finish();
+        let tallest_portrait_glyph = portrait_batch
+            .patches
+            .iter()
+            .map(|patch| patch.height)
+            .max()
+            .unwrap_or(0);
+        assert!(
+            tallest_portrait_glyph >= 15,
+            "portrait glyphs must be rasterized at the 3x Retina scale"
+        );
         reset_atlas();
     }
 
