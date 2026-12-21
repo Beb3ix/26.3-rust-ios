@@ -29,21 +29,68 @@ enum ProfileNameMode {
 
 /// Unified Horizon visual system: deep navy surfaces with restrained blue/teal
 /// accents. Keep this renderer-only so layout and interaction logic stay intact.
+fn launcher_theme_color(hex: u32) -> u32 {
+    horizon_client::hud::rgba(
+        ((hex >> 16) & 0xff) as u8,
+        ((hex >> 8) & 0xff) as u8,
+        (hex & 0xff) as u8,
+        255,
+    )
+}
+
+fn launcher_shade_color(hex: u32, shade: i16) -> u32 {
+    let channel = |shift: u32| (((hex >> shift) & 0xff) as i16 + shade).clamp(0, 255) as u8;
+    horizon_client::hud::rgba(channel(16), channel(8), channel(0), 255)
+}
+
+/// Pixel-stone page, with the shared Blocks palette and its compact top bar.
 fn launcher_draw_background(batch: &mut HudBatch, atlas: &HudAtlas, width: f32, height: f32) {
-    batch.fill_gradient(
+    let theme = horizon_theme::BLOCKS_DARK;
+    batch.fill(atlas, 0.0, 0.0, width, height, launcher_theme_color(theme.page));
+
+    let tile_size = horizon_theme::TILE_TEXELS as f32 * horizon_theme::TILE_TEXEL;
+    let columns = (width / tile_size).ceil() as usize;
+    let rows = (height / tile_size).ceil() as usize;
+    for row in 0..rows {
+        for column in 0..columns {
+            let shade = horizon_theme::TILE_SHADES
+                [(column.wrapping_mul(13) + row.wrapping_mul(7)) % horizon_theme::TILE_SHADES.len()];
+            if shade == 0 {
+                continue;
+            }
+            let x = column as f32 * tile_size;
+            let y = row as f32 * tile_size;
+            batch.fill(
+                atlas,
+                x,
+                y,
+                tile_size.min(width - x),
+                tile_size.min(height - y),
+                launcher_shade_color(theme.page, shade),
+            );
+        }
+    }
+
+    let topbar_height = 56.0_f32.min(height);
+    batch.fill(
         atlas,
-        (0.0, 0.0, width, height),
-        horizon_client::hud::rgba(19, 29, 46, 255),
-        horizon_client::hud::rgba(8, 13, 23, 255),
+        0.0,
+        0.0,
+        width,
+        topbar_height,
+        launcher_theme_color(theme.side),
     );
-    batch.fill_gradient(
+    batch.fill(
         atlas,
-        (0.0, 0.0, width, 124.0_f32.min(height)),
-        horizon_client::hud::rgba(29, 48, 69, 255),
-        horizon_client::hud::rgba(19, 29, 46, 0),
+        0.0,
+        (topbar_height - 1.0).max(0.0),
+        width,
+        1.0,
+        launcher_theme_color(theme.rule),
     );
 }
 
+/// Square inventory panel: dark outline, a 2 px upper bevel, a 4 px lower lip.
 fn launcher_draw_card(
     batch: &mut HudBatch,
     atlas: &HudAtlas,
@@ -53,39 +100,98 @@ fn launcher_draw_card(
     height: f32,
     accent: u32,
 ) {
-    // Rounded surfaces are rasterized at the active GUI scale, so borders
-    // stay crisp on Retina displays without changing the layout coordinates.
-    let mut ui = crate::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
-    ui.rounded(
-        x,
-        y,
-        width,
-        height,
-        9.0,
-        horizon_client::hud::rgba(23, 32, 47, 255),
-    );
-    ui.border(
-        x,
-        y,
-        width,
-        height,
-        9.0,
-        horizon_client::hud::rgba(75, 94, 117, 190),
-    );
-    ui.rounded(x + 1.0, y + 1.0, 3.0, (height - 2.0).max(0.0), 1.5, accent);
-    ui.finish();
+    let theme = horizon_theme::BLOCKS_DARK;
+    let outline = launcher_theme_color(theme.outline);
+    batch.fill(atlas, x, y, width, height, outline);
     batch.fill(
         atlas,
-        x + 10.0,
-        y + 1.0,
-        (width - 20.0).max(0.0),
-        1.0,
-        horizon_client::hud::rgba(255, 255, 255, 24),
+        x + 2.0,
+        y + 2.0,
+        (width - 4.0).max(0.0),
+        (height - 6.0).max(0.0),
+        launcher_theme_color(theme.panel),
+    );
+    batch.fill(
+        atlas,
+        x + 2.0,
+        y + 2.0,
+        (width - 4.0).max(0.0),
+        2.0_f32.min((height - 4.0).max(0.0)),
+        launcher_theme_color(theme.bevel),
+    );
+    batch.fill(
+        atlas,
+        x + 2.0,
+        y + 2.0,
+        2.0_f32.min((width - 4.0).max(0.0)),
+        (height - 6.0).max(0.0),
+        launcher_theme_color(theme.bevel),
+    );
+    batch.fill(
+        atlas,
+        x + 2.0,
+        y + height - 4.0,
+        (width - 4.0).max(0.0),
+        2.0_f32.min((height - 2.0).max(0.0)),
+        launcher_theme_color(theme.lip),
+    );
+    batch.fill(
+        atlas,
+        x + 4.0,
+        y + 5.0,
+        3.0_f32.min((width - 8.0).max(0.0)),
+        (height - 10.0).max(0.0),
+        accent,
     );
 }
 
-/// Draw launcher copy with the bundled Geist face, at the same HUD scale
-/// used by Minecraft's layout and pointer coordinates.
+/// Square block button with a beveled top and a darker 4 px foot.
+fn launcher_draw_button(
+    batch: &mut HudBatch,
+    atlas: &HudAtlas,
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    top: u32,
+    bottom: u32,
+) {
+    let theme = horizon_theme::BLOCKS_DARK;
+    batch.fill(
+        atlas,
+        x,
+        y,
+        width,
+        height,
+        launcher_theme_color(theme.outline),
+    );
+    batch.fill(
+        atlas,
+        x + 2.0,
+        y + 2.0,
+        (width - 4.0).max(0.0),
+        (height - 6.0).max(0.0),
+        top,
+    );
+    batch.fill(
+        atlas,
+        x + 2.0,
+        y + 2.0,
+        (width - 4.0).max(0.0),
+        2.0_f32.min((height - 4.0).max(0.0)),
+        launcher_theme_color(theme.button_bevel),
+    );
+    batch.fill(
+        atlas,
+        x + 2.0,
+        y + height - 4.0,
+        (width - 4.0).max(0.0),
+        2.0_f32.min((height - 2.0).max(0.0)),
+        bottom,
+    );
+}
+
+/// Draw headings and controls in Pixelify; explanatory text remains Geist.
 fn launcher_text(
     batch: &mut HudBatch,
     atlas: &HudAtlas,
@@ -97,30 +203,18 @@ fn launcher_text(
 ) {
     use crate::ui_theme::Face;
     let (face, size, line) = if strong {
-        (Face::Medium, 11.0, 13.0)
+        (Face::PixelSemibold, 13.0, 18.0)
     } else {
-        (Face::Regular, 10.0, 12.0)
+        (Face::Regular, 12.0, 18.0)
     };
     let mut ui = crate::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
-    if strong {
-        ui.text_line(
-            face,
-            size,
-            line,
-            x + 0.8,
-            y + 0.8,
-            horizon_client::hud::rgba(0, 0, 0, 115),
-            text,
-        );
-    }
     ui.text_line(face, size, line, x, y, color, text);
     ui.finish();
 }
 
-/// The same metrics as launcher text drawing; use one width model for clipping
-/// and centering so Cyrillic and Latin labels stay aligned.
+/// The width used for headings, buttons and navigation labels.
 fn launcher_text_width(atlas: &HudAtlas, text: &str) -> f32 {
-    crate::ui_theme::measure_hud(atlas, crate::ui_theme::Face::Medium, 11.0, text)
+    crate::ui_theme::measure_hud(atlas, crate::ui_theme::Face::PixelSemibold, 13.0, text)
 }
 
 /// Raised action surface with a subtle top highlight; hitboxes remain unchanged.
