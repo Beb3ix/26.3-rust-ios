@@ -4413,7 +4413,7 @@ impl Loading {
                     atlas,
                     &launcher_clip_text_to_width(
                         atlas,
-                        "Нажмите «СОЗДАТЬ", чтобы начать.",
+                        "Нажмите «СОЗДАТЬ», чтобы начать.",
                         content_width - 32.0,
                     ),
                     left + 16.0,
