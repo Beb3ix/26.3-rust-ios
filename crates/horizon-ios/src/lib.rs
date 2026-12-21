@@ -80,6 +80,20 @@ pub fn alert(
     let _ = (view_controller, title, message);
 }
 
+/// Read the live UIKit safe-area insets in points, ordered as top, left, bottom, right.
+/// The launcher converts them to HUD units using the window's native scale and GUI scale.
+pub fn safe_area_insets(
+    view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>,
+) -> [f32; 4] {
+    #[cfg(target_os = "ios")]
+    return ios::safe_area_insets(view_controller);
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = view_controller;
+        [0.0; 4]
+    }
+}
+
 /// Present the system Files picker for a single document. The app copies the selected item
 /// into its sandbox before returning the URL, so callers do not retain external file access.
 pub fn pick_hmod(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) -> bool {
