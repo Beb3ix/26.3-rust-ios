@@ -3808,7 +3808,7 @@ impl Loading {
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                     true,
                 );
-                if height < 350.0 {
+                if height < 390.0 {
                     // In short landscape viewports keep Microsoft authentication
                     // as one clear action. The detailed code/help state is available
                     // on portrait screens; the same action still starts, opens or
@@ -4889,6 +4889,8 @@ impl Loading {
     fn draw_profile_manager(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
+        let content_width = (width - 40.0).clamp(280.0, 560.0);
+        let left = (width - content_width) / 2.0;
         launcher_text(
             batch,
             atlas,
@@ -4901,14 +4903,16 @@ impl Loading {
         launcher_text(
             batch,
             atlas,
-            &launcher_builds_subtitle(self.menu.profiles.len(), width),
+            &launcher_clip_text_to_width(
+                atlas,
+                &launcher_builds_subtitle(self.menu.profiles.len(), width),
+                (content_width - 116.0).max(80.0),
+            ),
             28.0,
             66.0,
             launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
             false,
         );
-        let content_width = (width - 40.0).clamp(280.0, 560.0);
-        let left = (width - content_width) / 2.0;
         let card_height = launcher_profile_card_height(height);
         let card_gap = 8.0;
         let list_top = launcher_profile_list_top(height);
@@ -4990,7 +4994,7 @@ impl Loading {
                 &launcher_clip_text_to_width(
                     atlas,
                     &launcher_profile_summary(profile, content_width),
-                    (content_width - 70.0 - if selected { 88.0 } else { 12.0 }).max(24.0),
+                    (content_width - 70.0 - if selected { 84.0 } else { 12.0 }).max(24.0),
                 ),
                 left + 58.0,
                 y + if compact { 36.0 } else { 45.0 },
