@@ -4983,35 +4983,35 @@ mod tests {
             Some(1)
         );
         assert_eq!(
-            launcher_settings_category_index(first_left + 2.0, top + 32.0, left, width, top),
+            launcher_settings_category_index(first_left + 2.0, top + 38.0, left, width, top),
             Some(2)
         );
         assert_eq!(
-            launcher_settings_category_index(second_left + 2.0, top + 32.0, left, width, top),
+            launcher_settings_category_index(second_left + 2.0, top + 38.0, left, width, top),
             Some(3)
         );
         assert_eq!(
-            launcher_settings_category_index(first_left + 2.0, top + 62.0, left, width, top),
+            launcher_settings_category_index(first_left + 2.0, top + 74.0, left, width, top),
             Some(4)
         );
         assert_eq!(
-            launcher_settings_category_index(second_left + 2.0, top + 62.0, left, width, top),
+            launcher_settings_category_index(second_left + 2.0, top + 74.0, left, width, top),
             Some(5)
         );
         assert_eq!(
-            launcher_settings_category_index(first_left + 2.0, top + 92.0, left, width, top),
+            launcher_settings_category_index(first_left + 2.0, top + 110.0, left, width, top),
             Some(6)
         );
         assert_eq!(
-            launcher_settings_category_index(second_left + 2.0, top + 92.0, left, width, top),
+            launcher_settings_category_index(second_left + 2.0, top + 110.0, left, width, top),
             Some(7)
         );
         assert_eq!(
-            launcher_settings_category_index(first_left + 2.0, top + 122.0, left, width, top),
+            launcher_settings_category_index(first_left + 2.0, top + 146.0, left, width, top),
             Some(8)
         );
         assert_eq!(
-            launcher_settings_category_index(second_left + 2.0, top + 122.0, left, width, top),
+            launcher_settings_category_index(second_left + 2.0, top + 146.0, left, width, top),
             Some(9)
         );
         assert_eq!(
@@ -5026,7 +5026,7 @@ mod tests {
             "the horizontal gap must not activate either tile"
         );
         assert_eq!(
-            launcher_settings_category_index(first_left + 2.0, top + 28.0, left, width, top),
+            launcher_settings_category_index(first_left + 2.0, top + 32.0, left, width, top),
             None,
             "the vertical gap must not activate either tile"
         );
