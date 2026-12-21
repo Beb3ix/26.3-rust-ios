@@ -27,6 +27,22 @@ enum ProfileNameMode {
     OfflineName,
 }
 
+/// Convert UIKit point insets into the launcher's logical HUD coordinates.
+/// UIKit reports points; the framebuffer is scaled by the window's native
+/// scale, then reduced by Minecraft's automatic GUI scale.
+fn launcher_safe_insets_to_gui(
+    insets_points: [f32; 4],
+    native_scale: f32,
+    gui_scale: f32,
+) -> [f32; 4] {
+    let factor = if gui_scale > 0.0 {
+        native_scale.max(0.0) / gui_scale
+    } else {
+        0.0
+    };
+    insets_points.map(|inset| (inset.max(0.0) * factor).max(0.0))
+}
+
 /// Unified Horizon visual system: deep navy surfaces with restrained blue/teal
 /// accents. Keep this renderer-only so layout and interaction logic stay intact.
 fn launcher_draw_background(batch: &mut HudBatch, atlas: &HudAtlas, width: f32, height: f32) {
@@ -1343,10 +1359,40 @@ impl Loading {
 
     fn update_menu_cursor(&mut self) {
         let batch = HudBatch::new(self.menu_size());
-        self.menu.cursor = (
+        let mut cursor = (
             self.menu.pointer.0 as f32 / batch.scale,
             self.menu.pointer.1 as f32 / batch.scale,
         );
+        if self.menu.profiles_open && !self.menu.options_open && self.menu.pending.is_none() {
+            let [top, left, _, _] = self.launcher_safe_insets(&batch);
+            cursor.0 -= left;
+            cursor.1 -= top;
+        }
+        self.menu.cursor = cursor;
+    }
+
+    /// Safe-area insets in the exact coordinate system used by launcher layout.
+    fn launcher_safe_insets(&self, batch: &HudBatch) -> [f32; 4] {
+        #[cfg(target_os = "ios")]
+        if let Some(window) = &self.window {
+            let points = horizon_ios::safe_area_insets(super::ui_view_controller(window));
+            return launcher_safe_insets_to_gui(
+                points,
+                window.scale_factor() as f32,
+                batch.scale,
+            );
+        }
+        let _ = batch;
+        [0.0; 4]
+    }
+
+    /// A temporary logical viewport for launcher drawing and hit-testing.
+    fn launcher_layout_batch(&self) -> HudBatch {
+        let mut batch = HudBatch::new(self.menu_size());
+        let [top, left, bottom, right] = self.launcher_safe_insets(&batch);
+        batch.width = (batch.width - left - right).max(1.0);
+        batch.height = (batch.height - top - bottom).max(1.0);
+        batch
     }
 
     fn menu_size(&self) -> [u32; 2] {
@@ -1670,7 +1716,11 @@ impl Loading {
                 } else {
                     raw
                 } * self.settings.mouse_wheel_sensitivity;
-                let batch = HudBatch::new(self.menu_size());
+                let batch = if self.menu.profiles_open && !self.menu.options_open {
+                    self.launcher_layout_batch()
+                } else {
+                    HudBatch::new(self.menu_size())
+                };
                 if self.menu.options_open {
                     self.menu.options.scroll_at(
                         &self.settings,
@@ -1835,6 +1885,17 @@ impl Loading {
                 .options
                 .draw(&self.settings, batch, &gui.atlas, self.menu.cursor);
         } else if self.menu.profiles_open && self.menu.pending.is_none() {
+            // Paint the entire canvas first, then draw interactive launcher
+            // content inside UIKit's safe area. The renderer keeps its original
+            // full-window projection; only the launcher viewport is inset.
+            let full_width = batch.width;
+            let full_height = batch.height;
+            launcher_draw_background(batch, &gui.atlas, full_width, full_height);
+            let [safe_top, safe_left, safe_bottom, safe_right] =
+                self.launcher_safe_insets(batch);
+            let start = batch.vertices.len();
+            batch.width = (full_width - safe_left - safe_right).max(1.0);
+            batch.height = (full_height - safe_top - safe_bottom).max(1.0);
             match self.menu.launcher_page {
                 LauncherPage::Home => self.draw_launcher_home(batch, &gui.atlas),
                 LauncherPage::Builds => self.draw_profile_manager(batch, &gui.atlas),
@@ -1843,6 +1904,9 @@ impl Loading {
             if !self.game_loading_started {
                 self.draw_launcher_navigation(batch, &gui.atlas);
             }
+            batch.translate_since(start, safe_left, safe_top);
+            batch.width = full_width;
+            batch.height = full_height;
         } else if self.menu.pending.is_some() {
             horizon_client::level_loading::draw_progress(
                 batch,
@@ -1974,7 +2038,7 @@ impl Loading {
     /// Save/cancel controls for the profile-name dialog. Tapping the input
     /// reopens the iOS keyboard; tapping outside only dismisses the keyboard.
     fn profile_name_dialog_click(&mut self) {
-        let batch = HudBatch::new(self.menu_size());
+        let batch = self.launcher_layout_batch();
         let width = batch.width;
         let height = batch.height;
         let content_width = (width - 40.0_f32).clamp(280.0, 560.0);
@@ -2110,7 +2174,7 @@ impl Loading {
     }
 
     fn profile_manager_click(&mut self) {
-        let batch = HudBatch::new(self.menu_size());
+        let batch = self.launcher_layout_batch();
         let width = batch.width;
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
