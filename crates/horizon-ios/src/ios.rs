@@ -16,6 +16,24 @@ use objc2_ui_kit::{
 };
 use std::cell::RefCell;
 
+/// UIKit's UIEdgeInsets uses CGFloat, which is f64 on the 64-bit iOS targets
+/// supported by Horizon. This local C representation avoids depending on the
+/// unavailable objc2-core-foundation feature in objc2-ui-kit 0.2.2.
+#[repr(C)]
+struct UiEdgeInsets {
+    top: f64,
+    left: f64,
+    bottom: f64,
+    right: f64,
+}
+
+unsafe impl objc2::encode::Encode for UiEdgeInsets {
+    const ENCODING: objc2::encode::Encoding = objc2::encode::Encoding::Struct(
+        "UIEdgeInsets",
+        &[f64::ENCODING, f64::ENCODING, f64::ENCODING, f64::ENCODING],
+    );
+}
+
 /// Read the root view's unobscured region. UIKit reports these values in points;
 /// the HUD layer converts them to its own logical coordinate space.
 pub fn safe_area_insets(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) -> [f32; 4] {
@@ -25,7 +43,10 @@ pub fn safe_area_insets(view_controller: Option<std::ptr::NonNull<std::ffi::c_vo
     // SAFETY: winit supplies the live root controller, and this function has
     // verified that it is running on UIKit's main thread.
     let view_controller: &UIViewController = unsafe { view_controller.cast().as_ref() };
-    let insets = view_controller.view().safeAreaInsets();
+    let view = view_controller.view();
+    // SAFETY: UIKit returns UIEdgeInsets, a four-CGFloat C struct. On the
+    // arm64 iOS target its layout and Objective-C encoding match UiEdgeInsets.
+    let insets: UiEdgeInsets = unsafe { objc2::msg_send![&*view, safeAreaInsets] };
     [
         insets.top as f32,
         insets.left as f32,
