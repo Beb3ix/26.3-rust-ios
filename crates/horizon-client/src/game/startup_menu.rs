@@ -424,6 +424,11 @@ fn launcher_mod_row_height(height: f32) -> f32 {
 }
 
 fn launcher_mod_visible_rows(height: f32) -> usize {
+    // A single compact row keeps the package summary and folder actions from
+    // competing for the remaining vertical space on short landscape screens.
+    if height < 350.0 {
+        return 1;
+    }
     let list_top = launcher_mod_list_top(height);
     let row_height = launcher_mod_row_height(height);
     let row_gap = 8.0;
@@ -448,20 +453,22 @@ fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
 }
 
 fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
-    if height < 390.0 {
+    // Below 352 px there is not enough room for the Microsoft description,
+    // device-code hint and action above the bottom navigation. Use the
+    // dedicated compact action card there; from 352 px upward keep all rows
+    // in order and place the action against the available bottom-safe area.
+    if height < 352.0 {
         let section_y = 180.0;
-        // Compact landscape uses a single action row instead of the full
-        // explanatory Microsoft card, keeping it clear of bottom navigation.
         let button_y = 166.0;
         (section_y, section_y + 24.0, section_y + 48.0, button_y)
     } else {
-        let section_y = 216.0;
+        let section_y = if height < 390.0 { 180.0 } else { 216.0 };
         let button_y = if height < 500.0 {
             height - 58.0 - 42.0 - 12.0
         } else {
             286.0
         };
-        (section_y, section_y + 26.0, section_y + 50.0, button_y)
+        (section_y, section_y + 24.0, section_y + 48.0, button_y)
     }
 }
 
@@ -3228,7 +3235,7 @@ impl Loading {
                     horizon_client::hud::rgba(255, 255, 255, 255),
                     true,
                 );
-                if height < 350.0 {
+                if height < 352.0 {
                     // In short landscape viewports keep Microsoft authentication
                     // as one clear action. The detailed code/help state is available
                     // on portrait screens; the same action still starts, opens or
@@ -4899,7 +4906,7 @@ mod tests {
 
     #[test]
     fn compact_account_sections_do_not_overlap_or_leave_the_viewport() {
-        for height in [291.0, 320.0, 375.0] {
+        for height in [291.0, 320.0, 350.0, 351.0, 352.0, 375.0] {
             let (card_height, _, offline_button_y, offline_button_height) =
                 launcher_offline_account_layout(height);
             let offline_card_bottom = 78.0 + card_height;
@@ -4908,7 +4915,7 @@ mod tests {
             let (section_y, description_y, code_y, account_button_y) =
                 launcher_account_layout(height);
             assert!(section_y - 20.0 >= offline_card_bottom);
-            if height < 350.0 {
+            if height < 352.0 {
                 // Compact landscape intentionally replaces the multi-line
                 // Microsoft card with a single action row.
                 assert_eq!(account_button_y, 166.0);
@@ -5347,13 +5354,13 @@ mod tests {
 
     #[test]
     fn offline_account_card_does_not_overlap_microsoft_section() {
-        for height in [291.0, 320.0, 375.0, 390.0, 430.0, 667.0, 844.0] {
+        for height in [291.0, 320.0, 349.0, 350.0, 351.0, 352.0, 375.0, 390.0, 430.0, 667.0, 844.0] {
             let (card_height, _, button_y, button_height) = launcher_offline_account_layout(height);
             let (section_y, _, _, _) = launcher_account_layout(height);
             assert!(78.0 + card_height <= section_y - 20.0);
             assert!(button_y >= 78.0);
             assert!(button_y + button_height <= 78.0 + card_height);
-            if height < 350.0 {
+            if height < 352.0 {
                 assert!(
                     button_y >= 116.0 + 8.0,
                     "offline name and action need a visual gap"
@@ -5367,9 +5374,9 @@ mod tests {
 
     #[test]
     fn account_actions_stay_above_navigation_on_compact_phones() {
-        for height in [291.0, 320.0, 349.0, 375.0, 390.0, 430.0] {
+        for height in [291.0, 320.0, 349.0, 350.0, 351.0, 352.0, 375.0, 390.0, 430.0] {
             let (heading_y, description_y, code_y, button_y) = launcher_account_layout(height);
-            if height < 350.0 {
+            if height < 352.0 {
                 assert_eq!(button_y, 166.0);
                 assert!(button_y + 42.0 <= height - 58.0 - 12.0);
             } else {
