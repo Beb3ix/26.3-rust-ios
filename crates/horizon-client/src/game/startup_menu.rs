@@ -2933,15 +2933,7 @@ impl Loading {
             usable_height,
             launcher_theme_color(theme.outline),
         );
-        launcher_text(
-            batch,
-            atlas,
-            "HORIZON",
-            drawer_left + 20.0,
-            42.0,
-            ink,
-            true,
-        );
+        launcher_text(batch, atlas, "HORIZON", drawer_left + 20.0, 42.0, ink, true);
         launcher_text(
             batch,
             atlas,
