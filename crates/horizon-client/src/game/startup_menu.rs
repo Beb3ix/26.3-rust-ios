@@ -5069,8 +5069,13 @@ mod tests {
     #[test]
     fn compact_settings_actions_remain_visible_and_have_separate_hit_regions() {
         for height in [280.0, 291.0, 320.0, 349.0, 350.0, 375.0, 430.0, 844.0] {
-            let (_, game_button_y, resources_card_y, resources_button_y, card_height) =
+            let (game_card_y, game_button_y, resources_card_y, resources_button_y, card_height) =
                 launcher_settings_layout(height);
+            if height >= 500.0 {
+                let last_tile_bottom = game_card_y + 48.0 + 4.0 * 36.0 + 30.0;
+                assert!(last_tile_bottom + 8.0 <= game_button_y);
+                assert_eq!(card_height, 280.0);
+            }
             assert!(game_button_y + 30.0 <= resources_card_y);
             assert!(resources_button_y + 30.0 <= height - 58.0);
             assert!(resources_button_y >= resources_card_y);
