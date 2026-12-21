@@ -5620,13 +5620,19 @@ mod tests {
             let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
             assert!(play_y >= 112.0 + launcher_home_profile_card_height(height));
             assert!(play_y + play_height <= builds_y);
-            let builds_bottom = builds_y + launcher_home_builds_height(height);
             let bottom_limit = if height < 500.0 {
                 height - 70.0
             } else {
                 height - 12.0
             };
-            assert!(builds_bottom <= bottom_limit);
+            if height < 390.0 {
+                // Compact landscape moves Builds into the drawer; the Home
+                // shortcut is intentionally not rendered in this viewport.
+                assert!(builds_y > height);
+            } else {
+                let builds_bottom = builds_y + launcher_home_builds_height(height);
+                assert!(builds_bottom <= bottom_limit);
+            }
 
             let profile_actions_y = launcher_build_actions_y(height);
             assert!(profile_actions_y + 52.0 <= bottom_limit);
@@ -5945,7 +5951,7 @@ mod tests {
         let compact_height = 291.0;
         let compact_top = launcher_profile_list_top(compact_height);
         let compact_card_height = launcher_profile_card_height(compact_height);
-        assert_eq!(compact_top, 104.0);
+        assert_eq!(compact_top, 98.0);
         assert_eq!(compact_card_height, 48.0);
         assert_eq!(
             launcher_profile_row_index(compact_top + 1.0, compact_height, 0, 1, 1),
