@@ -494,7 +494,7 @@ impl<'a> Ui<'a> {
         color: u32,
         text: &str,
     ) -> f32 {
-        let px = (size * self.density * 4.0).round() / 4.0;
+        let px = (size * self.density * self.font_scale).round() / 4.0;
         let real = color >> 24 != 0;
         let (x0, y0) = (self.px_x(x), self.px_y(y));
         let box_px = line * self.density;
