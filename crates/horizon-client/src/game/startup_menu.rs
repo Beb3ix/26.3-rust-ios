@@ -5385,7 +5385,8 @@ mod tests {
 
     #[test]
     fn geist_mod_detail_wrapping_keeps_cyrillic_and_long_file_names_inside_the_card() {
-        let atlas = HudAtlas::build(Path::new("/nonexistent/horizon-mod-wrap-test-assets")).unwrap();
+        let atlas =
+            HudAtlas::build(Path::new("/nonexistent/horizon-mod-wrap-test-assets")).unwrap();
         let width = 148.0;
         let prose = launcher_wrap_text(
             &atlas,
@@ -5393,7 +5394,11 @@ mod tests {
             width,
         );
         assert!(prose.len() > 1);
-        assert!(prose.iter().all(|line| launcher_clip_width(&atlas, line) <= width + 0.01));
+        assert!(
+            prose
+                .iter()
+                .all(|line| launcher_clip_width(&atlas, line) <= width + 0.01)
+        );
         assert!(prose.join(" ").contains("Описание:"));
         assert!(prose.join(" ").contains("возможности."));
 
@@ -5401,7 +5406,11 @@ mod tests {
         let chunks = launcher_wrap_text(&atlas, filename, 72.0);
         assert!(chunks.len() > 1);
         assert_eq!(chunks.concat(), filename);
-        assert!(chunks.iter().all(|line| launcher_clip_width(&atlas, line) <= 72.0 + 0.01));
+        assert!(
+            chunks
+                .iter()
+                .all(|line| launcher_clip_width(&atlas, line) <= 72.0 + 0.01)
+        );
     }
 
     #[test]
