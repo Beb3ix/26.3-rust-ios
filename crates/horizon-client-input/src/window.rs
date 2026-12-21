@@ -404,8 +404,8 @@ mod tests {
 
     #[test]
     fn iphone_12_super_retina_framebuffer_uses_expected_gui_scale() {
-        // iPhone 12-class physical framebuffer. The launcher is currently
-        // landscape-only, but keep both orientations' scaling deterministic.
+        // iPhone 12-class physical framebuffer. Both portrait and landscape
+        // orientations are declared for iPhone in the iOS app configuration.
         let landscape = [2532, 1170];
         let landscape_scale = calculate_scale(landscape, 0, false);
         assert_eq!(landscape_scale, 4);
