@@ -16,6 +16,26 @@ use objc2_ui_kit::{
 };
 use std::cell::RefCell;
 
+/// Read the root view's unobscured region. UIKit reports these values in points;
+/// the HUD layer converts them to its own logical coordinate space.
+pub fn safe_area_insets(
+    view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>,
+) -> [f32; 4] {
+    let (Some(_mtm), Some(view_controller)) = (MainThreadMarker::new(), view_controller) else {
+        return [0.0; 4];
+    };
+    // SAFETY: winit supplies the live root controller, and this function has
+    // verified that it is running on UIKit's main thread.
+    let view_controller: &UIViewController = unsafe { view_controller.cast().as_ref() };
+    let insets = view_controller.view().safeAreaInsets();
+    [
+        insets.top as f32,
+        insets.left as f32,
+        insets.bottom as f32,
+        insets.right as f32,
+    ]
+}
+
 pub fn open_url(url: &str) -> bool {
     let Some(mtm) = MainThreadMarker::new() else {
         return false;
