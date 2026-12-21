@@ -3077,7 +3077,6 @@ impl Loading {
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
-        launcher_draw_background(batch, atlas, width, height);
         launcher_draw_card(
             batch,
             atlas,
@@ -3431,7 +3430,6 @@ impl Loading {
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
-        launcher_draw_background(batch, atlas, width, height);
         match page {
             LauncherPage::Mods => self.draw_launcher_mods(batch, atlas),
             LauncherPage::Account => {
@@ -4158,7 +4156,6 @@ impl Loading {
         let height = batch.height;
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
-        launcher_draw_background(batch, atlas, width, height);
         launcher_text(
             batch,
             atlas,
@@ -4576,7 +4573,6 @@ impl Loading {
     fn draw_profile_manager(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
-        launcher_draw_background(batch, atlas, width, height);
         launcher_text(
             batch,
             atlas,
