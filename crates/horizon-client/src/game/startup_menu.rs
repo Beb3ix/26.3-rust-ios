@@ -3637,7 +3637,7 @@ impl Loading {
                 );
             } else if !self.game_loading_started {
                 let (play_y, _, _) = launcher_home_button_layout(height);
-                let status_y = if height < 390.0 { 92.0 } else { play_y - 22.0 };
+                let status_y = if height < 390.0 { 94.0 } else { play_y - 22.0 };
                 launcher_text(
                     batch,
                     atlas,
@@ -5577,7 +5577,7 @@ mod tests {
             + (mod_rows - 1) as f32 * (launcher_mod_row_height(height) + 8.0)
             + launcher_mod_row_height(height);
         assert!(mod_last_bottom + 8.0 <= mod_folder_y);
-        assert!(mod_folder_y + 26.0 <= bottom_limit);
+        assert!(mod_folder_y + 26.0 <= height - 58.0 - 6.0);
 
         let (_, _, _, account_button_y) = launcher_account_layout(height);
         assert!(account_button_y + 42.0 <= bottom_limit);
@@ -5603,7 +5603,7 @@ mod tests {
     #[test]
     fn geist_mod_detail_wrapping_keeps_cyrillic_and_long_file_names_inside_the_card() {
         let atlas =
-            HudAtlas::build(std::path::Path::new("/nonexistent/horizon-mod-wrap-test-assets")).unwrap();
+            HudAtlas::build(std::path::std::path::Path::new("/nonexistent/horizon-mod-wrap-test-assets")).unwrap();
         let width = 148.0;
         let prose = launcher_wrap_text(
             &atlas,
@@ -5980,7 +5980,7 @@ mod tests {
     #[test]
     fn bottom_navigation_labels_fit_the_iphone_portrait_and_landscape_tabs() {
         let atlas =
-            HudAtlas::build(std::path::Path::new("/nonexistent/horizon-navigation-test-assets")).unwrap();
+            HudAtlas::build(std::path::std::path::Path::new("/nonexistent/horizon-navigation-test-assets")).unwrap();
         let labels = ["ГЛАВНАЯ", "СБОРКИ", "МОДЫ", "АККАУНТ", "НАСТР."];
         for width in [390.0_f32, 562.5_f32] {
             let item_width = width / labels.len() as f32;
