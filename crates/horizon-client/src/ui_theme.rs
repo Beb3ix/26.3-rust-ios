@@ -337,11 +337,7 @@ impl<'a> Ui<'a> {
     /// Draw in the launcher's existing HUD coordinate system. Unlike new(),
     /// this keeps layout values in HudBatch units and rasterizes text and
     /// corner masks at the active physical GUI scale.
-    pub(crate) fn hud(
-        atlas: &'a HudAtlas,
-        batch: &'a mut HudBatch,
-        cursor: (f32, f32),
-    ) -> Self {
+    pub(crate) fn hud(atlas: &'a HudAtlas, batch: &'a mut HudBatch, cursor: (f32, f32)) -> Self {
         let scale = batch.scale;
         let (w, h) = (batch.width, batch.height);
         Self {
