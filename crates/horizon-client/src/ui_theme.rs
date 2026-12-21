@@ -80,9 +80,10 @@ pub(crate) enum Face {
     Regular,
     Medium,
     PixelSemibold,
+    Mono,
 }
 struct Fonts {
-    faces: [FontRef<'static>; 3],
+    faces: [FontRef<'static>; 4],
 }
 impl Fonts {
     fn load() -> Self {
@@ -92,6 +93,7 @@ impl Fonts {
                 f(horizon_theme::fonts::GEIST_REGULAR),
                 f(horizon_theme::fonts::GEIST_MEDIUM),
                 f(horizon_theme::fonts::PIXEL_SEMIBOLD),
+                f(horizon_theme::fonts::GEIST_MONO),
             ],
         }
     }
@@ -585,9 +587,11 @@ mod tests {
         let regular_width = measure_hud(&atlas, Face::Regular, 12.0, "Horizon · Сборки");
         let medium_width = measure_hud(&atlas, Face::Medium, 11.0, "Horizon · Сборки");
         let pixel_width = measure_hud(&atlas, Face::PixelSemibold, 13.0, "HORIZON · СБОРКИ");
+        let mono_width = measure_hud(&atlas, Face::Mono, 12.0, "AB12-CD34");
         assert!(regular_width > 0.0);
         assert!(medium_width > 0.0);
         assert!(pixel_width > 0.0);
+        assert!(mono_width > 0.0);
 
         let mut ui = Ui::hud(&atlas, &mut batch, (0.0, 0.0));
         assert_eq!((ui.w, ui.h), (633.0, 293.0));
@@ -617,6 +621,19 @@ mod tests {
         assert!(
             (pixel_drawn_width - pixel_width).abs() < 0.01,
             "Pixelify label width must match the Retina HUD renderer"
+        );
+        let mono_drawn_width = ui.text_line(
+            Face::Mono,
+            12.0,
+            18.0,
+            16.0,
+            72.0,
+            crate::hud::rgba(245, 247, 252, 255),
+            "AB12-CD34",
+        );
+        assert!(
+            (mono_drawn_width - mono_width).abs() < 0.01,
+            "Geist Mono width must match the Retina HUD renderer"
         );
         ui.finish();
 
