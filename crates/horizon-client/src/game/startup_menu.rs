@@ -44,7 +44,7 @@ fn launcher_shade_color(hex: u32, shade: i16) -> u32 {
 }
 
 /// Pixel-stone page, with the shared Blocks palette and its compact top bar.
-fn launcher_draw_background(batch: &mut HudBatch, atlas: &HudAtlas, width: f32, height: f32) {
+fn launcher_draw_background(batch: &mut HudBatch, atlas: &HudAtlas, width: f32, height: f32, safe_top: f32) {
     let theme = horizon_theme::BLOCKS_DARK;
     batch.fill(
         atlas,
@@ -78,7 +78,7 @@ fn launcher_draw_background(batch: &mut HudBatch, atlas: &HudAtlas, width: f32, 
         }
     }
 
-    let topbar_height = 56.0_f32.min(height);
+    let topbar_height = (safe_top + 56.0).min(height);
     batch.fill(
         atlas,
         0.0,
@@ -1994,8 +1994,8 @@ impl Loading {
             // full-window projection; only the launcher viewport is inset.
             let full_width = batch.width;
             let full_height = batch.height;
-            launcher_draw_background(batch, &gui.atlas, full_width, full_height);
             let [safe_top, safe_left, safe_bottom, safe_right] = self.launcher_safe_insets(batch);
+            launcher_draw_background(batch, &gui.atlas, full_width, full_height, safe_top);
             let start = batch.vertices.len();
             batch.width = (full_width - safe_left - safe_right).max(1.0);
             batch.height = (full_height - safe_top - safe_bottom).max(1.0);
