@@ -270,3 +270,15 @@ The current user priority is launcher interface work only. Mod-manager feature w
 - The chip now opens the Account page directly. Drawing and pointer handling share one geometry helper so the visible surface and tap target stay aligned.
 - Added regression coverage for supported viewport widths, chip sizing and separation from the Horizon title.
 - Authentication state, offline nickname storage and Microsoft sign-in behavior are unchanged.
+
+## iPhone layout baseline — 390 × 844 pt
+
+The primary portrait reference device uses a 390 × 844 pt logical viewport (Super Retina XDR, 6.1-inch class). Its 2532 × 1170 physical-pixel panel and 460 ppi density are hardware characteristics; launcher layout coordinates must use the renderer's logical UI coordinate space, not raw panel pixels.
+
+- Treat 390 × 844 pt as the primary portrait regression viewport.
+- Keep the header, navigation trigger and account affordance inside the top safe area.
+- Keep the primary Play action and selected-build controls clear of the bottom safe area and each other.
+- Use width-aware clipping/wrapping for account names, build names, version labels and status messages; never allow text to cross card boundaries.
+- Keep touch targets comfortably tappable and ensure drawn bounds match hit-test bounds.
+- Preserve the Pojav reference's hierarchy (toolbar, clear action rows, selected build and persistent Play affordance), but adapt it to a portrait-first Horizon layout rather than scaling the landscape screenshot.
+- Retain a separate compact-landscape regression viewport; portrait and landscape must not share hard-coded vertical positions when their available heights differ.
