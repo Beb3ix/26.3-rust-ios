@@ -5039,6 +5039,11 @@ mod tests {
         for height in [280.0, 291.0, 320.0, 349.0, 350.0, 375.0, 430.0, 844.0] {
             let row_height = launcher_mod_row_height(height);
             let folder_y = launcher_mod_folder_button_y(height);
+            let action_bottom_limit = if height < 500.0 {
+                height - 58.0 - 6.0
+            } else {
+                height - 12.0
+            };
             let visible = launcher_mod_visible_rows(height);
             if height < 350.0 {
                 assert_eq!(row_height, 48.0);
@@ -5052,7 +5057,10 @@ mod tests {
                     + row_height;
                 assert!(last_row_bottom + 8.0 <= folder_y);
             }
-            assert!(folder_y + 26.0 <= height - 58.0 - 6.0);
+            assert!(
+                folder_y + 26.0 <= action_bottom_limit,
+                "mod folder action must respect the active bottom safe area"
+            );
         }
     }
 
