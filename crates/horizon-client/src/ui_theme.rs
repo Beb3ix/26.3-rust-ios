@@ -116,6 +116,27 @@ struct Cached {
     left: f32,
     top: f32,
 }
+/// Measure Horizon text in HUD units (density 1). The caller can draw it
+/// at any GUI scale; the logical advance is independent of that scale.
+pub(crate) fn measure_hud(atlas: &HudAtlas, face: Face, size: f32, text: &str) -> f32 {
+    let px = (size * 4.0).round() / 4.0;
+    with_cache(atlas, |c| {
+        let font = c.fonts.face(face);
+        let scaled = font.as_scaled(c.fonts.scale(face, px));
+        let mut width = 0.0;
+        let mut previous = None;
+        for character in text.chars() {
+            let glyph = font.glyph_id(character);
+            if let Some(previous) = previous {
+                width += scaled.kern(previous, glyph);
+            }
+            width += scaled.h_advance(glyph);
+            previous = Some(glyph);
+        }
+        width
+    })
+}
+
 /// Glyphs and corner masks rasterized into the atlas region `horizon/ui-text`.
 struct Cache {
     fonts: Fonts,
