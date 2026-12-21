@@ -605,7 +605,12 @@ mod tests {
 
         assert!(!batch.patches.is_empty());
         assert!(!batch.vertices.is_empty());
-        let tallest_landscape_glyph = batch.patches.iter().map(|patch| patch.height).max().unwrap_or(0);
+        let tallest_landscape_glyph = batch
+            .patches
+            .iter()
+            .map(|patch| patch.height)
+            .max()
+            .unwrap_or(0);
         assert!(
             tallest_landscape_glyph >= 20,
             "landscape glyphs must be rasterized at the 4x Retina scale"
@@ -613,7 +618,10 @@ mod tests {
 
         let mut portrait_batch = HudBatch::new([1170, 2532]);
         assert_eq!(portrait_batch.scale, 3.0);
-        assert_eq!((portrait_batch.width, portrait_batch.height), (390.0, 844.0));
+        assert_eq!(
+            (portrait_batch.width, portrait_batch.height),
+            (390.0, 844.0)
+        );
         let mut portrait_ui = Ui::hud(&atlas, &mut portrait_batch, (0.0, 0.0));
         let portrait_width = portrait_ui.text_line(
             Face::Medium,
