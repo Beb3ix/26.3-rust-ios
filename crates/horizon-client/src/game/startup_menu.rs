@@ -5067,9 +5067,10 @@ mod tests {
 
     #[test]
     fn iphone_reference_viewports_keep_launcher_actions_inside_the_screen() {
-        // iPhone 12-class logical sizes: portrait, plus the app's current
-        // landscape-only orientation from packaging/ios/Info.plist.
-        for (width, height) in [(390.0_f32, 844.0_f32), (844.0_f32, 390.0_f32)] {
+        // iPhone 12-class HUD coordinates after Minecraft's automatic GUI
+        // scale: portrait 1170x2532 -> 390x844; current landscape
+        // 2532x1170 -> 633x293 (Info.plist is landscape-only).
+        for (width, height) in [(390.0_f32, 844.0_f32), (633.0_f32, 293.0_f32)] {
             let content_width = (width - 40.0).clamp(280.0, 560.0);
             let left = (width - content_width) / 2.0;
             assert!(left >= 0.0);
@@ -5104,6 +5105,12 @@ mod tests {
 
             let (_, _, _, account_button_y) = launcher_account_layout(height);
             assert!(account_button_y + 42.0 <= bottom_limit);
+
+            let (_, game_button_y, resources_card_y, resources_button_y, card_height) =
+                launcher_settings_layout(height);
+            assert!(game_button_y + 30.0 <= resources_card_y);
+            assert!(resources_button_y + 30.0 <= bottom_limit);
+            assert!(card_height >= 68.0);
 
             let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
             assert!(drawer_width >= 220.0);
