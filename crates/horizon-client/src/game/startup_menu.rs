@@ -5155,10 +5155,7 @@ mod tests {
     fn iphone_landscape_safe_area_insets_convert_to_hud_coordinates() {
         let insets = launcher_safe_insets_to_hud([0.0, 47.0, 21.0, 47.0], 3.0, 4.0);
         assert_eq!(insets, [0.0, 35.25, 15.75, 35.25]);
-        assert_eq!(
-            launcher_safe_insets_to_hud([0.0; 4], 3.0, 4.0),
-            [0.0; 4]
-        );
+        assert_eq!(launcher_safe_insets_to_hud([0.0; 4], 3.0, 4.0), [0.0; 4]);
     }
 
     #[test]
