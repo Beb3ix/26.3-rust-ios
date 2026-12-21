@@ -43,6 +43,11 @@ fn launcher_shade_color(hex: u32, shade: i16) -> u32 {
     horizon_client::hud::rgba(channel(16), channel(8), channel(0), 255)
 }
 
+/// Keep the Blocks header below the notch while retaining its full content height.
+fn launcher_topbar_height(height: f32, safe_top: f32) -> f32 {
+    (safe_top + 56.0).min(height)
+}
+
 /// Pixel-stone page, with the shared Blocks palette and its compact top bar.
 fn launcher_draw_background(batch: &mut HudBatch, atlas: &HudAtlas, width: f32, height: f32, safe_top: f32) {
     let theme = horizon_theme::BLOCKS_DARK;
@@ -78,7 +83,7 @@ fn launcher_draw_background(batch: &mut HudBatch, atlas: &HudAtlas, width: f32, 
         }
     }
 
-    let topbar_height = (safe_top + 56.0).min(height);
+    let topbar_height = launcher_topbar_height(height, safe_top);
     batch.fill(
         atlas,
         0.0,
@@ -5219,6 +5224,8 @@ mod tests {
         let width = 390.0 - insets[1] - insets[3];
         let height = 844.0 - insets[0] - insets[2];
         assert_eq!((width, height), (390.0, 763.0));
+        assert_eq!(launcher_topbar_height(844.0, insets[0]), 103.0);
+        assert_eq!(launcher_topbar_height(293.0, 0.0), 56.0);
 
         let bottom_limit = height - 12.0;
         let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
