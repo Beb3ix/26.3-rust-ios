@@ -82,9 +82,7 @@ pub fn alert(
 
 /// Read the live UIKit safe-area insets in points, ordered as top, left, bottom, right.
 /// The launcher converts them to HUD units using the window's native scale and GUI scale.
-pub fn safe_area_insets(
-    view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>,
-) -> [f32; 4] {
+pub fn safe_area_insets(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) -> [f32; 4] {
     #[cfg(target_os = "ios")]
     return ios::safe_area_insets(view_controller);
     #[cfg(not(target_os = "ios"))]
