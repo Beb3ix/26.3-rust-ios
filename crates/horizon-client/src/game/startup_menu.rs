@@ -49,7 +49,13 @@ fn launcher_topbar_height(height: f32, safe_top: f32) -> f32 {
 }
 
 /// Pixel-stone page, with the shared Blocks palette and its compact top bar.
-fn launcher_draw_background(batch: &mut HudBatch, atlas: &HudAtlas, width: f32, height: f32, safe_top: f32) {
+fn launcher_draw_background(
+    batch: &mut HudBatch,
+    atlas: &HudAtlas,
+    width: f32,
+    height: f32,
+    safe_top: f32,
+) {
     let theme = horizon_theme::BLOCKS_DARK;
     batch.fill(
         atlas,
