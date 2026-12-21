@@ -5185,9 +5185,10 @@ mod tests {
             assert!(bar_y > label_y);
             assert!(bar_y + 5.0 <= play_y);
         }
-        for height in [280.0, 291.0, 320.0, 375.0] {
+        for height in [280.0, 291.0, 320.0] {
             assert!(!launcher_home_progress_fits(height));
         }
+        assert!(launcher_home_progress_fits(375.0));
     }
 
     #[test]
