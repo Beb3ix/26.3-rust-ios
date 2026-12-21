@@ -401,6 +401,21 @@ mod tests {
         assert_eq!(calculate_scale([1920, 1080], 3, true), 4);
         assert_eq!(gui_scaled_size([1921, 1081], 4), [481, 271]);
     }
+
+    #[test]
+    fn iphone_12_super_retina_framebuffer_uses_expected_gui_scale() {
+        // iPhone 12-class physical framebuffer. The launcher is currently
+        // landscape-only, but keep both orientations' scaling deterministic.
+        let landscape = [2532, 1170];
+        let landscape_scale = calculate_scale(landscape, 0, false);
+        assert_eq!(landscape_scale, 4);
+        assert_eq!(gui_scaled_size(landscape, landscape_scale), [633, 293]);
+
+        let portrait = [1170, 2532];
+        let portrait_scale = calculate_scale(portrait, 0, false);
+        assert_eq!(portrait_scale, 3);
+        assert_eq!(gui_scaled_size(portrait, portrait_scale), [390, 844]);
+    }
     #[test]
     fn limiter_paces_frames_at_the_target() {
         let mut limiter = FramerateLimiter::new(0);
