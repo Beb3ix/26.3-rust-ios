@@ -2816,14 +2816,19 @@ impl Loading {
     fn draw_launcher_navigation(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
-        // Pojav's split-view navigation is adapted here as an in-engine drawer:
-        // the launcher remains in Horizon's Rust/wgpu surface.
-        let button_x = width - 52.0;
+        let [safe_top, safe_left, safe_bottom, safe_right] =
+            self.launcher_safe_insets(batch);
+        let usable_height = (height - safe_top - safe_bottom).max(0.0);
+
+        // Keep the menu affordance clear of the Dynamic Island/notch when
+        // UIKit reports a right-side inset in landscape.
+        let button_x = width - safe_right - 52.0;
+        let button_y = safe_top + 8.0;
         launcher_draw_button(
             batch,
             atlas,
             button_x,
-            8.0,
+            button_y,
             44.0,
             42.0,
             horizon_client::hud::rgba(54, 75, 96, 255),
@@ -2833,7 +2838,7 @@ impl Loading {
             batch.fill(
                 atlas,
                 button_x + 12.0,
-                19.0 + line as f32 * 9.0,
+                button_y + 11.0 + line as f32 * 9.0,
                 20.0,
                 2.0,
                 horizon_client::hud::rgba(235, 240, 248, 255),
@@ -2844,7 +2849,9 @@ impl Loading {
             return;
         }
 
-        let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
+        let available_width = (width - safe_left - safe_right - 48.0).max(0.0);
+        let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(available_width);
+        let drawer_left = safe_left;
         batch.fill(
             atlas,
             0.0,
@@ -2855,37 +2862,41 @@ impl Loading {
         );
         batch.fill_gradient(
             atlas,
-            (0.0, 0.0, drawer_width, height),
+            (
+                drawer_left,
+                safe_top,
+                drawer_width,
+                usable_height,
+            ),
             horizon_client::hud::rgba(28, 42, 60, 255),
             horizon_client::hud::rgba(14, 22, 34, 255),
         );
-        launcher_text(batch,
+        launcher_text(
+            batch,
             atlas,
             "HORIZON",
-            20.0,
-            42.0,
+            drawer_left + 20.0,
+            safe_top + 42.0,
             horizon_client::hud::rgba(245, 247, 252, 255),
             true,
         );
-        launcher_text(batch,
+        launcher_text(
+            batch,
             atlas,
             "MINECRAFT RUST · 26.3",
-            20.0,
-            64.0,
+            drawer_left + 20.0,
+            safe_top + 64.0,
             horizon_client::hud::rgba(145, 158, 178, 255),
             false,
         );
         batch.fill(
             atlas,
-            16.0,
-            82.0,
-            drawer_width - 32.0,
+            drawer_left + 16.0,
+            safe_top + 82.0,
+            (drawer_width - 32.0).max(0.0),
             1.0,
             horizon_client::hud::rgba(65, 77, 96, 255),
         );
-        // Keep the navigation list directly below the drawer header. A
-        // decorative status banner here overlaps the first destination on
-        // mid-height landscape devices, so readiness is shown on the Home page.
 
         let labels = ["Главная", "Сборки", "Моды", "Аккаунт", "Настройки"];
         let selected = match self.menu.launcher_page {
@@ -2895,18 +2906,17 @@ impl Loading {
             LauncherPage::Account => 3,
             LauncherPage::Settings => 4,
         };
-        // Fit every destination inside short landscape viewports. The old
-        // fixed 54pt row step pushed Account and Settings below the screen.
-        let (nav_top, row_height, row_gap) = launcher_sidebar_layout(height);
+        let (nav_top, row_height, row_gap) = launcher_sidebar_layout(usable_height);
+        let nav_top = safe_top + nav_top;
         for (index, label) in labels.iter().enumerate() {
             let y = nav_top + index as f32 * (row_height + row_gap);
             if index == selected {
                 launcher_draw_card(
                     batch,
                     atlas,
-                    10.0,
+                    drawer_left + 10.0,
                     y,
-                    drawer_width - 20.0,
+                    (drawer_width - 20.0).max(0.0),
                     row_height,
                     horizon_client::hud::rgba(75, 190, 178, 255),
                 );
@@ -2918,17 +2928,18 @@ impl Loading {
             };
             batch.fill(
                 atlas,
-                22.0,
+                drawer_left + 22.0,
                 y + (row_height - 8.0) / 2.0,
                 8.0,
                 8.0,
                 marker_color,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 label,
-                42.0,
-                y + row_height * 0.66,
+                drawer_left + 42.0,
+                y + row_height * 0.35,
                 if index == selected {
                     horizon_client::hud::rgba(129, 199, 132, 255)
                 } else {
@@ -2940,13 +2951,13 @@ impl Loading {
 
         // Keep account context available from every launcher page, like
         // Pojav's account entry in the navigation shell.
-        if height >= 440.0 {
-            let footer_y = height - 92.0;
+        if usable_height >= 440.0 {
+            let footer_y = height - safe_bottom - 92.0;
             batch.fill(
                 atlas,
-                16.0,
+                drawer_left + 16.0,
                 footer_y,
-                drawer_width - 32.0,
+                (drawer_width - 32.0).max(0.0),
                 1.0,
                 horizon_client::hud::rgba(65, 77, 96, 255),
             );
@@ -2958,41 +2969,45 @@ impl Loading {
                 };
             batch.fill(
                 atlas,
-                18.0,
+                drawer_left + 18.0,
                 footer_y + 16.0,
                 38.0,
                 38.0,
                 horizon_client::hud::rgba(45, 68, 47, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 "●",
-                29.0,
-                footer_y + 41.0,
+                drawer_left + 29.0,
+                footer_y + 29.0,
                 horizon_client::hud::rgba(129, 199, 132, 255),
                 true,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, &account_label, drawer_width - 82.0),
-                66.0,
-                footer_y + 31.0,
+                drawer_left + 66.0,
+                footer_y + 21.0,
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 "ОТКРЫТЬ АККАУНТ",
-                66.0,
-                footer_y + 49.0,
+                drawer_left + 66.0,
+                footer_y + 39.0,
                 horizon_client::hud::rgba(129, 199, 132, 255),
                 false,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, account_kind, drawer_width - 82.0),
-                66.0,
-                footer_y + 63.0,
+                drawer_left + 66.0,
+                footer_y + 53.0,
                 horizon_client::hud::rgba(145, 158, 178, 255),
                 false,
             );
