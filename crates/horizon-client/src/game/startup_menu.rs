@@ -3039,7 +3039,7 @@ impl Loading {
                 "●",
                 drawer_left + 29.0,
                 footer_y + 29.0,
-                horizon_client::hud::rgba(129, 199, 132, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                 true,
             );
             launcher_text(
@@ -3085,7 +3085,7 @@ impl Loading {
             24.0,
             content_width,
             68.0,
-            horizon_client::hud::rgba(75, 190, 178, 255),
+            launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
         );
         launcher_text(
             batch,
@@ -3093,7 +3093,7 @@ impl Loading {
             &launcher_clip_text_to_width(atlas, "HORIZON", content_width - 32.0),
             left + 16.0,
             51.0,
-            horizon_client::hud::rgba(245, 247, 252, 255),
+            launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
             true,
         );
         launcher_text(
@@ -3106,7 +3106,7 @@ impl Loading {
             ),
             left + 16.0,
             76.0,
-            horizon_client::hud::rgba(145, 158, 178, 255),
+            launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
             false,
         );
         // Show the active identity in the launcher shell so the account
@@ -3130,7 +3130,7 @@ impl Loading {
                 if compact { 42.0 } else { 38.0 },
                 account_width,
                 if compact { 30.0 } else { 38.0 },
-                horizon_client::hud::rgba(75, 190, 178, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
             );
             launcher_text(
                 batch,
@@ -3138,7 +3138,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, &account_label, account_width - 20.0),
                 account_x + 10.0,
                 if compact { 61.0 } else { 53.0 },
-                horizon_client::hud::rgba(235, 240, 248, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                 true,
             );
             if !compact {
@@ -3148,7 +3148,7 @@ impl Loading {
                     account_kind,
                     account_x + 10.0,
                     68.0,
-                    horizon_client::hud::rgba(145, 158, 178, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                     false,
                 );
             }
@@ -3167,7 +3167,7 @@ impl Loading {
                 112.0,
                 content_width,
                 profile_card_height,
-                horizon_client::hud::rgba(75, 190, 178, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
             );
             launcher_draw_card(
                 batch,
@@ -3176,7 +3176,7 @@ impl Loading {
                 126.0,
                 42.0,
                 42.0,
-                horizon_client::hud::rgba(129, 199, 132, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
             );
             let profile_initial = profile
                 .name
@@ -3191,7 +3191,7 @@ impl Loading {
                 &profile_initial,
                 left + 27.0,
                 153.0,
-                horizon_client::hud::rgba(220, 245, 224, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                 true,
             );
             launcher_text(
@@ -3200,7 +3200,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, "ВЫБРАННАЯ СБОРКА", content_width - 88.0),
                 left + 68.0,
                 134.0,
-                horizon_client::hud::rgba(129, 199, 132, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                 true,
             );
             launcher_text(
@@ -3213,7 +3213,7 @@ impl Loading {
                 ),
                 left + 68.0,
                 if height < 390.0 { 152.0 } else { 160.0 },
-                horizon_client::hud::rgba(245, 247, 252, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                 true,
             );
             let details = format!("Версия 26.3  ·  отдельная папка профиля");
@@ -3223,7 +3223,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, &details, content_width - 82.0),
                 left + 68.0,
                 if height < 390.0 { 174.0 } else { 184.0 },
-                horizon_client::hud::rgba(165, 177, 195, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                 false,
             );
         } else {
@@ -3234,7 +3234,7 @@ impl Loading {
                 112.0,
                 content_width,
                 launcher_home_profile_card_height(height),
-                horizon_client::hud::rgba(75, 190, 178, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
             );
             launcher_text(
                 batch,
@@ -3255,7 +3255,7 @@ impl Loading {
                 ),
                 left + 16.0,
                 if height < 390.0 { 162.0 } else { 174.0 },
-                horizon_client::hud::rgba(145, 158, 178, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                 false,
             );
         }
@@ -3297,7 +3297,7 @@ impl Loading {
                     &progress_label,
                     left,
                     label_y,
-                    horizon_client::hud::rgba(129, 199, 132, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                     true,
                 );
                 batch.fill(
@@ -3314,7 +3314,7 @@ impl Loading {
                     bar_y,
                     content_width * self.progress.fraction().clamp(0.0, 1.0),
                     5.0,
-                    horizon_client::hud::rgba(76, 175, 80, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                 );
             }
         } else if let Some(status) = self.menu.resource_install_status.as_deref() {
@@ -3325,7 +3325,7 @@ impl Loading {
                     &launcher_clip_text_to_width(atlas, &status, content_width),
                     left,
                     246.0,
-                    horizon_client::hud::rgba(129, 199, 132, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                     false,
                 );
             } else if !self.game_loading_started {
@@ -3338,9 +3338,9 @@ impl Loading {
                     play_y - 16.0,
                     if status.starts_with("Ошибка") || status.starts_with("Не удалось")
                     {
-                        horizon_client::hud::rgba(255, 145, 145, 255)
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.danger)
                     } else {
-                        horizon_client::hud::rgba(129, 199, 132, 255)
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.success)
                     },
                     false,
                 );
@@ -3384,7 +3384,7 @@ impl Loading {
                 } else {
                     play_height * 0.59
                 },
-            horizon_client::hud::rgba(255, 255, 255, 255),
+            launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
             true,
         );
         if !self.game_loading_started && height >= 390.0 {
@@ -3405,7 +3405,7 @@ impl Loading {
                 "УПРАВЛЕНИЕ СБОРКАМИ",
                 left + (content_width - launcher_text_width(atlas, "УПРАВЛЕНИЕ СБОРКАМИ")) / 2.0,
                 builds_y + if height < 500.0 { 26.0 } else { 29.0 },
-                horizon_client::hud::rgba(255, 255, 255, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 true,
             );
         }
@@ -3420,7 +3420,7 @@ impl Loading {
                 ),
                 left,
                 height - 78.0,
-                horizon_client::hud::rgba(125, 138, 158, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                 false,
             );
         }
@@ -3445,7 +3445,7 @@ impl Loading {
                     &launcher_clip_text_to_width(atlas, "АККАУНТЫ И ПРОФИЛЬ", content_width),
                     left,
                     52.0,
-                    horizon_client::hud::rgba(245, 247, 252, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                     true,
                 );
                 let offline_name = self
@@ -3465,7 +3465,7 @@ impl Loading {
                     78.0,
                     content_width,
                     offline_card_height,
-                    horizon_client::hud::rgba(92, 170, 255, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                 );
                 launcher_text(
                     batch,
@@ -3473,7 +3473,7 @@ impl Loading {
                     &launcher_clip_text_to_width(atlas, "ЛОКАЛЬНЫЙ ПРОФИЛЬ", content_width - 28.0),
                     left + 14.0,
                     104.0,
-                    horizon_client::hud::rgba(130, 195, 255, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                     true,
                 );
                 launcher_text(
@@ -3486,7 +3486,7 @@ impl Loading {
                     ),
                     left + 14.0,
                     offline_name_y,
-                    horizon_client::hud::rgba(245, 247, 252, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                     true,
                 );
                 launcher_draw_button(
@@ -3509,7 +3509,7 @@ impl Loading {
                     ),
                     left + 22.0,
                     offline_button_y + 22.0,
-                    horizon_client::hud::rgba(255, 255, 255, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                     true,
                 );
                 if height < 350.0 {
@@ -3524,7 +3524,7 @@ impl Loading {
                         ms_heading_y - 20.0,
                         content_width,
                         56.0,
-                        horizon_client::hud::rgba(75, 190, 178, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                     );
                     launcher_draw_button(
                         batch,
@@ -3573,7 +3573,7 @@ impl Loading {
                         &launcher_clip_text_to_width(atlas, compact_label, content_width - 28.0),
                         left + 14.0,
                         192.0,
-                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         true,
                     );
                 } else {
@@ -3584,7 +3584,7 @@ impl Loading {
                         ms_heading_y - 20.0,
                         content_width,
                         account_button_y + 42.0 - (ms_heading_y - 20.0),
-                        horizon_client::hud::rgba(75, 190, 178, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                     );
                     if let Some(account) = horizon_client::auth::current() {
                         launcher_text(
@@ -3593,7 +3593,7 @@ impl Loading {
                             "MICROSOFT",
                             left,
                             ms_heading_y,
-                            horizon_client::hud::rgba(130, 195, 255, 255),
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                             true,
                         );
                         launcher_text(
@@ -3606,7 +3606,7 @@ impl Loading {
                             ),
                             left,
                             ms_description_y,
-                            horizon_client::hud::rgba(245, 247, 252, 255),
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                             true,
                         );
                         #[cfg(target_os = "ios")]
@@ -3625,9 +3625,9 @@ impl Loading {
                             left,
                             ms_code_y,
                             if account_error.is_some() {
-                                horizon_client::hud::rgba(255, 125, 125, 255)
+                                launcher_theme_color(horizon_theme::BLOCKS_DARK.danger)
                             } else {
-                                horizon_client::hud::rgba(185, 194, 208, 255)
+                                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft)
                             },
                             false,
                         );
@@ -3651,7 +3651,7 @@ impl Loading {
                             ),
                             left + 14.0,
                             account_button_y + 26.0,
-                            horizon_client::hud::rgba(255, 255, 255, 255),
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                             true,
                         );
                     } else {
@@ -3661,7 +3661,7 @@ impl Loading {
                             "MICROSOFT",
                             left,
                             ms_heading_y,
-                            horizon_client::hud::rgba(130, 195, 255, 255),
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                             true,
                         );
                         #[cfg(target_os = "ios")]
@@ -3683,7 +3683,7 @@ impl Loading {
                                         ),
                                         left,
                                         ms_description_y,
-                                        horizon_client::hud::rgba(185, 194, 208, 255),
+                                        launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                                         false,
                                     );
                                     launcher_draw_button(
@@ -3702,7 +3702,7 @@ impl Loading {
                                         "ОТМЕНИТЬ ВХОД",
                                         left + 14.0,
                                         account_button_y + 26.0,
-                                        horizon_client::hud::rgba(255, 255, 255, 255),
+                                        launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                                         true,
                                     );
                                 }
@@ -3717,7 +3717,7 @@ impl Loading {
                                         ),
                                         left,
                                         ms_description_y,
-                                        horizon_client::hud::rgba(185, 194, 208, 255),
+                                        launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                                         false,
                                     );
                                     launcher_text(
@@ -3726,7 +3726,7 @@ impl Loading {
                                         &code.user_code,
                                         left,
                                         ms_code_y,
-                                        horizon_client::hud::rgba(130, 195, 255, 255),
+                                        launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                                         true,
                                     );
                                     launcher_draw_button(
@@ -3749,7 +3749,7 @@ impl Loading {
                                         ),
                                         left + 14.0,
                                         account_button_y + 26.0,
-                                        horizon_client::hud::rgba(255, 255, 255, 255),
+                                        launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                                         true,
                                     );
                                 }
@@ -3766,9 +3766,9 @@ impl Loading {
                                         left,
                                         ms_description_y,
                                         if self.menu.account_error.is_some() {
-                                            horizon_client::hud::rgba(255, 125, 125, 255)
+                                            launcher_theme_color(horizon_theme::BLOCKS_DARK.danger)
                                         } else {
-                                            horizon_client::hud::rgba(185, 194, 208, 255)
+                                            launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft)
                                         },
                                         false,
                                     );
@@ -3792,7 +3792,7 @@ impl Loading {
                                         ),
                                         left + 14.0,
                                         account_button_y + 26.0,
-                                        horizon_client::hud::rgba(255, 255, 255, 255),
+                                        launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                                         true,
                                     );
                                 }
@@ -3810,7 +3810,7 @@ impl Loading {
                                 ),
                                 left,
                                 ms_description_y,
-                                horizon_client::hud::rgba(185, 194, 208, 255),
+                                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                                 false,
                             );
                         }
@@ -3837,7 +3837,7 @@ impl Loading {
                         dialog_y,
                         dialog_width,
                         dialog_height,
-                        horizon_client::hud::rgba(75, 190, 178, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                     );
                     launcher_text(
                         batch,
@@ -3845,7 +3845,7 @@ impl Loading {
                         "ИЗМЕНИТЬ ОФЛАЙН-НИК",
                         dialog_x + 14.0,
                         dialog_y + 20.0,
-                        horizon_client::hud::rgba(245, 247, 252, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                         true,
                     );
                     launcher_draw_card(
@@ -3855,7 +3855,7 @@ impl Loading {
                         dialog_y + 34.0,
                         dialog_width - 24.0,
                         30.0,
-                        horizon_client::hud::rgba(92, 170, 255, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                     );
                     launcher_text(
                         batch,
@@ -3863,7 +3863,7 @@ impl Loading {
                         &launcher_clip_text_to_width(atlas, name, dialog_width - 40.0),
                         dialog_x + 20.0,
                         dialog_y + 53.0,
-                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         false,
                     );
                     if let Some(error) = &self.menu.profile_error {
@@ -3874,7 +3874,7 @@ impl Loading {
                             &error,
                             dialog_x + 14.0,
                             dialog_y + 82.0,
-                            horizon_client::hud::rgba(255, 125, 125, 255),
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
                             false,
                         );
                     } else {
@@ -3884,7 +3884,7 @@ impl Loading {
                             "1–16 символов",
                             dialog_x + 14.0,
                             dialog_y + 82.0,
-                            horizon_client::hud::rgba(155, 166, 184, 255),
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                             false,
                         );
                     }
@@ -3907,7 +3907,7 @@ impl Loading {
                         "ОТМЕНА",
                         cancel_x + (button_width - launcher_text_width(atlas, "ОТМЕНА")) / 2.0,
                         button_y + 21.0,
-                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         true,
                     );
                     launcher_draw_button(
@@ -3926,7 +3926,7 @@ impl Loading {
                         "СОХРАНИТЬ",
                         save_x + (button_width - launcher_text_width(atlas, "СОХРАНИТЬ")) / 2.0,
                         button_y + 21.0,
-                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         true,
                     );
                 }
@@ -3940,7 +3940,7 @@ impl Loading {
                     &launcher_clip_text_to_width(atlas, "НАСТРОЙКИ HORIZON", content_width),
                     left,
                     52.0,
-                    horizon_client::hud::rgba(245, 247, 252, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                     true,
                 );
                 launcher_text(
@@ -3953,7 +3953,7 @@ impl Loading {
                     ),
                     left,
                     78.0,
-                    horizon_client::hud::rgba(145, 158, 178, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                     false,
                 );
 
@@ -3966,7 +3966,7 @@ impl Loading {
                     game_card_y,
                     content_width,
                     card_height,
-                    horizon_client::hud::rgba(92, 170, 255, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                 );
                 launcher_text(
                     batch,
@@ -3974,7 +3974,7 @@ impl Loading {
                     &launcher_clip_text_to_width(atlas, "НАСТРОЙКИ ИГРЫ", content_width - 28.0),
                     left + 14.0,
                     game_card_y + if height < 350.0 { 16.0 } else { 24.0 },
-                    horizon_client::hud::rgba(130, 195, 255, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                     true,
                 );
                 if (350.0..500.0).contains(&height) {
@@ -3988,7 +3988,7 @@ impl Loading {
                         ),
                         left + 14.0,
                         game_card_y + 45.0,
-                        horizon_client::hud::rgba(185, 194, 208, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                         false,
                     );
                 }
@@ -4029,7 +4029,7 @@ impl Loading {
                             &launcher_clip_text_to_width(atlas, label, tile_width - 12.0),
                             x + 6.0,
                             y + 18.0,
-                            horizon_client::hud::rgba(255, 255, 255, 255),
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                             true,
                         );
                     }
@@ -4049,7 +4049,7 @@ impl Loading {
                         "ВСЕ НАСТРОЙКИ MINECRAFT",
                         left + 22.0,
                         game_button_y + 19.0,
-                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         true,
                     );
                 } else {
@@ -4069,7 +4069,7 @@ impl Loading {
                         "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT",
                         left + 22.0,
                         game_button_y + 20.0,
-                        horizon_client::hud::rgba(255, 255, 255, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         true,
                     );
                 }
@@ -4081,7 +4081,7 @@ impl Loading {
                     resources_card_y,
                     content_width,
                     if height >= 500.0 { 82.0 } else { card_height },
-                    horizon_client::hud::rgba(75, 190, 178, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                 );
                 launcher_text(
                     batch,
@@ -4093,7 +4093,7 @@ impl Loading {
                     ),
                     left + 14.0,
                     resources_card_y + if height < 350.0 { 16.0 } else { 24.0 },
-                    horizon_client::hud::rgba(130, 220, 170, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                     true,
                 );
                 let resource_hint = launcher_clip_text_to_width(
@@ -4111,7 +4111,7 @@ impl Loading {
                         &resource_hint,
                         left + 14.0,
                         resources_card_y + 35.0,
-                        horizon_client::hud::rgba(185, 194, 208, 255),
+                        launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                         false,
                     );
                 }
@@ -4131,7 +4131,7 @@ impl Loading {
                     &launcher_clip_text_to_width(atlas, "УСТАНОВИТЬ РЕСУРСЫ", content_width - 44.0),
                     left + 22.0,
                     resources_button_y + 20.0,
-                    horizon_client::hud::rgba(255, 255, 255, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                     true,
                 );
                 if height >= 500.0 {
@@ -4143,7 +4143,7 @@ impl Loading {
                             &status,
                             left,
                             resources_card_y + card_height + 20.0,
-                            horizon_client::hud::rgba(130, 195, 255, 255),
+                            launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                             false,
                         );
                     }
@@ -4165,7 +4165,7 @@ impl Loading {
             "МОДЫ",
             left,
             42.0,
-            horizon_client::hud::rgba(245, 247, 252, 255),
+            launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
             true,
         );
         let enabled_mods = self
@@ -4185,7 +4185,7 @@ impl Loading {
             &mod_summary,
             left,
             66.0,
-            horizon_client::hud::rgba(145, 158, 178, 255),
+            launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
             false,
         );
         let Some(profile) = self
@@ -4200,7 +4200,7 @@ impl Loading {
                 "Сначала выберите или создайте сборку.",
                 left,
                 112.0,
-                horizon_client::hud::rgba(185, 194, 208, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                 false,
             );
             return;
@@ -4233,7 +4233,7 @@ impl Loading {
                 "Нажмите на пакет, чтобы проверить разрешения и состояние.",
                 left,
                 118.0,
-                horizon_client::hud::rgba(155, 166, 184, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                 false,
             );
         }
@@ -4250,7 +4250,7 @@ impl Loading {
                     "Пакет больше не найден. Вернитесь к списку.",
                     left,
                     128.0,
-                    horizon_client::hud::rgba(255, 145, 145, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
                     false,
                 );
                 return;
@@ -4266,7 +4266,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, &title, content_width),
                 left,
                 108.0,
-                horizon_client::hud::rgba(245, 247, 252, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                 true,
             );
             if let Some(error) = &self.menu.profile_error {
@@ -4276,7 +4276,7 @@ impl Loading {
                     &launcher_clip_text_to_width(atlas, error, content_width),
                     left,
                     124.0,
-                    horizon_client::hud::rgba(255, 145, 145, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
                     false,
                 );
             }
@@ -4306,7 +4306,7 @@ impl Loading {
                     &format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1),
                     left + content_width - 120.0,
                     bottom + 8.0,
-                    horizon_client::hud::rgba(125, 138, 158, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                     false,
                 );
             }
@@ -4340,7 +4340,7 @@ impl Loading {
             }
             let action = if item.enabled { "ВЫКЛ." } else { "ВКЛ." };
             for (index, label, color) in [
-                (0, action, horizon_client::hud::rgba(245, 247, 252, 255)),
+                (0, action, launcher_theme_color(horizon_theme::BLOCKS_DARK.ink)),
                 (
                     1,
                     if delete_confirm {
@@ -4363,7 +4363,7 @@ impl Loading {
                     "Повторное нажатие удалит пакет из этой сборки.",
                     left,
                     button_y - 10.0,
-                    horizon_client::hud::rgba(255, 170, 170, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
                     false,
                 );
             }
@@ -4412,7 +4412,7 @@ impl Loading {
                 horizon_client::hud::rgba(75, 94, 117, 255),
             );
             let accent = if item.problem.is_some() {
-                horizon_client::hud::rgba(220, 92, 92, 255)
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.danger)
             } else if item.enabled {
                 horizon_client::hud::rgba(75, 190, 130, 255)
             } else {
@@ -4430,7 +4430,7 @@ impl Loading {
                 &title,
                 left + 12.0,
                 y + if height < 350.0 { 17.0 } else { 20.0 },
-                horizon_client::hud::rgba(245, 247, 252, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                 true,
             );
             let status = if let Some(problem) = &item.problem {
@@ -4441,7 +4441,7 @@ impl Loading {
                     &error,
                     left + 12.0,
                     y + if height < 350.0 { 36.0 } else { 48.0 },
-                    horizon_client::hud::rgba(255, 145, 145, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
                     false,
                 );
                 "ОШИБКА"
@@ -4451,11 +4451,11 @@ impl Loading {
                 "ВЫКЛЮЧЕН"
             };
             let status_color = if item.problem.is_some() {
-                horizon_client::hud::rgba(255, 145, 145, 255)
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.danger)
             } else if item.enabled {
-                horizon_client::hud::rgba(130, 220, 170, 255)
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.success)
             } else {
-                horizon_client::hud::rgba(165, 177, 195, 255)
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.muted)
             };
             launcher_text(
                 batch,
@@ -4482,7 +4482,7 @@ impl Loading {
                     &launcher_clip_text_to_width(atlas, &detail, content_width - 24.0),
                     left + 12.0,
                     y + if height < 350.0 { 36.0 } else { 48.0 },
-                    horizon_client::hud::rgba(165, 177, 195, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                     false,
                 );
             }
@@ -4494,7 +4494,7 @@ impl Loading {
                 "Нет установленных пакетов .hmod.",
                 left + 12.0,
                 list_top + 24.0,
-                horizon_client::hud::rgba(185, 194, 208, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                 false,
             );
         }
@@ -4505,7 +4505,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, error, content_width),
                 left,
                 launcher_profile_status_y(height),
-                horizon_client::hud::rgba(255, 145, 145, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
                 false,
             );
         }
@@ -4517,7 +4517,7 @@ impl Loading {
                 &hint,
                 left + content_width - 112.0,
                 height - 104.0,
-                horizon_client::hud::rgba(125, 138, 158, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                 false,
             );
         }
@@ -4545,7 +4545,7 @@ impl Loading {
                     label,
                     x + (button_width - launcher_text_width(atlas, label)) / 2.0,
                     folder_button_y + 18.0,
-                    horizon_client::hud::rgba(255, 255, 255, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                     true,
                 );
             }
@@ -4567,7 +4567,7 @@ impl Loading {
                 folder_label,
                 left + (content_width - launcher_text_width(atlas, folder_label)) / 2.0,
                 folder_button_y + 18.0,
-                horizon_client::hud::rgba(255, 255, 255, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 true,
             );
         }
@@ -4583,7 +4583,7 @@ impl Loading {
             "СБОРКИ",
             28.0,
             42.0,
-            horizon_client::hud::rgba(245, 247, 252, 255),
+            launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
             true,
         );
         launcher_text(
@@ -4592,7 +4592,7 @@ impl Loading {
             &launcher_builds_subtitle(self.menu.profiles.len(), width),
             28.0,
             66.0,
-            horizon_client::hud::rgba(155, 166, 184, 255),
+            launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
             false,
         );
         let content_width = (width - 40.0).clamp(280.0, 560.0);
@@ -4622,7 +4622,7 @@ impl Loading {
                 content_width,
                 card_height,
                 if selected {
-                    horizon_client::hud::rgba(75, 190, 178, 255)
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.accent)
                 } else {
                     horizon_client::hud::rgba(74, 103, 135, 255)
                 },
@@ -4669,7 +4669,7 @@ impl Loading {
                 ),
                 left + 58.0,
                 y + if compact { 18.0 } else { 23.0 },
-                horizon_client::hud::rgba(245, 247, 252, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                 true,
             );
             launcher_text(
@@ -4765,7 +4765,7 @@ impl Loading {
                     ),
                     left + 16.0,
                     list_top + 58.0,
-                    horizon_client::hud::rgba(165, 177, 195, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                     false,
                 );
                 launcher_text(
@@ -4778,7 +4778,7 @@ impl Loading {
                     ),
                     left + 16.0,
                     list_top + 80.0,
-                    horizon_client::hud::rgba(135, 149, 169, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                     false,
                 );
             }
@@ -4802,7 +4802,7 @@ impl Loading {
                 thumb_y,
                 3.0,
                 thumb_height,
-                horizon_client::hud::rgba(112, 145, 180, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
             );
         }
         if self.menu.profile_name_edit.is_none()
@@ -4815,7 +4815,7 @@ impl Loading {
                 &error,
                 left,
                 launcher_build_actions_y(height) - 18.0,
-                horizon_client::hud::rgba(255, 125, 125, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
                 false,
             );
         }
@@ -4838,7 +4838,7 @@ impl Loading {
             "+",
             create_x + 13.0,
             86.0,
-            horizon_client::hud::rgba(255, 255, 255, 255),
+            launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
             true,
         );
         launcher_text(
@@ -4905,7 +4905,7 @@ impl Loading {
                 x + (action_width - text_width) / 2.0,
                 actions_y + 30.0,
                 if has_selected_profile {
-                    horizon_client::hud::rgba(255, 255, 255, 255)
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face)
                 } else {
                     horizon_client::hud::rgba(125, 132, 143, 255)
                 },
@@ -4938,7 +4938,7 @@ impl Loading {
                 dialog_y,
                 dialog_width,
                 164.0,
-                horizon_client::hud::rgba(220, 92, 92, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
             );
             launcher_text(
                 batch,
@@ -4955,7 +4955,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, profile_name, dialog_width - 28.0),
                 dialog_x + 14.0,
                 dialog_y + 54.0,
-                horizon_client::hud::rgba(245, 247, 252, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                 true,
             );
             launcher_text(
@@ -4968,7 +4968,7 @@ impl Loading {
                 ),
                 dialog_x + 14.0,
                 dialog_y + 78.0,
-                horizon_client::hud::rgba(185, 194, 208, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                 false,
             );
             launcher_text(
@@ -4981,7 +4981,7 @@ impl Loading {
                 ),
                 dialog_x + 14.0,
                 dialog_y + 98.0,
-                horizon_client::hud::rgba(185, 194, 208, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                 false,
             );
             let button_y = dialog_y + 116.0;
@@ -5000,7 +5000,7 @@ impl Loading {
                 "ОТМЕНА",
                 dialog_x + 22.0,
                 button_y + 23.0,
-                horizon_client::hud::rgba(255, 255, 255, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 true,
             );
             let delete_button_x = dialog_x + 28.0 + button_width;
@@ -5018,7 +5018,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, "УДАЛИТЬ", button_width - 16.0),
                 delete_button_x + 8.0,
                 button_y + 23.0,
-                horizon_client::hud::rgba(255, 255, 255, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 true,
             );
         }
@@ -5040,7 +5040,7 @@ impl Loading {
                 dialog_y,
                 dialog_width,
                 dialog_height,
-                horizon_client::hud::rgba(75, 190, 178, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
             );
             let heading = match self.menu.profile_name_mode {
                 ProfileNameMode::Rename => "ПЕРЕИМЕНОВАТЬ СБОРКУ",
@@ -5054,7 +5054,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, heading, dialog_width - 28.0),
                 dialog_x + 14.0,
                 dialog_y + 20.0,
-                horizon_client::hud::rgba(245, 247, 252, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                 true,
             );
             batch.fill(
@@ -5071,7 +5071,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, name, dialog_width - 40.0),
                 dialog_x + 20.0,
                 dialog_y + 53.0,
-                horizon_client::hud::rgba(255, 255, 255, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 false,
             );
             if let Some(error) = &self.menu.profile_error {
@@ -5082,7 +5082,7 @@ impl Loading {
                     &error,
                     dialog_x + 14.0,
                     dialog_y + 82.0,
-                    horizon_client::hud::rgba(255, 125, 125, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
                     false,
                 );
             } else {
@@ -5099,7 +5099,7 @@ impl Loading {
                     &hint,
                     dialog_x + 14.0,
                     dialog_y + 82.0,
-                    horizon_client::hud::rgba(155, 166, 184, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                     false,
                 );
             }
@@ -5122,7 +5122,7 @@ impl Loading {
                 "ОТМЕНА",
                 cancel_x + (button_width - launcher_text_width(atlas, "ОТМЕНА")) / 2.0,
                 button_y + 21.0,
-                horizon_client::hud::rgba(255, 255, 255, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 true,
             );
             launcher_draw_button(
@@ -5141,7 +5141,7 @@ impl Loading {
                 "СОХРАНИТЬ",
                 save_x + (button_width - launcher_text_width(atlas, "СОХРАНИТЬ")) / 2.0,
                 button_y + 21.0,
-                horizon_client::hud::rgba(255, 255, 255, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 true,
             );
         }
@@ -5154,7 +5154,7 @@ impl Loading {
                     &hint,
                     left + content_width - 112.0,
                     height - 28.0,
-                    horizon_client::hud::rgba(125, 138, 158, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                     false,
                 );
             }
@@ -5164,7 +5164,7 @@ impl Loading {
                 "Миры и настройки выбранной сборки хранятся отдельно.",
                 28.0,
                 height - 78.0,
-                horizon_client::hud::rgba(125, 138, 158, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                 false,
             );
         }
