@@ -18,9 +18,7 @@ use std::cell::RefCell;
 
 /// Read the root view's unobscured region. UIKit reports these values in points;
 /// the HUD layer converts them to its own logical coordinate space.
-pub fn safe_area_insets(
-    view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>,
-) -> [f32; 4] {
+pub fn safe_area_insets(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) -> [f32; 4] {
     let (Some(_mtm), Some(view_controller)) = (MainThreadMarker::new(), view_controller) else {
         return [0.0; 4];
     };
