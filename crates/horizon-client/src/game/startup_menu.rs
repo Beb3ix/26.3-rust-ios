@@ -27,22 +27,6 @@ enum ProfileNameMode {
     OfflineName,
 }
 
-/// Convert UIKit point insets into the launcher's logical HUD coordinates.
-/// UIKit reports points; the framebuffer is scaled by the window's native
-/// scale, then reduced by Minecraft's automatic GUI scale.
-fn launcher_safe_insets_to_gui(
-    insets_points: [f32; 4],
-    native_scale: f32,
-    gui_scale: f32,
-) -> [f32; 4] {
-    let factor = if gui_scale > 0.0 {
-        native_scale.max(0.0) / gui_scale
-    } else {
-        0.0
-    };
-    insets_points.map(|inset| (inset.max(0.0) * factor).max(0.0))
-}
-
 /// Unified Horizon visual system: deep navy surfaces with restrained blue/teal
 /// accents. Keep this renderer-only so layout and interaction logic stay intact.
 fn launcher_draw_background(batch: &mut HudBatch, atlas: &HudAtlas, width: f32, height: f32) {
@@ -5100,6 +5084,60 @@ mod tests {
     }
 
     #[test]
+    fn iphone_portrait_safe_area_keeps_launcher_content_inside_the_390pt_viewport() {
+        // iPhone 12-class portrait: 390 × 844 HUD points, with the notch and
+        // home indicator excluded from the interactive content rectangle.
+        let insets = launcher_safe_insets_to_hud([47.0, 0.0, 34.0, 0.0], 3.0, 3.0);
+        assert_eq!(insets, [47.0, 0.0, 34.0, 0.0]);
+        let width = 390.0 - insets[1] - insets[3];
+        let height = 844.0 - insets[0] - insets[2];
+        assert_eq!((width, height), (390.0, 763.0));
+
+        let bottom_limit = height - 12.0;
+        let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
+        assert!(play_y + play_height <= builds_y);
+        assert!(builds_y + launcher_home_builds_height(height) <= bottom_limit);
+
+        let profile_actions_y = launcher_build_actions_y(height);
+        let profile_rows = launcher_profile_visible_rows(height, false);
+        assert!(profile_rows >= 1);
+        let profile_last_bottom = launcher_profile_list_top(height)
+            + (profile_rows - 1) as f32 * (launcher_profile_card_height(height) + 8.0)
+            + launcher_profile_card_height(height);
+        assert!(profile_last_bottom + 8.0 <= profile_actions_y);
+        assert!(profile_actions_y + 52.0 <= bottom_limit);
+
+        let mod_folder_y = launcher_mod_folder_button_y(height);
+        let mod_rows = launcher_mod_visible_rows(height);
+        assert!(mod_rows >= 1);
+        let mod_last_bottom = launcher_mod_list_top(height)
+            + (mod_rows - 1) as f32 * (launcher_mod_row_height(height) + 8.0)
+            + launcher_mod_row_height(height);
+        assert!(mod_last_bottom + 8.0 <= mod_folder_y);
+        assert!(mod_folder_y + 26.0 <= bottom_limit);
+
+        let (_, _, _, account_button_y) = launcher_account_layout(height);
+        assert!(account_button_y + 42.0 <= bottom_limit);
+
+        let (_, game_button_y, resources_card_y, resources_button_y, card_height) =
+            launcher_settings_layout(height);
+        assert!(game_button_y + 30.0 <= resources_card_y);
+        assert!(resources_button_y + 30.0 <= bottom_limit);
+        assert!(card_height >= 68.0);
+
+        let (nav_top, nav_height, nav_gap) = launcher_sidebar_layout(height);
+        assert!(nav_top + 5.0 * nav_height + 4.0 * nav_gap <= bottom_limit);
+
+        let content_width = (width - 40.0).clamp(280.0, 560.0);
+        let (dialog_x, dialog_y, dialog_width, dialog_height, button_y, button_width) =
+            launcher_profile_name_dialog_layout(width, height, content_width);
+        assert!(dialog_x >= 8.0 && dialog_x + dialog_width <= width - 8.0);
+        assert!(dialog_y >= 0.0 && dialog_y + dialog_height <= height);
+        assert!(button_y + 32.0 <= dialog_y + dialog_height);
+        assert!(button_width >= 100.0);
+    }
+
+    #[test]
     fn home_account_chip_is_available_and_inside_header_on_supported_widths() {
         assert_eq!(launcher_home_account_chip_layout(390.0, 20.0, 350.0), None);
         for (width, expected_chip_width) in [
@@ -5307,8 +5345,8 @@ mod tests {
     #[test]
     fn iphone_reference_viewports_keep_launcher_actions_inside_the_screen() {
         // iPhone 12-class HUD coordinates after Minecraft's automatic GUI
-        // scale: portrait 1170x2532 -> 390x844; current landscape
-        // 2532x1170 -> 633x293 (Info.plist is landscape-only).
+        // scale: portrait 1170x2532 -> 390x844; landscape 2532x1170 -> 633x293.
+        // iPhone portrait and both landscape orientations are declared in Info.plist.
         for (width, height) in [(390.0_f32, 844.0_f32), (633.0_f32, 293.0_f32)] {
             let content_width = (width - 40.0).clamp(280.0, 560.0);
             let left = (width - content_width) / 2.0;
