@@ -4906,7 +4906,7 @@ impl Loading {
             &launcher_clip_text_to_width(
                 atlas,
                 &launcher_builds_subtitle(self.menu.profiles.len(), width),
-                (content_width - 116.0).max(80.0),
+                (left + content_width - 144.0).max(80.0),
             ),
             28.0,
             66.0,
