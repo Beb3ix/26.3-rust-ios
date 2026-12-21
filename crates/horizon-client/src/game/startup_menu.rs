@@ -217,6 +217,18 @@ fn launcher_text_width(atlas: &HudAtlas, text: &str) -> f32 {
     crate::ui_theme::measure_hud(atlas, crate::ui_theme::Face::PixelSemibold, 13.0, text)
 }
 
+/// Clipping must leave room for both the display face and regular Geist copy.
+fn launcher_clip_width(atlas: &HudAtlas, text: &str) -> f32 {
+    let display = crate::ui_theme::measure_hud(
+        atlas,
+        crate::ui_theme::Face::PixelSemibold,
+        13.0,
+        text,
+    );
+    let body = crate::ui_theme::measure_hud(atlas, crate::ui_theme::Face::Regular, 12.0, text);
+    display.max(body)
+}
+
 /// Raised action surface with a subtle top highlight; hitboxes remain unchanged.
 enum ResourceInstallMessage {
     Progress {
@@ -509,12 +521,12 @@ fn launcher_clip_text_to_width(atlas: &HudAtlas, value: &str, max_width: f32) ->
     if max_width <= 0.0 {
         return String::new();
     }
-    if launcher_text_width(atlas, value) <= max_width {
+    if launcher_clip_width(atlas, value) <= max_width {
         return value.to_owned();
     }
 
     let ellipsis = "…";
-    if launcher_text_width(atlas, ellipsis) > max_width {
+    if launcher_clip_width(atlas, ellipsis) > max_width {
         return String::new();
     }
 
@@ -523,7 +535,7 @@ fn launcher_clip_text_to_width(atlas: &HudAtlas, value: &str, max_width: f32) ->
         let mut candidate = clipped.clone();
         candidate.push(character);
         candidate.push_str(ellipsis);
-        if launcher_text_width(atlas, &candidate) > max_width {
+        if launcher_clip_width(atlas, &candidate) > max_width {
             break;
         }
         clipped.push(character);
