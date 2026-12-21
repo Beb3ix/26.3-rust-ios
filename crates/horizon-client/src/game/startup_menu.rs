@@ -2176,11 +2176,7 @@ impl Loading {
                 let y = self.menu.cursor.1;
                 let in_drawer = x >= drawer_left && x <= drawer_left + drawer_width;
                 let footer_top = height - 92.0;
-                if in_drawer
-                    && content_height >= 440.0
-                    && y >= footer_top
-                    && y <= height
-                {
+                if in_drawer && content_height >= 440.0 && y >= footer_top && y <= height {
                     self.menu.launcher_page = LauncherPage::Account;
                 } else if in_drawer && (nav_top..nav_top + 5.0 * row_step - row_gap).contains(&y) {
                     let index = ((y - nav_top) / row_step).floor() as usize;
