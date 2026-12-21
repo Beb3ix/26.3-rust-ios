@@ -3288,7 +3288,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, "НЕТ ВЫБРАННОЙ СБОРКИ", content_width - 32.0),
                 left + 16.0,
                 138.0,
-                horizon_client::hud::rgba(190, 198, 211, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                 true,
             );
             launcher_text(
@@ -3352,7 +3352,7 @@ impl Loading {
                     bar_y,
                     content_width,
                     5.0,
-                    horizon_client::hud::rgba(54, 54, 54, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.well),
                 );
                 batch.fill(
                     atlas,
@@ -4257,7 +4257,7 @@ impl Loading {
                 78.0,
                 content_width,
                 26.0,
-                horizon_client::hud::rgba(27, 34, 47, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.well),
             );
             launcher_text(
                 batch,
@@ -4269,7 +4269,7 @@ impl Loading {
                 ),
                 left + 10.0,
                 96.0,
-                horizon_client::hud::rgba(195, 210, 230, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                 true,
             );
             launcher_text(
@@ -4340,7 +4340,7 @@ impl Loading {
                     line,
                     left + 12.0,
                     list_top + index as f32 * line_height,
-                    horizon_client::hud::rgba(205, 214, 228, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                     false,
                 );
             }
@@ -4365,13 +4365,13 @@ impl Loading {
                 left + 2.0 * (button_width + button_gap),
             ];
             let fills = [
-                horizon_client::hud::rgba(39, 68, 105, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
                 if delete_confirm {
-                    horizon_client::hud::rgba(145, 54, 54, 255)
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.danger)
                 } else {
-                    horizon_client::hud::rgba(88, 48, 52, 255)
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.outline)
                 },
-                horizon_client::hud::rgba(42, 48, 61, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.panel),
             ];
             for index in 0..3 {
                 batch.fill(
@@ -4397,9 +4397,9 @@ impl Loading {
                     } else {
                         "УДАЛИТЬ"
                     },
-                    horizon_client::hud::rgba(255, 225, 225, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 ),
-                (2, "НАЗАД", horizon_client::hud::rgba(205, 214, 228, 255)),
+                (2, "НАЗАД", launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft)),
             ] {
                 let text_x =
                     button_x[index] + (button_width - launcher_text_width(atlas, label)) / 2.0;
@@ -4447,14 +4447,14 @@ impl Loading {
                 y,
                 content_width,
                 1.0,
-                horizon_client::hud::rgba(75, 94, 117, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.rule),
             );
             let accent = if item.problem.is_some() {
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.danger)
             } else if item.enabled {
-                horizon_client::hud::rgba(75, 190, 130, 255)
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.success)
             } else {
-                horizon_client::hud::rgba(85, 100, 122, 255)
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.muted)
             };
             batch.fill(atlas, left, y, 3.0, row_height, accent);
             let title = match &item.version {
@@ -4567,12 +4567,12 @@ impl Loading {
                 (
                     left,
                     "ИМПОРТ .HMOD",
-                    horizon_client::hud::rgba(39, 92, 75, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                 ),
                 (
                     left + half_width + 2.0,
                     "ПАПКА МОДОВ",
-                    horizon_client::hud::rgba(39, 68, 105, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
                 ),
             ] {
                 let button_width = half_width - 2.0;
@@ -4596,7 +4596,7 @@ impl Loading {
                 folder_button_y,
                 content_width,
                 26.0,
-                horizon_client::hud::rgba(39, 68, 105, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
             );
             let folder_label = "ОТКРЫТЬ ПАПКУ МОДОВ";
             launcher_text(
@@ -4661,7 +4661,7 @@ impl Loading {
                 if selected {
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.accent)
                 } else {
-                    horizon_client::hud::rgba(74, 103, 135, 255)
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.button)
                 },
             );
             let compact = height < 350.0;
@@ -4675,9 +4675,9 @@ impl Loading {
                 avatar_size,
                 avatar_size,
                 if selected {
-                    horizon_client::hud::rgba(55, 85, 58, 255)
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.raised)
                 } else {
-                    horizon_client::hud::rgba(48, 48, 48, 255)
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.well)
                 },
             );
             let initial = profile
@@ -4719,7 +4719,7 @@ impl Loading {
                 ),
                 left + 58.0,
                 y + if compact { 36.0 } else { 45.0 },
-                horizon_client::hud::rgba(139, 178, 193, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                 false,
             );
             let version_label = format!("MC {}", profile.minecraft_version);
@@ -4734,7 +4734,7 @@ impl Loading {
                 y + if compact { 27.0 } else { 36.0 },
                 version_width,
                 if compact { 16.0 } else { 20.0 },
-                horizon_client::hud::rgba(35, 57, 78, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
             );
             launcher_text(
                 batch,
@@ -4742,7 +4742,7 @@ impl Loading {
                 &version_label,
                 version_x + (version_width - launcher_text_width(atlas, &version_label)) / 2.0,
                 y + if compact { 39.0 } else { 50.0 },
-                horizon_client::hud::rgba(173, 205, 235, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                 true,
             );
             if selected {
@@ -4752,7 +4752,7 @@ impl Loading {
                     y + if compact { 4.0 } else { 12.0 },
                     72.0,
                     if compact { 18.0 } else { 24.0 },
-                    horizon_client::hud::rgba(39, 78, 47, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                 );
                 launcher_text(
                     batch,
@@ -4760,7 +4760,7 @@ impl Loading {
                     &launcher_clip_text_to_width(atlas, "ВЫБРАНА", 60.0),
                     left + content_width - 76.0,
                     y + if compact { 17.0 } else { 28.0 },
-                    horizon_client::hud::rgba(160, 224, 164, 255),
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                     true,
                 );
             }
@@ -4772,7 +4772,7 @@ impl Loading {
                 list_top,
                 content_width,
                 if height < 350.0 { 48.0 } else { 112.0 },
-                horizon_client::hud::rgba(32, 36, 44, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.panel),
             );
             batch.fill(
                 atlas,
@@ -4780,7 +4780,7 @@ impl Loading {
                 list_top,
                 3.0,
                 if height < 350.0 { 48.0 } else { 112.0 },
-                horizon_client::hud::rgba(78, 132, 190, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
             );
             launcher_text(
                 batch,
@@ -4831,7 +4831,7 @@ impl Loading {
                 track_top,
                 3.0,
                 (track_bottom - track_top).max(24.0),
-                horizon_client::hud::rgba(52, 58, 68, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.outline),
             );
             batch.fill(
                 atlas,
@@ -4945,7 +4945,7 @@ impl Loading {
                 if has_selected_profile {
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face)
                 } else {
-                    horizon_client::hud::rgba(125, 132, 143, 255)
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.muted)
                 },
                 true,
             );
@@ -4984,7 +4984,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, "УДАЛИТЬ СБОРКУ?", dialog_width - 28.0),
                 dialog_x + 14.0,
                 dialog_y + 26.0,
-                horizon_client::hud::rgba(255, 225, 225, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 true,
             );
             launcher_text(
@@ -5030,7 +5030,7 @@ impl Loading {
                 button_y,
                 button_width,
                 36.0,
-                horizon_client::hud::rgba(65, 77, 96, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.button),
             );
             launcher_text(
                 batch,
@@ -5048,7 +5048,7 @@ impl Loading {
                 button_y,
                 button_width,
                 36.0,
-                horizon_client::hud::rgba(145, 54, 60, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
             );
             launcher_text(
                 batch,
@@ -5101,7 +5101,7 @@ impl Loading {
                 dialog_y + 34.0,
                 dialog_width - 24.0,
                 30.0,
-                horizon_client::hud::rgba(39, 49, 66, 255),
+                launcher_theme_color(horizon_theme::BLOCKS_DARK.well),
             );
             launcher_text(
                 batch,
