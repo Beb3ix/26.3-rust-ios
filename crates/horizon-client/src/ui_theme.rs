@@ -571,6 +571,39 @@ mod tests {
     use super::*;
 
     #[test]
+    fn hud_mode_keeps_launcher_coordinates_and_rasterizes_geist_at_retina_scale() {
+        let atlas = HudAtlas::build(Path::new("/nonexistent/horizon-hud-test-assets")).unwrap();
+        reset_atlas();
+
+        let mut batch = HudBatch::new([2532, 1170]);
+        assert_eq!(batch.scale, 4.0);
+        assert_eq!((batch.width, batch.height), (633.0, 293.0));
+
+        let regular_width = measure_hud(&atlas, Face::Regular, 10.0, "Horizon · Сборки");
+        let medium_width = measure_hud(&atlas, Face::Medium, 11.0, "Horizon · Сборки");
+        assert!(regular_width > 0.0);
+        assert!(medium_width >= regular_width);
+
+        let mut ui = Ui::hud(&atlas, &mut batch, (0.0, 0.0));
+        assert_eq!((ui.w, ui.h), (633.0, 293.0));
+        assert_eq!(ui.density, 4.0);
+        ui.text_line(
+            Face::Medium,
+            11.0,
+            13.0,
+            16.0,
+            24.0,
+            crate::hud::rgba(245, 247, 252, 255),
+            "Horizon · Сборки",
+        );
+        ui.finish();
+
+        assert!(!batch.patches.is_empty());
+        assert!(!batch.vertices.is_empty());
+        reset_atlas();
+    }
+
+    #[test]
     fn atlas_reload_regenerates_text_and_corners_at_the_same_address() {
         let atlas = HudAtlas::build(Path::new("/nonexistent/horizon-test-assets")).unwrap();
         reset_atlas();
