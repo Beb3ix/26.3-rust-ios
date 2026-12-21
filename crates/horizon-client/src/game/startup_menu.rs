@@ -46,15 +46,22 @@ fn launcher_shade_color(hex: u32, shade: i16) -> u32 {
 /// Pixel-stone page, with the shared Blocks palette and its compact top bar.
 fn launcher_draw_background(batch: &mut HudBatch, atlas: &HudAtlas, width: f32, height: f32) {
     let theme = horizon_theme::BLOCKS_DARK;
-    batch.fill(atlas, 0.0, 0.0, width, height, launcher_theme_color(theme.page));
+    batch.fill(
+        atlas,
+        0.0,
+        0.0,
+        width,
+        height,
+        launcher_theme_color(theme.page),
+    );
 
     let tile_size = horizon_theme::TILE_TEXELS as f32 * horizon_theme::TILE_TEXEL;
     let columns = (width / tile_size).ceil() as usize;
     let rows = (height / tile_size).ceil() as usize;
     for row in 0..rows {
         for column in 0..columns {
-            let shade = horizon_theme::TILE_SHADES
-                [(column.wrapping_mul(13) + row.wrapping_mul(7)) % horizon_theme::TILE_SHADES.len()];
+            let shade = horizon_theme::TILE_SHADES[(column.wrapping_mul(13) + row.wrapping_mul(7))
+                % horizon_theme::TILE_SHADES.len()];
             if shade == 0 {
                 continue;
             }
@@ -219,12 +226,8 @@ fn launcher_text_width(atlas: &HudAtlas, text: &str) -> f32 {
 
 /// Clipping must leave room for both the display face and regular Geist copy.
 fn launcher_clip_width(atlas: &HudAtlas, text: &str) -> f32 {
-    let display = crate::ui_theme::measure_hud(
-        atlas,
-        crate::ui_theme::Face::PixelSemibold,
-        13.0,
-        text,
-    );
+    let display =
+        crate::ui_theme::measure_hud(atlas, crate::ui_theme::Face::PixelSemibold, 13.0, text);
     let body = crate::ui_theme::measure_hud(atlas, crate::ui_theme::Face::Regular, 12.0, text);
     display.max(body)
 }
@@ -358,8 +361,7 @@ fn launcher_profile_visible_rows(height: f32, has_status: bool) -> usize {
     let card_height = launcher_profile_card_height(height);
     let row_step = card_height + 8.0;
     let status_space = if has_status { 24.0 } else { 0.0 };
-    let available = (launcher_build_actions_y(height) - list_top - 8.0 - status_space)
-        .max(0.0);
+    let available = (launcher_build_actions_y(height) - list_top - 8.0 - status_space).max(0.0);
     if available < card_height {
         0
     } else {
@@ -5288,8 +5290,8 @@ mod tests {
         let actions_top = launcher_build_actions_y(height);
         let profile_rows = launcher_profile_visible_rows(height, false);
         assert_eq!(profile_rows, 1);
-        let profile_bottom = launcher_profile_list_top(height)
-            + launcher_profile_card_height(height);
+        let profile_bottom =
+            launcher_profile_list_top(height) + launcher_profile_card_height(height);
         assert!(profile_bottom + 8.0 <= actions_top);
         assert!(actions_top + 52.0 <= bottom_navigation_top - 12.0);
 
