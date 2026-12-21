@@ -240,15 +240,7 @@ fn launcher_mono_text(
     color: u32,
 ) {
     let mut ui = crate::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
-    ui.text_line(
-        crate::ui_theme::Face::Mono,
-        12.0,
-        18.0,
-        x,
-        y,
-        color,
-        text,
-    );
+    ui.text_line(crate::ui_theme::Face::Mono, 12.0, 18.0, x, y, color, text);
     ui.finish();
 }
 
