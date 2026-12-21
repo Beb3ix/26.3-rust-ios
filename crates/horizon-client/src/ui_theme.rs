@@ -76,7 +76,7 @@ pub(crate) const RADIUS: f32 = horizon_theme::RADIUS;
 pub(crate) const RADIUS_PLATE: f32 = horizon_theme::RADIUS_PLATE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum Face {
+pub enum Face {
     Regular,
     Medium,
     PixelSemibold,
@@ -122,7 +122,7 @@ struct Cached {
 }
 /// Measure Horizon text in HUD units (density 1). The caller can draw it
 /// at any GUI scale; the logical advance is independent of that scale.
-pub(crate) fn measure_hud(atlas: &HudAtlas, face: Face, size: f32, text: &str) -> f32 {
+pub fn measure_hud(atlas: &HudAtlas, face: Face, size: f32, text: &str) -> f32 {
     // Match Ui::hud: the size is in HUD units, not quarter-sized glyph pixels.
     let px = size.round();
     with_cache(atlas, |c| {
@@ -342,7 +342,7 @@ impl<'a> Ui<'a> {
     /// Draw in the launcher's existing HUD coordinate system. Unlike new(),
     /// this keeps layout values in HudBatch units and rasterizes text and
     /// corner masks at the active physical GUI scale.
-    pub(crate) fn hud(atlas: &'a HudAtlas, batch: &'a mut HudBatch, cursor: (f32, f32)) -> Self {
+    pub fn hud(atlas: &'a HudAtlas, batch: &'a mut HudBatch, cursor: (f32, f32)) -> Self {
         let scale = batch.scale;
         let (w, h) = (batch.width, batch.height);
         Self {
@@ -485,7 +485,7 @@ impl<'a> Ui<'a> {
     /// Draw a line of text in a `line`-tall box whose top is `y` (the
     /// launcher's line heights: about 1.45 × size for the interface);
     /// returns its width in dp.
-    pub(crate) fn text_line(
+    pub fn text_line(
         &mut self,
         face: Face,
         size: f32,
