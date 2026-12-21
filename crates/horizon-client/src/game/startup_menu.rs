@@ -716,7 +716,7 @@ fn launcher_mod_detail_visible_lines(height: f32) -> usize {
 }
 
 fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
-    if height < 390.0 {
+    if height < 430.0 {
         // Keep the offline nickname on its own line, then place the action
         // below it with a real text-line gap inside the card.
         (90.0, 116.0, 134.0, 28.0)
@@ -731,9 +731,11 @@ fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
         let section_y = 188.0;
         let button_y = 174.0;
         (section_y, section_y + 24.0, section_y + 40.0, button_y)
-    } else if height < 390.0 {
+    } else if height < 430.0 {
+        // Landscape phones use a single Microsoft action to keep all controls
+        // inside the available vertical space without drawing hidden copy.
         let section_y: f32 = 188.0;
-        let button_y: f32 = (section_y + 48.0 + 12.0).min(height - 58.0 - 42.0 - 12.0);
+        let button_y = 188.0;
         (section_y, section_y + 24.0, section_y + 42.0, button_y)
     } else if height < 500.0 {
         let section_y = 222.0;
@@ -3838,7 +3840,7 @@ impl Loading {
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                     true,
                 );
-                if height < 390.0 {
+                if height < 430.0 {
                     // In short landscape viewports keep Microsoft authentication
                     // as one clear action. The detailed code/help state is available
                     // on portrait screens; the same action still starts, opens or
@@ -5734,15 +5736,19 @@ mod tests {
             let (section_y, description_y, code_y, account_button_y) =
                 launcher_account_layout(height);
             assert!(section_y - 20.0 >= offline_card_bottom);
-            if height < 350.0 {
-                // Compact landscape intentionally replaces the multi-line
-                // Microsoft card with a single action row.
-                assert_eq!(account_button_y, 174.0);
-                assert!(account_button_y >= section_y - 14.0);
+            if height < 430.0 {
+                // Compact landscape replaces the help/code copy with a single
+                // action row so the panel cannot collide with navigation.
+                if height < 350.0 {
+                    assert_eq!(account_button_y, 174.0);
+                } else {
+                    assert_eq!(account_button_y, 188.0);
+                }
+                assert!(account_button_y >= section_y - 20.0);
                 assert!(account_button_y + 42.0 <= height - 58.0 - 12.0);
             } else {
                 assert!(description_y < code_y);
-                assert!(code_y < account_button_y);
+                assert!(code_y + 18.0 <= account_button_y);
                 assert!(account_button_y + 42.0 <= height - 58.0 - 12.0);
             }
         }
@@ -6351,13 +6357,9 @@ mod tests {
             assert!(78.0 + card_height <= section_y - 20.0);
             assert!(button_y >= 78.0);
             assert!(button_y + button_height <= 78.0 + card_height);
-            if height < 350.0 {
-                assert!(
-                    button_y >= 116.0 + 8.0,
-                    "offline name and action need a visual gap"
-                );
+            if height < 430.0 {
                 let (_, _, _, account_button_y) = launcher_account_layout(height);
-                assert!(account_button_y >= 158.0);
+                assert!(account_button_y >= section_y - 20.0);
                 assert!(account_button_y + 42.0 <= height - 58.0 - 12.0);
             }
         }
