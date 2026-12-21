@@ -400,18 +400,17 @@ fn launcher_profile_row_index(
 }
 
 fn launcher_mod_detail_button_y(height: f32) -> f32 {
-    if height < 500.0 {
-        height - 58.0 - 12.0 - 42.0
-    } else {
-        height - 42.0 - 12.0
-    }
+    // Detail actions share the same reserved bottom navigation area on all
+    // phone orientations, rather than moving to the physical screen edge.
+    height - 58.0 - 12.0 - 42.0
 }
 
 fn launcher_mod_folder_button_y(height: f32) -> f32 {
     if height < 500.0 {
         height - 58.0 - 6.0 - 26.0
     } else {
-        height - 38.0
+        // Reserve the bottom navigation/safe-area strip on tall iPhone screens.
+        height - 58.0 - 6.0 - 26.0
     }
 }
 
