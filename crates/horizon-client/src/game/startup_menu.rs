@@ -719,7 +719,7 @@ fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
     if height < 430.0 {
         // Keep the offline nickname on its own line, then place the action
         // below it with a real text-line gap inside the card.
-        (90.0, 116.0, 134.0, 28.0)
+        (90.0, 116.0, 140.0, 28.0)
     } else {
         (124.0, 136.0, 160.0, 34.0)
     }
@@ -4439,7 +4439,7 @@ impl Loading {
                         atlas,
                         &resource_hint,
                         left + 14.0,
-                        resources_card_y + if height >= 500.0 { 48.0 } else { 40.0 },
+                        resources_card_y + if height >= 500.0 { 48.0 } else { 44.0 },
                         launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                         false,
                     );
