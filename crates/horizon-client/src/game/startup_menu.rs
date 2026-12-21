@@ -5370,7 +5370,10 @@ mod tests {
                 launcher_offline_account_layout(height);
             let (section_y, _, _, _) = launcher_account_layout(height);
             assert!(78.0 + card_height <= section_y - 20.0);
-            assert!(button_y >= name_y + 18.0, "offline action must clear the nickname");
+            assert!(
+                button_y >= name_y + 18.0,
+                "offline action must clear the nickname"
+            );
             assert!(button_y >= 78.0);
             assert!(button_y + button_height <= 78.0 + card_height);
             if height < 352.0 {
