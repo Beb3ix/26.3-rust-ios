@@ -3524,7 +3524,6 @@ impl Loading {
                             );
                         }
                     }
-    
                 }
                 if let Some(name) = &self.menu.profile_name_edit {
                     // Keep the account-page editor identical to the profile-page
@@ -5362,7 +5361,9 @@ mod tests {
 
     #[test]
     fn offline_account_card_does_not_overlap_microsoft_section() {
-        for height in [291.0, 320.0, 349.0, 350.0, 351.0, 352.0, 375.0, 390.0, 430.0, 667.0, 844.0] {
+        for height in [
+            291.0, 320.0, 349.0, 350.0, 351.0, 352.0, 375.0, 390.0, 430.0, 667.0, 844.0,
+        ] {
             let (card_height, _, button_y, button_height) = launcher_offline_account_layout(height);
             let (section_y, _, _, _) = launcher_account_layout(height);
             assert!(78.0 + card_height <= section_y - 20.0);
@@ -5382,7 +5383,9 @@ mod tests {
 
     #[test]
     fn account_actions_stay_above_navigation_on_compact_phones() {
-        for height in [291.0, 320.0, 349.0, 350.0, 351.0, 352.0, 375.0, 390.0, 430.0] {
+        for height in [
+            291.0, 320.0, 349.0, 350.0, 351.0, 352.0, 375.0, 390.0, 430.0,
+        ] {
             let (heading_y, description_y, code_y, button_y) = launcher_account_layout(height);
             if height < 352.0 {
                 assert_eq!(button_y, 166.0);
