@@ -119,7 +119,8 @@ struct Cached {
 /// Measure Horizon text in HUD units (density 1). The caller can draw it
 /// at any GUI scale; the logical advance is independent of that scale.
 pub(crate) fn measure_hud(atlas: &HudAtlas, face: Face, size: f32, text: &str) -> f32 {
-    let px = (size * 1.0).round() / 4.0;
+    // Match Ui::hud: the size is in HUD units, not quarter-sized glyph pixels.
+    let px = size.round();
     with_cache(atlas, |c| {
         let font = c.fonts.face(face);
         let scaled = font.as_scaled(c.fonts.scale(face, px));
@@ -347,7 +348,7 @@ impl<'a> Ui<'a> {
             h,
             cursor,
             density: scale,
-            font_scale: 1.0,
+            font_scale: 4.0,
             scale,
         }
     }
