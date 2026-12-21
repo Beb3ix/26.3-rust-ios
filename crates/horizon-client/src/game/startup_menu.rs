@@ -3819,7 +3819,7 @@ impl Loading {
                         left,
                         ms_heading_y - 20.0,
                         content_width,
-                        56.0,
+                        account_button_y + 42.0 - (ms_heading_y - 20.0),
                         launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                     );
                     launcher_draw_button(
