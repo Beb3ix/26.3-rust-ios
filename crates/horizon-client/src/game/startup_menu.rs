@@ -460,7 +460,7 @@ fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
         let button_y = 166.0;
         (section_y, section_y + 24.0, section_y + 48.0, button_y)
     } else if height < 390.0 {
-        let section_y = 180.0;
+        let section_y: f32 = 180.0;
         // On slightly taller landscape screens, keep the code/help text above
         // the sign-in action and reserve the persistent bottom navigation area.
         let button_y = (section_y + 48.0 + 12.0).min(height - 58.0 - 42.0 - 12.0);
