@@ -2873,6 +2873,9 @@ impl Loading {
     fn draw_launcher_navigation(&self, batch: &mut HudBatch, atlas: &HudAtlas) {
         let width = batch.width;
         let height = batch.height;
+        let theme = horizon_theme::BLOCKS_DARK;
+        let ink = launcher_theme_color(theme.ink);
+        let muted = launcher_theme_color(theme.muted);
         // draw_menu has already translated this canvas into the safe viewport.
         let usable_height = height;
         let button_x = width - 52.0;
@@ -2884,8 +2887,8 @@ impl Loading {
             button_y,
             44.0,
             42.0,
-            horizon_client::hud::rgba(54, 75, 96, 255),
-            horizon_client::hud::rgba(25, 38, 55, 255),
+            launcher_theme_color(theme.button),
+            launcher_theme_color(theme.lip),
         );
         for line in 0..3 {
             batch.fill(
@@ -2894,7 +2897,7 @@ impl Loading {
                 button_y + 11.0 + line as f32 * 9.0,
                 20.0,
                 2.0,
-                horizon_client::hud::rgba(235, 240, 248, 255),
+                ink,
             );
         }
 
@@ -2912,11 +2915,21 @@ impl Loading {
             height,
             horizon_client::hud::rgba(0, 0, 0, 155),
         );
-        batch.fill_gradient(
+        batch.fill(
             atlas,
-            (drawer_left, 0.0, drawer_width, usable_height),
-            horizon_client::hud::rgba(28, 42, 60, 255),
-            horizon_client::hud::rgba(14, 22, 34, 255),
+            drawer_left,
+            0.0,
+            drawer_width,
+            usable_height,
+            launcher_theme_color(theme.side),
+        );
+        batch.fill(
+            atlas,
+            drawer_left + drawer_width - 2.0,
+            0.0,
+            2.0,
+            usable_height,
+            launcher_theme_color(theme.outline),
         );
         launcher_text(
             batch,
@@ -2924,7 +2937,7 @@ impl Loading {
             "HORIZON",
             drawer_left + 20.0,
             42.0,
-            horizon_client::hud::rgba(245, 247, 252, 255),
+            ink,
             true,
         );
         launcher_text(
@@ -2933,7 +2946,7 @@ impl Loading {
             "MINECRAFT RUST · 26.3",
             drawer_left + 20.0,
             64.0,
-            horizon_client::hud::rgba(145, 158, 178, 255),
+            muted,
             false,
         );
         batch.fill(
@@ -2942,7 +2955,7 @@ impl Loading {
             82.0,
             (drawer_width - 32.0).max(0.0),
             1.0,
-            horizon_client::hud::rgba(65, 77, 96, 255),
+            launcher_theme_color(theme.rule),
         );
 
         let labels = ["Главная", "Сборки", "Моды", "Аккаунт", "Настройки"];
@@ -2964,13 +2977,13 @@ impl Loading {
                     y,
                     (drawer_width - 20.0).max(0.0),
                     row_height,
-                    horizon_client::hud::rgba(75, 190, 178, 255),
+                    launcher_theme_color(theme.accent),
                 );
             }
             let marker_color = if index == selected {
-                horizon_client::hud::rgba(129, 199, 132, 255)
+                launcher_theme_color(theme.accent)
             } else {
-                horizon_client::hud::rgba(94, 108, 129, 255)
+                muted
             };
             batch.fill(
                 atlas,
@@ -2987,9 +3000,9 @@ impl Loading {
                 drawer_left + 42.0,
                 y + row_height * 0.35,
                 if index == selected {
-                    horizon_client::hud::rgba(129, 199, 132, 255)
+                    launcher_theme_color(theme.accent)
                 } else {
-                    horizon_client::hud::rgba(215, 222, 233, 255)
+                    ink
                 },
                 index == selected,
             );
@@ -3005,7 +3018,7 @@ impl Loading {
                 footer_y,
                 (drawer_width - 32.0).max(0.0),
                 1.0,
-                horizon_client::hud::rgba(65, 77, 96, 255),
+                launcher_theme_color(theme.rule),
             );
             let (account_label, account_kind) =
                 if let Some(account) = horizon_client::auth::current() {
@@ -3019,7 +3032,7 @@ impl Loading {
                 footer_y + 16.0,
                 38.0,
                 38.0,
-                horizon_client::hud::rgba(45, 68, 47, 255),
+                launcher_theme_color(theme.raised),
             );
             launcher_text(
                 batch,
@@ -3036,7 +3049,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, &account_label, drawer_width - 82.0),
                 drawer_left + 66.0,
                 footer_y + 21.0,
-                horizon_client::hud::rgba(245, 247, 252, 255),
+                ink,
                 true,
             );
             launcher_text(
@@ -3045,7 +3058,7 @@ impl Loading {
                 "ОТКРЫТЬ АККАУНТ",
                 drawer_left + 66.0,
                 footer_y + 39.0,
-                horizon_client::hud::rgba(129, 199, 132, 255),
+                launcher_theme_color(theme.accent),
                 false,
             );
             launcher_text(
@@ -3054,7 +3067,7 @@ impl Loading {
                 &launcher_clip_text_to_width(atlas, account_kind, drawer_width - 82.0),
                 drawer_left + 66.0,
                 footer_y + 53.0,
-                horizon_client::hud::rgba(145, 158, 178, 255),
+                muted,
                 false,
             );
         }
@@ -3340,10 +3353,16 @@ impl Loading {
         } else {
             "ИГРАТЬ"
         };
-        let play_color = if self.game_loading_started {
-            horizon_client::hud::rgba(39, 68, 75, 255)
+        let theme = horizon_theme::BLOCKS_DARK;
+        let play_face = if self.game_loading_started {
+            launcher_theme_color(theme.button)
         } else {
-            horizon_client::hud::rgba(45, 160, 55, 255)
+            launcher_theme_color(theme.face)
+        };
+        let play_lip = if self.game_loading_started {
+            launcher_theme_color(theme.lip)
+        } else {
+            launcher_theme_color(theme.face_lip)
         };
         launcher_draw_button(
             batch,
@@ -3352,12 +3371,8 @@ impl Loading {
             play_y,
             content_width,
             play_height,
-            if self.game_loading_started {
-                horizon_client::hud::rgba(42, 75, 86, 255)
-            } else {
-                horizon_client::hud::rgba(36, 174, 151, 255)
-            },
-            play_color,
+            play_face,
+            play_lip,
         );
         launcher_text(
             batch,
