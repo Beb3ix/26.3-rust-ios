@@ -444,11 +444,13 @@ fn launcher_mod_detail_visible_lines(height: f32) -> usize {
 
 fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
     if height < 390.0 {
-        // Compress the local-profile card so the Microsoft section can follow
-        // it without covering the offline-name action on landscape phones.
-        (82.0, 116.0, 128.0, 28.0)
+        // Keep the label, nickname and action on separate baselines while
+        // retaining the compact card's existing footprint.
+        (82.0, 114.0, 132.0, 28.0)
     } else {
-        (108.0, 132.0, 144.0, 34.0)
+        // Reserve a full text line before the edit action so the button never
+        // paints across the offline nickname on landscape and portrait phones.
+        (110.0, 128.0, 150.0, 30.0)
     }
 }
 
@@ -3197,7 +3199,7 @@ impl Loading {
                     atlas,
                     &launcher_clip_text_to_width(atlas, "ЛОКАЛЬНЫЙ ПРОФИЛЬ", content_width - 28.0),
                     left + 14.0,
-                    104.0,
+                    offline_name_y - 16.0,
                     horizon_client::hud::rgba(130, 195, 255, 255),
                     true,
                 );
@@ -5364,9 +5366,11 @@ mod tests {
         for height in [
             291.0, 320.0, 349.0, 350.0, 351.0, 352.0, 375.0, 390.0, 430.0, 667.0, 844.0,
         ] {
-            let (card_height, _, button_y, button_height) = launcher_offline_account_layout(height);
+            let (card_height, name_y, button_y, button_height) =
+                launcher_offline_account_layout(height);
             let (section_y, _, _, _) = launcher_account_layout(height);
             assert!(78.0 + card_height <= section_y - 20.0);
+            assert!(button_y >= name_y + 18.0, "offline action must clear the nickname");
             assert!(button_y >= 78.0);
             assert!(button_y + button_height <= 78.0 + card_height);
             if height < 352.0 {
