@@ -3029,7 +3029,8 @@ impl Loading {
             68.0,
             horizon_client::hud::rgba(75, 190, 178, 255),
         );
-        launcher_text(batch,
+        launcher_text(
+            batch,
             atlas,
             &launcher_clip_text_to_width(atlas, "HORIZON", content_width - 32.0),
             left + 16.0,
@@ -3037,7 +3038,8 @@ impl Loading {
             horizon_client::hud::rgba(245, 247, 252, 255),
             true,
         );
-        launcher_text(batch,
+        launcher_text(
+            batch,
             atlas,
             &launcher_clip_text_to_width(
                 atlas,
@@ -3072,7 +3074,8 @@ impl Loading {
                 if compact { 30.0 } else { 38.0 },
                 horizon_client::hud::rgba(75, 190, 178, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, &account_label, account_width - 20.0),
                 account_x + 10.0,
@@ -3081,7 +3084,8 @@ impl Loading {
                 true,
             );
             if !compact {
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     account_kind,
                     account_x + 10.0,
@@ -3123,7 +3127,8 @@ impl Loading {
                 .unwrap_or('H')
                 .to_uppercase()
                 .to_string();
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &profile_initial,
                 left + 27.0,
@@ -3131,7 +3136,8 @@ impl Loading {
                 horizon_client::hud::rgba(220, 245, 224, 255),
                 true,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, "ВЫБРАННАЯ СБОРКА", content_width - 88.0),
                 left + 68.0,
@@ -3139,7 +3145,8 @@ impl Loading {
                 horizon_client::hud::rgba(129, 199, 132, 255),
                 true,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(
                     atlas,
@@ -3152,7 +3159,8 @@ impl Loading {
                 true,
             );
             let details = format!("Версия 26.3  ·  отдельная папка профиля");
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, &details, content_width - 82.0),
                 left + 68.0,
@@ -3170,7 +3178,8 @@ impl Loading {
                 launcher_home_profile_card_height(height),
                 horizon_client::hud::rgba(75, 190, 178, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, "НЕТ ВЫБРАННОЙ СБОРКИ", content_width - 32.0),
                 left + 16.0,
@@ -3178,7 +3187,8 @@ impl Loading {
                 horizon_client::hud::rgba(190, 198, 211, 255),
                 true,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(
                     atlas,
@@ -3223,7 +3233,8 @@ impl Loading {
                 self.progress.fraction().clamp(0.0, 1.0) * 100.0
             );
             if launcher_home_progress_fits(height) {
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &progress_label,
                     left,
@@ -3250,7 +3261,8 @@ impl Loading {
             }
         } else if let Some(status) = self.menu.resource_install_status.as_deref() {
             if height >= 500.0 {
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(atlas, &status, content_width),
                     left,
@@ -3260,7 +3272,8 @@ impl Loading {
                 );
             } else if !self.game_loading_started {
                 let (play_y, _, _) = launcher_home_button_layout(height);
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(atlas, &status, content_width),
                     left,
@@ -3300,7 +3313,8 @@ impl Loading {
             },
             play_color,
         );
-        launcher_text(batch,
+        launcher_text(
+            batch,
             atlas,
             play_label,
             left + (content_width - launcher_text_width(atlas, play_label)) / 2.0,
@@ -3325,7 +3339,8 @@ impl Loading {
                 horizon_client::hud::rgba(51, 91, 91, 255),
                 horizon_client::hud::rgba(31, 59, 66, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 "УПРАВЛЕНИЕ СБОРКАМИ",
                 left + (content_width - launcher_text_width(atlas, "УПРАВЛЕНИЕ СБОРКАМИ")) / 2.0,
@@ -3335,7 +3350,8 @@ impl Loading {
             );
         }
         if height >= 500.0 {
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(
                     atlas,
@@ -3363,7 +3379,8 @@ impl Loading {
                     launcher_account_layout(height);
                 let (offline_card_height, offline_name_y, offline_button_y, offline_button_height) =
                     launcher_offline_account_layout(height);
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(atlas, "АККАУНТЫ И ПРОФИЛЬ", content_width),
                     left,
@@ -3390,7 +3407,8 @@ impl Loading {
                     offline_card_height,
                     horizon_client::hud::rgba(92, 170, 255, 255),
                 );
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(atlas, "ЛОКАЛЬНЫЙ ПРОФИЛЬ", content_width - 28.0),
                     left + 14.0,
@@ -3398,7 +3416,8 @@ impl Loading {
                     horizon_client::hud::rgba(130, 195, 255, 255),
                     true,
                 );
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(
                         atlas,
@@ -3420,7 +3439,8 @@ impl Loading {
                     horizon_client::hud::rgba(53, 105, 157, 255),
                     horizon_client::hud::rgba(35, 69, 106, 255),
                 );
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(
                         atlas,
@@ -3487,7 +3507,8 @@ impl Loading {
                             "ВОЙТИ ЧЕРЕЗ MICROSOFT"
                         }
                     };
-                    launcher_text(batch,
+                    launcher_text(
+                        batch,
                         atlas,
                         &launcher_clip_text_to_width(atlas, compact_label, content_width - 28.0),
                         left + 14.0,
@@ -3506,7 +3527,8 @@ impl Loading {
                         horizon_client::hud::rgba(75, 190, 178, 255),
                     );
                     if let Some(account) = horizon_client::auth::current() {
-                        launcher_text(batch,
+                        launcher_text(
+                            batch,
                             atlas,
                             "MICROSOFT",
                             left,
@@ -3514,7 +3536,8 @@ impl Loading {
                             horizon_client::hud::rgba(130, 195, 255, 255),
                             true,
                         );
-                        launcher_text(batch,
+                        launcher_text(
+                            batch,
                             atlas,
                             &launcher_clip_text_to_width(
                                 atlas,
@@ -3535,7 +3558,8 @@ impl Loading {
                             account_error.unwrap_or("Для серверов с online-mode=true."),
                             content_width,
                         );
-                        launcher_text(batch,
+                        launcher_text(
+                            batch,
                             atlas,
                             &hint,
                             left,
@@ -3557,7 +3581,8 @@ impl Loading {
                             horizon_client::hud::rgba(139, 66, 75, 255),
                             horizon_client::hud::rgba(91, 43, 52, 255),
                         );
-                        launcher_text(batch,
+                        launcher_text(
+                            batch,
                             atlas,
                             &launcher_clip_text_to_width(
                                 atlas,
@@ -3570,7 +3595,8 @@ impl Loading {
                             true,
                         );
                     } else {
-                        launcher_text(batch,
+                        launcher_text(
+                            batch,
                             atlas,
                             "MICROSOFT",
                             left,
@@ -3587,7 +3613,8 @@ impl Loading {
                                 .map(horizon_account::SignIn::state)
                             {
                                 Some(horizon_account::SignInState::Starting) => {
-                                    launcher_text(batch,
+                                    launcher_text(
+                                        batch,
                                         atlas,
                                         &launcher_clip_text_to_width(
                                             atlas,
@@ -3609,7 +3636,8 @@ impl Loading {
                                         horizon_client::hud::rgba(139, 66, 75, 255),
                                         horizon_client::hud::rgba(91, 43, 52, 255),
                                     );
-                                    launcher_text(batch,
+                                    launcher_text(
+                                        batch,
                                         atlas,
                                         "ОТМЕНИТЬ ВХОД",
                                         left + 14.0,
@@ -3619,7 +3647,8 @@ impl Loading {
                                     );
                                 }
                                 Some(horizon_account::SignInState::Code(code)) => {
-                                    launcher_text(batch,
+                                    launcher_text(
+                                        batch,
                                         atlas,
                                         &launcher_clip_text_to_width(
                                             atlas,
@@ -3631,7 +3660,8 @@ impl Loading {
                                         horizon_client::hud::rgba(185, 194, 208, 255),
                                         false,
                                     );
-                                    launcher_text(batch,
+                                    launcher_text(
+                                        batch,
                                         atlas,
                                         &code.user_code,
                                         left,
@@ -3649,7 +3679,8 @@ impl Loading {
                                         horizon_client::hud::rgba(49, 166, 119, 255),
                                         horizon_client::hud::rgba(31, 105, 80, 255),
                                     );
-                                    launcher_text(batch,
+                                    launcher_text(
+                                        batch,
                                         atlas,
                                         &launcher_clip_text_to_width(
                                             atlas,
@@ -3668,7 +3699,8 @@ impl Loading {
                                         .account_error
                                         .as_deref()
                                         .unwrap_or("Войти для серверов с online-mode=true.");
-                                    launcher_text(batch,
+                                    launcher_text(
+                                        batch,
                                         atlas,
                                         &launcher_clip_text_to_width(atlas, hint, content_width),
                                         left,
@@ -3690,7 +3722,8 @@ impl Loading {
                                         horizon_client::hud::rgba(49, 166, 119, 255),
                                         horizon_client::hud::rgba(31, 105, 80, 255),
                                     );
-                                    launcher_text(batch,
+                                    launcher_text(
+                                        batch,
                                         atlas,
                                         &launcher_clip_text_to_width(
                                             atlas,
@@ -3707,7 +3740,8 @@ impl Loading {
                         }
                         #[cfg(not(target_os = "ios"))]
                         {
-                            launcher_text(batch,
+                            launcher_text(
+                                batch,
                                 atlas,
                                 &launcher_clip_text_to_width(
                                     atlas,
@@ -3745,7 +3779,8 @@ impl Loading {
                         dialog_height,
                         horizon_client::hud::rgba(75, 190, 178, 255),
                     );
-                    launcher_text(batch,
+                    launcher_text(
+                        batch,
                         atlas,
                         "ИЗМЕНИТЬ ОФЛАЙН-НИК",
                         dialog_x + 14.0,
@@ -3762,7 +3797,8 @@ impl Loading {
                         30.0,
                         horizon_client::hud::rgba(92, 170, 255, 255),
                     );
-                    launcher_text(batch,
+                    launcher_text(
+                        batch,
                         atlas,
                         &launcher_clip_text_to_width(atlas, name, dialog_width - 40.0),
                         dialog_x + 20.0,
@@ -3772,7 +3808,8 @@ impl Loading {
                     );
                     if let Some(error) = &self.menu.profile_error {
                         let error = launcher_clip_text_to_width(atlas, error, dialog_width - 28.0);
-                        launcher_text(batch,
+                        launcher_text(
+                            batch,
                             atlas,
                             &error,
                             dialog_x + 14.0,
@@ -3781,7 +3818,8 @@ impl Loading {
                             false,
                         );
                     } else {
-                        launcher_text(batch,
+                        launcher_text(
+                            batch,
                             atlas,
                             "1–16 символов",
                             dialog_x + 14.0,
@@ -3803,7 +3841,8 @@ impl Loading {
                         horizon_client::hud::rgba(83, 100, 124, 255),
                         horizon_client::hud::rgba(48, 61, 80, 255),
                     );
-                    launcher_text(batch,
+                    launcher_text(
+                        batch,
                         atlas,
                         "ОТМЕНА",
                         cancel_x + (button_width - launcher_text_width(atlas, "ОТМЕНА")) / 2.0,
@@ -3821,7 +3860,8 @@ impl Loading {
                         horizon_client::hud::rgba(49, 166, 119, 255),
                         horizon_client::hud::rgba(31, 105, 80, 255),
                     );
-                    launcher_text(batch,
+                    launcher_text(
+                        batch,
                         atlas,
                         "СОХРАНИТЬ",
                         save_x + (button_width - launcher_text_width(atlas, "СОХРАНИТЬ")) / 2.0,
@@ -3834,7 +3874,8 @@ impl Loading {
             LauncherPage::Settings => {
                 let (game_card_y, game_button_y, resources_card_y, resources_button_y, card_height) =
                     launcher_settings_layout(height);
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(atlas, "НАСТРОЙКИ HORIZON", content_width),
                     left,
@@ -3842,7 +3883,8 @@ impl Loading {
                     horizon_client::hud::rgba(245, 247, 252, 255),
                     true,
                 );
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(
                         atlas,
@@ -3866,7 +3908,8 @@ impl Loading {
                     card_height,
                     horizon_client::hud::rgba(92, 170, 255, 255),
                 );
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(atlas, "НАСТРОЙКИ ИГРЫ", content_width - 28.0),
                     left + 14.0,
@@ -3875,7 +3918,8 @@ impl Loading {
                     true,
                 );
                 if (350.0..500.0).contains(&height) {
-                    launcher_text(batch,
+                    launcher_text(
+                        batch,
                         atlas,
                         &launcher_clip_text_to_width(
                             atlas,
@@ -3919,7 +3963,8 @@ impl Loading {
                             color,
                             horizon_client::hud::rgba(35, 69, 106, 255),
                         );
-                        launcher_text(batch,
+                        launcher_text(
+                            batch,
                             atlas,
                             &launcher_clip_text_to_width(atlas, label, tile_width - 12.0),
                             x + 6.0,
@@ -3938,7 +3983,8 @@ impl Loading {
                         horizon_client::hud::rgba(41, 79, 111, 255),
                         horizon_client::hud::rgba(29, 55, 79, 255),
                     );
-                    launcher_text(batch,
+                    launcher_text(
+                        batch,
                         atlas,
                         "ВСЕ НАСТРОЙКИ MINECRAFT",
                         left + 22.0,
@@ -3957,7 +4003,8 @@ impl Loading {
                         horizon_client::hud::rgba(53, 105, 157, 255),
                         horizon_client::hud::rgba(35, 69, 106, 255),
                     );
-                    launcher_text(batch,
+                    launcher_text(
+                        batch,
                         atlas,
                         "ОТКРЫТЬ НАСТРОЙКИ MINECRAFT",
                         left + 22.0,
@@ -3976,7 +4023,8 @@ impl Loading {
                     if height >= 500.0 { 82.0 } else { card_height },
                     horizon_client::hud::rgba(75, 190, 178, 255),
                 );
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(
                         atlas,
@@ -3997,7 +4045,8 @@ impl Loading {
                     content_width - 28.0,
                 );
                 if height >= 350.0 {
-                    launcher_text(batch,
+                    launcher_text(
+                        batch,
                         atlas,
                         &resource_hint,
                         left + 14.0,
@@ -4016,7 +4065,8 @@ impl Loading {
                     horizon_client::hud::rgba(44, 153, 125, 255),
                     horizon_client::hud::rgba(29, 94, 82, 255),
                 );
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(atlas, "УСТАНОВИТЬ РЕСУРСЫ", content_width - 44.0),
                     left + 22.0,
@@ -4027,7 +4077,8 @@ impl Loading {
                 if height >= 500.0 {
                     if let Some(status) = &self.menu.resource_install_status {
                         let status = launcher_clip_text_to_width(atlas, status, content_width);
-                        launcher_text(batch,
+                        launcher_text(
+                            batch,
                             atlas,
                             &status,
                             left,
@@ -4048,7 +4099,8 @@ impl Loading {
         let content_width = (width - 40.0).clamp(280.0, 560.0);
         let left = (width - content_width) / 2.0;
         launcher_draw_background(batch, atlas, width, height);
-        launcher_text(batch,
+        launcher_text(
+            batch,
             atlas,
             "МОДЫ",
             left,
@@ -4067,7 +4119,8 @@ impl Loading {
             self.menu.local_mods.len(),
             enabled_mods
         );
-        launcher_text(batch,
+        launcher_text(
+            batch,
             atlas,
             &mod_summary,
             left,
@@ -4081,7 +4134,8 @@ impl Loading {
             .as_ref()
             .and_then(|id| self.menu.profiles.iter().find(|profile| &profile.id == id))
         else {
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 "Сначала выберите или создайте сборку.",
                 left,
@@ -4100,7 +4154,8 @@ impl Loading {
                 26.0,
                 horizon_client::hud::rgba(27, 34, 47, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(
                     atlas,
@@ -4112,7 +4167,8 @@ impl Loading {
                 horizon_client::hud::rgba(195, 210, 230, 255),
                 true,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 "Нажмите на пакет, чтобы проверить разрешения и состояние.",
                 left,
@@ -4128,7 +4184,8 @@ impl Loading {
                 .iter()
                 .find(|item| item.id.as_deref() == Some(id))
             else {
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     "Пакет больше не найден. Вернитесь к списку.",
                     left,
@@ -4143,7 +4200,8 @@ impl Loading {
                 item.title,
                 item.version.as_deref().unwrap_or("версия не указана")
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, &title, content_width),
                 left,
@@ -4152,7 +4210,8 @@ impl Loading {
                 true,
             );
             if let Some(error) = &self.menu.profile_error {
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(atlas, error, content_width),
                     left,
@@ -4181,7 +4240,8 @@ impl Loading {
                 );
             }
             if lines.len() > visible.max(1) {
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1),
                     left + content_width - 120.0,
@@ -4237,7 +4297,8 @@ impl Loading {
                 launcher_text(batch,atlas, label, text_x, button_y + 25.0, color, true);
             }
             if delete_confirm {
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     "Повторное нажатие удалит пакет из этой сборки.",
                     left,
@@ -4303,7 +4364,8 @@ impl Loading {
                 None => item.title.clone(),
             };
             let title = launcher_clip_text_to_width(atlas, &title, content_width - 112.0);
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &title,
                 left + 12.0,
@@ -4313,7 +4375,8 @@ impl Loading {
             );
             let status = if let Some(problem) = &item.problem {
                 let error = launcher_clip_text_to_width(atlas, problem, content_width - 112.0);
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &error,
                     left + 12.0,
@@ -4334,7 +4397,8 @@ impl Loading {
             } else {
                 horizon_client::hud::rgba(165, 177, 195, 255)
             };
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 status,
                 left + content_width - 88.0,
@@ -4352,7 +4416,8 @@ impl Loading {
                         item.capabilities.len()
                     )
                 };
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(atlas, &detail, content_width - 24.0),
                     left + 12.0,
@@ -4363,7 +4428,8 @@ impl Loading {
             }
         }
         if self.menu.local_mods.is_empty() {
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 "Нет установленных пакетов .hmod.",
                 left + 12.0,
@@ -4373,7 +4439,8 @@ impl Loading {
             );
         }
         if let Some(error) = &self.menu.profile_error {
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, error, content_width),
                 left,
@@ -4384,7 +4451,8 @@ impl Loading {
         }
         if self.menu.profile_error.is_none() && self.menu.local_mods.len() > visible.max(1) {
             let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &hint,
                 left + content_width - 112.0,
@@ -4411,7 +4479,8 @@ impl Loading {
             ] {
                 let button_width = half_width - 2.0;
                 batch.fill(atlas, x, folder_button_y, button_width, 26.0, color);
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     label,
                     x + (button_width - launcher_text_width(atlas, label)) / 2.0,
@@ -4432,7 +4501,8 @@ impl Loading {
                 horizon_client::hud::rgba(39, 68, 105, 255),
             );
             let folder_label = "ОТКРЫТЬ ПАПКУ МОДОВ";
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 folder_label,
                 left + (content_width - launcher_text_width(atlas, folder_label)) / 2.0,
@@ -4447,7 +4517,8 @@ impl Loading {
         let width = batch.width;
         let height = batch.height;
         launcher_draw_background(batch, atlas, width, height);
-        launcher_text(batch,
+        launcher_text(
+            batch,
             atlas,
             "СБОРКИ",
             28.0,
@@ -4455,7 +4526,8 @@ impl Loading {
             horizon_client::hud::rgba(245, 247, 252, 255),
             true,
         );
-        launcher_text(batch,
+        launcher_text(
+            batch,
             atlas,
             &launcher_builds_subtitle(self.menu.profiles.len(), width),
             28.0,
@@ -4518,7 +4590,8 @@ impl Loading {
                 .unwrap_or('M')
                 .to_uppercase()
                 .to_string();
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &initial,
                 avatar_x + if compact { 10.0 } else { 13.0 },
@@ -4526,7 +4599,8 @@ impl Loading {
                 horizon_client::hud::rgba(225, 235, 248, 255),
                 true,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(
                     atlas,
@@ -4538,7 +4612,8 @@ impl Loading {
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(
                     atlas,
@@ -4564,7 +4639,8 @@ impl Loading {
                 if compact { 16.0 } else { 20.0 },
                 horizon_client::hud::rgba(35, 57, 78, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &version_label,
                 version_x + (version_width - launcher_text_width(atlas, &version_label)) / 2.0,
@@ -4581,7 +4657,8 @@ impl Loading {
                     if compact { 18.0 } else { 24.0 },
                     horizon_client::hud::rgba(39, 78, 47, 255),
                 );
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(atlas, "ВЫБРАНА", 60.0),
                     left + content_width - 76.0,
@@ -4608,7 +4685,8 @@ impl Loading {
                 if height < 350.0 { 48.0 } else { 112.0 },
                 horizon_client::hud::rgba(78, 132, 190, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, "СБОРОК ПОКА НЕТ", content_width - 32.0),
                 left + 16.0,
@@ -4617,7 +4695,8 @@ impl Loading {
                 true,
             );
             if height >= 350.0 {
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(
                         atlas,
@@ -4629,7 +4708,8 @@ impl Loading {
                     horizon_client::hud::rgba(165, 177, 195, 255),
                     false,
                 );
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &launcher_clip_text_to_width(
                         atlas,
@@ -4669,7 +4749,8 @@ impl Loading {
             && let Some(error) = &self.menu.profile_error
         {
             let error = launcher_clip_text_to_width(atlas, error, content_width);
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &error,
                 left,
@@ -4691,7 +4772,8 @@ impl Loading {
             horizon_client::hud::rgba(39, 169, 145, 255),
             horizon_client::hud::rgba(27, 105, 103, 255),
         );
-        launcher_text(batch,
+        launcher_text(
+            batch,
             atlas,
             "+",
             create_x + 13.0,
@@ -4699,7 +4781,8 @@ impl Loading {
             horizon_client::hud::rgba(255, 255, 255, 255),
             true,
         );
-        launcher_text(batch,
+        launcher_text(
+            batch,
             atlas,
             if width < 360.0 {
                 "НОВАЯ"
@@ -4755,7 +4838,8 @@ impl Loading {
             };
             launcher_draw_button(batch, atlas, x, actions_y, action_width, 52.0, top, bottom);
             let text_width = launcher_text_width(atlas, label);
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 label,
                 x + (action_width - text_width) / 2.0,
@@ -4796,7 +4880,8 @@ impl Loading {
                 164.0,
                 horizon_client::hud::rgba(220, 92, 92, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, "УДАЛИТЬ СБОРКУ?", dialog_width - 28.0),
                 dialog_x + 14.0,
@@ -4804,7 +4889,8 @@ impl Loading {
                 horizon_client::hud::rgba(255, 225, 225, 255),
                 true,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, profile_name, dialog_width - 28.0),
                 dialog_x + 14.0,
@@ -4812,7 +4898,8 @@ impl Loading {
                 horizon_client::hud::rgba(245, 247, 252, 255),
                 true,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(
                     atlas,
@@ -4824,7 +4911,8 @@ impl Loading {
                 horizon_client::hud::rgba(185, 194, 208, 255),
                 false,
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(
                     atlas,
@@ -4846,7 +4934,8 @@ impl Loading {
                 36.0,
                 horizon_client::hud::rgba(65, 77, 96, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 "ОТМЕНА",
                 dialog_x + 22.0,
@@ -4863,7 +4952,8 @@ impl Loading {
                 36.0,
                 horizon_client::hud::rgba(145, 54, 60, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, "УДАЛИТЬ", button_width - 16.0),
                 delete_button_x + 8.0,
@@ -4898,7 +4988,8 @@ impl Loading {
                 ProfileNameMode::Duplicate => "КОПИЯ СБОРКИ",
                 ProfileNameMode::OfflineName => "ИЗМЕНИТЬ ОФЛАЙН-НИК",
             };
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, heading, dialog_width - 28.0),
                 dialog_x + 14.0,
@@ -4914,7 +5005,8 @@ impl Loading {
                 30.0,
                 horizon_client::hud::rgba(39, 49, 66, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 &launcher_clip_text_to_width(atlas, name, dialog_width - 40.0),
                 dialog_x + 20.0,
@@ -4924,7 +5016,8 @@ impl Loading {
             );
             if let Some(error) = &self.menu.profile_error {
                 let error = launcher_clip_text_to_width(atlas, error, dialog_width - 28.0);
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &error,
                     dialog_x + 14.0,
@@ -4940,7 +5033,8 @@ impl Loading {
                 } else {
                     format!("{count}/{limit} символов")
                 };
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &hint,
                     dialog_x + 14.0,
@@ -4962,7 +5056,8 @@ impl Loading {
                 horizon_client::hud::rgba(83, 100, 124, 255),
                 horizon_client::hud::rgba(48, 61, 80, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 "ОТМЕНА",
                 cancel_x + (button_width - launcher_text_width(atlas, "ОТМЕНА")) / 2.0,
@@ -4980,7 +5075,8 @@ impl Loading {
                 horizon_client::hud::rgba(49, 166, 119, 255),
                 horizon_client::hud::rgba(31, 105, 80, 255),
             );
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 "СОХРАНИТЬ",
                 save_x + (button_width - launcher_text_width(atlas, "СОХРАНИТЬ")) / 2.0,
@@ -4992,7 +5088,8 @@ impl Loading {
         if height >= 500.0 {
             if self.menu.profiles.len() > visible.max(1) {
                 let hint = format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1);
-                launcher_text(batch,
+                launcher_text(
+                    batch,
                     atlas,
                     &hint,
                     left + content_width - 112.0,
@@ -5001,7 +5098,8 @@ impl Loading {
                     false,
                 );
             }
-            launcher_text(batch,
+            launcher_text(
+                batch,
                 atlas,
                 "Миры и настройки выбранной сборки хранятся отдельно.",
                 28.0,
