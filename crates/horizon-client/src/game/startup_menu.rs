@@ -356,6 +356,11 @@ fn launcher_build_action_index(x: f32, left: f32, content_width: f32) -> Option<
     })
 }
 
+/// Keep Builds status copy above the bottom action bar, inside its reserved row.
+fn launcher_profile_status_y(height: f32) -> f32 {
+    launcher_build_actions_y(height) - 24.0
+}
+
 fn launcher_profile_visible_rows(height: f32, has_status: bool) -> usize {
     let list_top = launcher_profile_list_top(height);
     let card_height = launcher_profile_card_height(height);
@@ -4499,7 +4504,7 @@ impl Loading {
                 atlas,
                 &launcher_clip_text_to_width(atlas, error, content_width),
                 left,
-                height - 104.0,
+                launcher_profile_status_y(height),
                 horizon_client::hud::rgba(255, 145, 145, 255),
                 false,
             );
@@ -4604,7 +4609,7 @@ impl Loading {
             .profiles
             .iter()
             .skip(scroll)
-            .take(visible.max(1))
+            .take(visible)
             .enumerate()
         {
             let y = list_top + index as f32 * (card_height + card_gap);
@@ -5265,6 +5270,26 @@ mod tests {
         assert!(dialog_y >= 0.0 && dialog_y + dialog_height <= height);
         assert!(button_y + 32.0 <= dialog_y + dialog_height);
         assert!(button_width >= 100.0);
+    }
+
+    #[test]
+    fn compact_build_status_uses_reserved_space_above_action_bar() {
+        for height in [277.25_f32, 280.0, 291.0, 320.0, 375.0, 390.0, 844.0] {
+            let actions_y = launcher_build_actions_y(height);
+            let status_y = launcher_profile_status_y(height);
+            assert!(status_y >= launcher_profile_list_top(height));
+            assert!(status_y + 18.0 <= actions_y - 6.0);
+
+            let visible = launcher_profile_visible_rows(height, true);
+            if visible > 0 {
+                let last_bottom = launcher_profile_list_top(height)
+                    + (visible - 1) as f32
+                        * (launcher_profile_card_height(height) + 8.0)
+                    + launcher_profile_card_height(height);
+                assert!(last_bottom + 8.0 <= status_y);
+            }
+        }
+        assert_eq!(launcher_profile_visible_rows(277.25, true), 0);
     }
 
     #[test]
