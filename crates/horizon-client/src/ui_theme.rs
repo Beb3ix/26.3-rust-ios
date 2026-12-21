@@ -588,7 +588,7 @@ mod tests {
         let mut ui = Ui::hud(&atlas, &mut batch, (0.0, 0.0));
         assert_eq!((ui.w, ui.h), (633.0, 293.0));
         assert_eq!(ui.density, 4.0);
-        ui.text_line(
+        let drawn_width = ui.text_line(
             Face::Medium,
             11.0,
             13.0,
@@ -596,6 +596,10 @@ mod tests {
             24.0,
             crate::hud::rgba(245, 247, 252, 255),
             "Horizon · Сборки",
+        );
+        assert!(
+            (drawn_width - medium_width).abs() < 0.01,
+            "text layout width must match the Retina HUD renderer"
         );
         ui.finish();
 
