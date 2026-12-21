@@ -230,6 +230,28 @@ fn launcher_text(
     ui.finish();
 }
 
+/// Draw verification codes and machine-readable values in Geist Mono.
+fn launcher_mono_text(
+    batch: &mut HudBatch,
+    atlas: &HudAtlas,
+    text: &str,
+    x: f32,
+    y: f32,
+    color: u32,
+) {
+    let mut ui = crate::ui_theme::Ui::hud(atlas, batch, (0.0, 0.0));
+    ui.text_line(
+        crate::ui_theme::Face::Mono,
+        12.0,
+        18.0,
+        x,
+        y,
+        color,
+        text,
+    );
+    ui.finish();
+}
+
 /// The width used for headings, buttons and navigation labels.
 fn launcher_text_width(atlas: &HudAtlas, text: &str) -> f32 {
     crate::ui_theme::measure_hud(atlas, crate::ui_theme::Face::PixelSemibold, 13.0, text)
@@ -3729,14 +3751,13 @@ impl Loading {
                                         launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                                         false,
                                     );
-                                    launcher_text(
+                                    launcher_mono_text(
                                         batch,
                                         atlas,
                                         &code.user_code,
                                         left,
                                         ms_code_y,
                                         launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
-                                        true,
                                     );
                                     launcher_draw_button(
                                         batch,
