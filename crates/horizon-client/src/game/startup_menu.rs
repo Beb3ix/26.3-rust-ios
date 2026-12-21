@@ -5056,7 +5056,63 @@ mod tests {
                     + row_height;
                 assert!(last_row_bottom + 8.0 <= folder_y);
             }
-            assert!(folder_y + 26.0 <= height - 58.0 - 6.0);
+            if height < 500.0 {
+                // Compact landscape reserves the persistent bottom navigation.
+                assert!(folder_y + 26.0 <= height - 58.0 - 6.0);
+            } else {
+                // Tall portrait uses the drawer, not the bottom navigation bar.
+                assert!(folder_y + 26.0 <= height - 12.0);
+            }
+        }
+    }
+
+    #[test]
+    fn iphone_reference_viewports_keep_launcher_actions_inside_the_screen() {
+        // iPhone 12-class logical sizes: portrait, plus the app's current
+        // landscape-only orientation from packaging/ios/Info.plist.
+        for (width, height) in [(390.0_f32, 844.0_f32), (844.0_f32, 390.0_f32)] {
+            let content_width = (width - 40.0).clamp(280.0, 560.0);
+            let left = (width - content_width) / 2.0;
+            assert!(left >= 0.0);
+            assert!(left + content_width <= width);
+
+            let (play_y, play_height, builds_y) = launcher_home_button_layout(height);
+            assert!(play_y >= 112.0 + launcher_home_profile_card_height(height));
+            assert!(play_y + play_height <= builds_y);
+            let builds_bottom = builds_y + launcher_home_builds_height(height);
+            let bottom_limit = if height < 500.0 { height - 70.0 } else { height - 12.0 };
+            assert!(builds_bottom <= bottom_limit);
+
+            let profile_actions_y = launcher_build_actions_y(height);
+            assert!(profile_actions_y + 52.0 <= bottom_limit);
+            let profile_rows = launcher_profile_visible_rows(height, false);
+            let profile_last_bottom = launcher_profile_list_top(height)
+                + (profile_rows - 1) as f32 * (launcher_profile_card_height(height) + 8.0)
+                + launcher_profile_card_height(height);
+            assert!(profile_last_bottom + 8.0 <= profile_actions_y);
+
+            let mod_folder_y = launcher_mod_folder_button_y(height);
+            let mod_rows = launcher_mod_visible_rows(height);
+            let mod_last_bottom = launcher_mod_list_top(height)
+                + (mod_rows - 1) as f32 * (launcher_mod_row_height(height) + 8.0)
+                + launcher_mod_row_height(height);
+            assert!(mod_last_bottom + 8.0 <= mod_folder_y);
+            assert!(mod_folder_y + 26.0 <= bottom_limit);
+
+            let (_, _, _, account_button_y) = launcher_account_layout(height);
+            assert!(account_button_y + 42.0 <= bottom_limit);
+
+            let drawer_width = (width * 0.72).clamp(220.0, 280.0).min(width - 48.0);
+            assert!(drawer_width >= 220.0);
+            let (nav_top, nav_height, nav_gap) = launcher_sidebar_layout(height);
+            assert!(nav_top + 5.0 * nav_height + 4.0 * nav_gap <= height - 12.0);
+
+            let (x, y, dialog_width, dialog_height, button_y, button_width) =
+                launcher_profile_name_dialog_layout(width, height, content_width);
+            assert!(x >= 8.0 && x + dialog_width <= width - 8.0);
+            assert!(y >= 0.0 && y + dialog_height <= height);
+            assert!(button_y + 32.0 <= y + dialog_height);
+            assert!(button_width >= 100.0);
         }
     }
 
