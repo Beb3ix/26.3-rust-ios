@@ -401,6 +401,15 @@ fn launcher_home_builds_height(height: f32) -> f32 {
     if height < 500.0 { 42.0 } else { 48.0 }
 }
 
+fn launcher_home_account_chip_vertical_layout(compact: bool) -> (f32, f32, f32, Option<f32>) {
+    if compact {
+        (42.0, 30.0, 48.0, None)
+    } else {
+        // Two 18-unit lines plus a 2-unit gap fit inside the 48-unit card.
+        (38.0, 48.0, 43.0, Some(63.0))
+    }
+}
+
 fn launcher_home_account_chip_layout(
     width: f32,
     left: f32,
@@ -3396,7 +3405,7 @@ impl Loading {
                 content_width - 32.0,
             ),
             left + 16.0,
-            76.0,
+            70.0,
             launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
             false,
         );
@@ -3414,13 +3423,15 @@ impl Loading {
             launcher_home_account_chip_layout(width, left, content_width)
         {
             let compact = account_width < 140.0;
+            let (chip_y, chip_height, account_name_y, account_kind_y) =
+                launcher_home_account_chip_vertical_layout(compact);
             launcher_draw_card(
                 batch,
                 atlas,
                 account_x,
-                if compact { 42.0 } else { 38.0 },
+                chip_y,
                 account_width,
-                if compact { 30.0 } else { 38.0 },
+                chip_height,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
             );
             launcher_text(
@@ -3428,17 +3439,17 @@ impl Loading {
                 atlas,
                 &launcher_clip_text_to_width(atlas, &account_label, account_width - 20.0),
                 account_x + 10.0,
-                if compact { 61.0 } else { 53.0 },
+                account_name_y,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                 true,
             );
-            if !compact {
+            if let Some(account_kind_y) = account_kind_y {
                 launcher_text(
                     batch,
                     atlas,
                     account_kind,
                     account_x + 10.0,
-                    68.0,
+                    account_kind_y,
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                     false,
                 );
@@ -3520,7 +3531,7 @@ impl Loading {
                     atlas,
                     &profile_initial,
                     left + 27.0,
-                    153.0,
+                    launcher_button_label_y(126.0, 42.0),
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                     true,
                 );
@@ -5803,6 +5814,20 @@ mod tests {
             assert!(pair[0] + 18.0 <= pair[1]);
         }
         assert!(line_tops[2] + 18.0 <= 92.0);
+    }
+
+    #[test]
+    fn home_account_chip_lines_fit_inside_both_chip_variants() {
+        for compact in [true, false] {
+            let (card_y, card_height, name_y, kind_y) =
+                launcher_home_account_chip_vertical_layout(compact);
+            assert!(name_y >= card_y);
+            assert!(name_y + 18.0 <= card_y + card_height);
+            if let Some(kind_y) = kind_y {
+                assert!(name_y + 18.0 <= kind_y);
+                assert!(kind_y + 18.0 <= card_y + card_height);
+            }
+        }
     }
 
     #[test]
