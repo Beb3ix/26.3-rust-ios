@@ -666,6 +666,15 @@ fn launcher_clip_text_to_width(atlas: &HudAtlas, value: &str, max_width: f32) ->
     clipped
 }
 
+fn launcher_profile_row_text_layout(row_y: f32, compact: bool) -> (f32, f32) {
+    if compact {
+        // Keep both 18-unit lines in the 48-unit landscape card.
+        (row_y + 5.0, row_y + 25.0)
+    } else {
+        (row_y + 23.0, row_y + 45.0)
+    }
+}
+
 fn launcher_profile_row_index(
     y: f32,
     height: f32,
@@ -695,14 +704,17 @@ fn launcher_mod_folder_button_y(height: f32) -> f32 {
     height - 58.0 - 6.0 - 26.0
 }
 
-fn launcher_mod_list_top(height: f32) -> f32 {
-    if height < 300.0 {
-        130.0
-    } else if height < 350.0 {
-        134.0
+fn launcher_mod_header_layout(height: f32) -> (f32, f32, f32, f32) {
+    if height < 350.0 {
+        // Compact landscape keeps the profile strip small enough for one mod row.
+        (84.0, 22.0, 86.0, 108.0)
     } else {
-        140.0
+        (88.0, 26.0, 92.0, 116.0)
     }
+}
+
+fn launcher_mod_list_top(height: f32) -> f32 {
+    if height < 350.0 { 130.0 } else { 152.0 }
 }
 
 fn launcher_mod_row_height(height: f32) -> f32 {
@@ -4545,12 +4557,14 @@ impl Loading {
             return;
         };
         if self.menu.pending_mod_toggle.is_none() {
+            let (header_y, header_height, profile_label_y, hint_y) =
+                launcher_mod_header_layout(height);
             batch.fill(
                 atlas,
                 left,
-                78.0,
+                header_y,
                 content_width,
-                26.0,
+                header_height,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.well),
             );
             launcher_text(
@@ -4562,7 +4576,7 @@ impl Loading {
                     content_width - 20.0,
                 ),
                 left + 10.0,
-                96.0,
+                profile_label_y,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                 true,
             );
@@ -4571,7 +4585,7 @@ impl Loading {
                 atlas,
                 "Нажмите на пакет, чтобы проверить разрешения и состояние.",
                 left,
-                118.0,
+                hint_y,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                 false,
             );
@@ -4846,7 +4860,7 @@ impl Loading {
                 atlas,
                 "Нет установленных пакетов .hmod.",
                 left + 12.0,
-                list_top + 24.0,
+                launcher_button_label_y(list_top, row_height),
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.ink_soft),
                 false,
             );
@@ -5022,10 +5036,11 @@ impl Loading {
                 atlas,
                 &initial,
                 avatar_x + if compact { 10.0 } else { 13.0 },
-                avatar_y + if compact { 19.0 } else { 24.0 },
+                launcher_button_label_y(avatar_y, avatar_size),
                 horizon_client::hud::rgba(225, 235, 248, 255),
                 true,
             );
+            let (name_y, summary_y) = launcher_profile_row_text_layout(y, compact);
             launcher_text(
                 batch,
                 atlas,
@@ -5035,7 +5050,7 @@ impl Loading {
                     (content_width - 58.0 - if selected { 88.0 } else { 12.0 }).max(24.0),
                 ),
                 left + 58.0,
-                y + if compact { 18.0 } else { 23.0 },
+                name_y,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                 true,
             );
@@ -5048,17 +5063,19 @@ impl Loading {
                     (content_width - 70.0 - if selected { 84.0 } else { 12.0 }).max(24.0),
                 ),
                 left + 58.0,
-                y + if compact { 36.0 } else { 45.0 },
+                summary_y,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                 false,
             );
             if selected {
+                let badge_y = y + if compact { 4.0 } else { 12.0 };
+                let badge_height = if compact { 18.0 } else { 24.0 };
                 batch.fill(
                     atlas,
                     left + content_width - 82.0,
-                    y + if compact { 4.0 } else { 12.0 },
+                    badge_y,
                     72.0,
-                    if compact { 18.0 } else { 24.0 },
+                    badge_height,
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                 );
                 launcher_text(
@@ -5066,7 +5083,7 @@ impl Loading {
                     atlas,
                     &launcher_clip_text_to_width(atlas, "ВЫБРАНА", 60.0),
                     left + content_width - 76.0,
-                    y + if compact { 17.0 } else { 28.0 },
+                    launcher_button_label_y(badge_y, badge_height),
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                     true,
                 );
@@ -5094,7 +5111,11 @@ impl Loading {
                 atlas,
                 &launcher_clip_text_to_width(atlas, "СБОРОК ПОКА НЕТ", content_width - 32.0),
                 left + 16.0,
-                list_top + if height < 350.0 { 28.0 } else { 30.0 },
+                if height < 350.0 {
+                    launcher_button_label_y(list_top, 48.0)
+                } else {
+                    list_top + 30.0
+                },
                 horizon_client::hud::rgba(240, 244, 250, 255),
                 true,
             );
@@ -5831,6 +5852,43 @@ mod tests {
     }
 
     #[test]
+    fn compact_profile_rows_keep_avatar_name_summary_and_badge_inside_cards() {
+        for (height, card_height, avatar_size, badge_height) in [
+            (291.0_f32, 48.0_f32, 28.0_f32, 18.0_f32),
+            (763.0, 64.0, 36.0, 24.0),
+        ] {
+            let compact = height < 350.0;
+            let row_y = 112.0;
+            let (name_y, summary_y) = launcher_profile_row_text_layout(row_y, compact);
+            assert!(name_y >= row_y);
+            assert!(name_y + 18.0 <= summary_y);
+            assert!(summary_y + 18.0 <= row_y + card_height);
+            let avatar_y = row_y + (card_height - avatar_size) / 2.0;
+            let initial_y = launcher_button_label_y(avatar_y, avatar_size);
+            assert!(initial_y >= avatar_y);
+            assert!(initial_y + 18.0 <= avatar_y + avatar_size);
+            let badge_y = row_y + if compact { 4.0 } else { 12.0 };
+            let badge_label_y = launcher_button_label_y(badge_y, badge_height);
+            assert!(badge_label_y >= badge_y);
+            assert!(badge_label_y + 18.0 <= badge_y + badge_height);
+        }
+    }
+
+    #[test]
+    fn mods_header_profile_hint_and_first_row_do_not_overlap() {
+        for height in [277.25_f32, 291.0, 320.0, 375.0, 763.0] {
+            let (card_y, card_height, label_y, hint_y) = launcher_mod_header_layout(height);
+            assert!(84.0 <= card_y, "counter text must finish before the profile strip");
+            assert!(label_y >= card_y);
+            assert!(label_y + 18.0 <= card_y + card_height);
+            assert!(hint_y >= label_y + 18.0);
+            assert!(hint_y + 18.0 <= launcher_mod_list_top(height));
+            let list_bottom = launcher_mod_list_top(height) + launcher_mod_row_height(height);
+            assert!(list_bottom + 8.0 <= launcher_mod_folder_button_y(height));
+        }
+    }
+
+    #[test]
     fn block_button_label_line_boxes_are_centered_inside_every_button_size() {
         for height in [26.0_f32, 28.0, 30.0, 32.0, 38.0, 42.0, 52.0, 58.0] {
             let top = 100.0;
@@ -6233,7 +6291,8 @@ mod tests {
             let mod_folder_button_y = launcher_mod_folder_button_y(height);
             let visible_mod_rows = launcher_mod_visible_rows(height);
             assert!(visible_mod_rows >= 1);
-            let last_mod_row_bottom = 140.0 + (visible_mod_rows - 1) as f32 * 80.0 + 72.0;
+            let last_mod_row_bottom =
+                launcher_mod_list_top(height) + (visible_mod_rows - 1) as f32 * 80.0 + 72.0;
             assert!(last_mod_row_bottom + 8.0 <= mod_folder_button_y);
             assert!(
                 mod_folder_button_y + 26.0 <= navigation_top - 6.0,
