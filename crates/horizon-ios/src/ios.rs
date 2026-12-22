@@ -40,7 +40,7 @@ pub fn force_game_landscape() {
     let Some(_mtm) = MainThreadMarker::new() else {
         return;
     };
-    let device = UIDevice::currentDevice();
+    let device = UIDevice::currentDevice(_mtm);
     // UIInterfaceOrientationLandscapeRight is 4. NSNumber is required by KVC's object setter.
     let orientation = NSNumber::numberWithInteger(4);
     let key = NSString::from_str("orientation");
