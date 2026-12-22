@@ -16,6 +16,13 @@ pub enum DocumentPickerResult {
 #[cfg(target_os = "ios")]
 mod ios;
 
+/// Ask iOS to rotate the game interface to landscape. The launcher remains portrait until
+/// the Minecraft runtime takes over the app event loop.
+pub fn force_game_landscape() {
+    #[cfg(target_os = "ios")]
+    ios::force_game_landscape();
+}
+
 /// Open a link (https://, or `shareddocuments://` for a folder in the Files app). False when it
 /// couldn't be asked.
 pub fn open_url(url: &str) -> bool {
