@@ -1,115 +1,113 @@
-<p align="center">
-  <img src="docs/media/brand/icon-1024.png" alt="Horizon Launcher iOS" width="128">
-</p>
-
-<h1 align="center">Horizon Launcher iOS</h1>
+# 26.3-rust-ios — Minecraft Java 26.3 (Horizon) на iOS
 
 <p align="center">
-  A native Rust-based Minecraft launcher for iPhone and iPad.
+  <img src="docs/media/brand/icon-1024.png" alt="26.3-rust-ios" width="128">
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Minecraft-26.3-5D9C3F" alt="Minecraft 26.3">
-  <img src="https://img.shields.io/badge/platform-iOS%2015%2B-2A2470" alt="iOS 15 or later">
+  <img src="https://img.shields.io/badge/Minecraft-Java%2026.3-5D9C3F" alt="Minecraft Java 26.3">
+  <img src="https://img.shields.io/badge/iOS-15%2B-2A2470" alt="iOS 15 or later">
+  <img src="https://img.shields.io/badge/Rust-native-orange" alt="Native Rust">
   <a href="https://github.com/Beb3ix/26.3-rust-ios/actions/workflows/ios-build.yml"><img src="https://github.com/Beb3ix/26.3-rust-ios/actions/workflows/ios-build.yml/badge.svg?branch=main" alt="iOS IPA build"></a>
 </p>
 
-**Horizon Launcher iOS** is an independent launcher project maintained by [Beb3ix](https://github.com/Beb3ix). It brings the Rust-based Horizon Minecraft client to iOS with a mobile-first launcher, per-build profiles, offline and Microsoft account options, mod-package management, and touch controls.
+**26.3-rust-ios** — независимый порт клиентской части [Horizon](https://github.com/horizon-rust/horizon), написанный на Rust и адаптированный для запуска **Minecraft: Java Edition 26.3** на iPhone и iPad. Клиент собирается как нативное iOS-приложение и не требует запуска Java VM или JIT-компилятора. Проект рассчитан на устройства arm64 с поддержкой Metal и предоставляет собственный интерфейс лаунчера и сенсорное управление.
 
-The launcher currently targets **Minecraft 26.3 only**. Support for other game versions is not included in this release.
+> Это независимый проект сообщества, не являющийся официальным продуктом Minecraft, Mojang, Microsoft или Horizon. Minecraft и игровые ресурсы не входят в состав приложения: используйте только ресурсы, на которые у вас есть законное право.
 
-> This is an independent community project. It is not an official Minecraft, Mojang, Microsoft, or Horizon project and is not endorsed by those organizations or the upstream Horizon maintainers.
->
-> Minecraft is not included. You must use game resources that you are legally entitled to use.
+## Возможности
 
-## Features
+- **Нативная сборка для iOS:** Rust-клиент для iPhone и iPad (arm64).
+- **Metal:** поддержка устройств с графическим API Metal.
+- **Сенсорное управление:** экранные игровые контролы и обработка мультитач-ввода.
+- **Ориентация экрана:** iOS-приложение поддерживает портретную и альбомную ориентацию.
+- **Профили сборок:** отдельные конфигурации и данные для выбранных сборок.
+- **Офлайн-профиль:** локальное имя игрока без обязательного входа в Microsoft.
+- **Microsoft Account:** дополнительная авторизация для серверов с online-mode.
+- **Ресурсы по запросу:** загрузка ресурсов Minecraft 26.3 после выбора сборки и нажатия Play.
+- **Управление мод-пакетами:** импорт и управление пакетами \`.hmod\` в профиле.
+- **GitHub Actions:** автоматические проверки Rust и сборка неподписанного IPA.
 
-- Native iOS launcher interface with portrait and landscape layouts.
-- Separate build profiles and per-profile game data.
-- Offline profile with an editable player name.
-- Optional Microsoft sign-in for online-mode servers.
-- On-demand Minecraft 26.3 resource installation; the launcher opens before resources are downloaded.
-- Resource archive validation, resumable downloads where supported, and safe extraction.
-- `.hmod` package import, inspection, enable/disable and removal for the selected profile.
-- Touch controls and controller support in the game client.
-- Automated Rust, launcher regression and iOS build workflows.
+Сейчас поддерживается только **Minecraft Java Edition 26.3**. Поддержка других версий не заявлена.
 
-## Requirements
+## Установка
 
-- iPhone or iPad with iOS 15 or later (arm64).
-- A supported sideloading tool and signing method. The CI-generated IPA is not signed for App Store distribution.
-- Internet access for the initial game-resource download and Microsoft sign-in.
-- Sufficient free storage for the resource archive (approximately 895 MB) and its extracted files.
+### 1. Получение IPA через GitHub Actions
 
-Device compatibility, performance and game behavior can vary. A successful CI build is not a substitute for testing on a physical device.
+1. Откройте раздел [GitHub Actions](https://github.com/Beb3ix/26.3-rust-ios/actions/workflows/ios-build.yml).
+2. Выберите успешный запуск workflow **iOS IPA build** для нужной версии кода.
+3. Откройте страницу запуска и найдите раздел **Artifacts**.
+4. Скачайте архив \`Horizon-Launcher-iOS-unsigned-IPA\` и распакуйте его.
+5. Получите файл \`Horizon-Launcher-iOS.ipa\`.
 
-## Installation
+Артефакты Actions хранятся ограниченное время — workflow задаёт срок 14 дней. Для обычной установки используйте IPA из [GitHub Releases](https://github.com/Beb3ix/26.3-rust-ios/releases), если опубликован соответствующий релиз.
 
-1. Open the [Releases page](https://github.com/Beb3ix/26.3-rust-ios/releases).
-2. Download `Horizon-Launcher-iOS.ipa` from the release assets.
-3. Sign the IPA with your own supported sideloading method and install it.
-4. Launch Horizon Launcher and create or select a build.
+### 2. Подпись и установка
 
-The IPA is unsigned for App Store distribution. Do not expect it to install without signing.
+IPA из CI **не подписан для распространения через App Store**. Перед установкой выберите совместимый с вашей версией iOS способ:
 
-## First launch and game resources
+- **Feather:** импортируйте IPA и подпишите его доступным сертификатом.
+- **ESign:** импортируйте IPA, выберите сертификат и выполните подпись и установку.
+- **TrollStore:** используйте только если ваша версия iOS и устройство входят в список поддерживаемых TrollStore; доступность зависит от версии системы.
 
-The launcher does not bundle Minecraft game resources. It can start and display its interface without them.
+Для Feather и ESign потребуется собственный действующий сертификат или другой поддерживаемый ими способ подписи. Не устанавливайте сертификаты из неизвестных источников. После подписи установите приложение и откройте **Horizon Launcher iOS**.
 
-1. Open **Builds** and create a build, or select the existing build.
-2. Return to **Home** and press **Play**.
-3. The launcher downloads and installs the pinned Minecraft 26.3 resource archive on demand.
-4. Wait for download and extraction to finish, then launch the game.
+### 3. Загрузка игровых ресурсов
 
-The initial download is approximately 895 MB and extraction requires additional free storage. The installer validates the archive and extracted resource layout before marking installation complete. If a download is interrupted, press **Play** again to retry or resume when the server supports range requests. You can also use **Settings → Install Minecraft 26.3 resources**.
+Ресурсы Minecraft не включены в IPA. Лаунчер может открыться без предварительной загрузки игровых файлов.
 
-Worlds, settings and mods are stored in the selected build's profile directory. Back up important worlds before reinstalling or removing the app.
+1. Откройте раздел **Builds**.
+2. Создайте сборку или выберите существующую.
+3. Вернитесь на **Home** и нажмите **Play**.
+4. Дождитесь загрузки и установки ресурсов Minecraft 26.3.
 
-## Accounts and multiplayer
+Первичная загрузка составляет примерно **895 МБ**; для распаковки потребуется дополнительное свободное место. Загрузчик проверяет архив и его содержимое перед завершением установки. Если загрузка прервалась, повторно нажмите **Play** — загрузка может продолжиться с места остановки, если сервер поддерживает HTTP Range. Установку также можно запустить через **Settings → Install Minecraft 26.3 resources**.
 
-- **Offline profile:** edit the local player name for single-player and offline-mode servers.
-- **Microsoft account:** optional sign-in for servers that require authenticated online-mode accounts.
-- A Microsoft sign-in flow may require the project’s configured application ID and a valid Microsoft account.
+## Сборка из исходного кода
 
-LAN discovery may be limited by iOS networking permissions. If a world is not discovered automatically, use Direct Connect with its address.
+Для локальной сборки потребуется macOS с установленными Xcode и iOS SDK, а также стабильный Rust toolchain.
 
-## Mods
+\`\`\`bash
+rustup target add aarch64-apple-ios
 
-The launcher can import and manage `.hmod` packages in the currently selected build. Packages are validated before import; duplicate IDs and conflicting destination files are rejected rather than overwritten.
+cargo build --release --locked \\
+  --target aarch64-apple-ios \\
+  -p horizon-client \\
+  --bin horizon-client \\
+  --no-default-features \\
+  --features audio
+\`\`\`
 
-This does not mean that every Java Edition mod is supported. iOS does not provide unrestricted JIT execution, so code mods that require a JVM/JIT are outside the scope of this launcher. Check the package's compatibility before installing it.
+Команда компилирует arm64-клиент. Для получения IPA дополнительно нужны упаковка приложения, \`Info.plist\`, иконки и подготовка пакета. Эталонная последовательность CI находится в [\`.github/workflows/ios-build.yml\`](.github/workflows/ios-build.yml).
 
-## Building from source
+GitHub Actions выполняет проверки, собирает клиент для \`aarch64-apple-ios\`, упаковывает **unsigned IPA** и загружает его как артефакт workflow. Успешная CI-сборка подтверждает компиляцию и упаковку, но сама по себе не подтверждает установку, производительность или полноценную работу на физическом iPhone.
 
-The project is a Rust workspace. The iOS workflow is defined in [`.github/workflows/ios-build.yml`](.github/workflows/ios-build.yml).
+## Системные требования
 
-The workflow:
-- installs the stable Rust toolchain and `aarch64-apple-ios` target;
-- runs the launcher, account, profile, resource-installer, downloader and mod-discovery tests;
-- builds the iOS arm64 client;
-- packages an unsigned IPA and uploads it as a GitHub Actions artifact.
+- **Устройства:** iPhone или iPad с архитектурой arm64 и поддержкой Metal.
+- **Минимальная ОС:** iOS 15.0.
+- **Интернет:** необходим для первоначальной загрузки ресурсов; также используется для Microsoft sign-in.
+- **Свободное место:** не менее размера архива ресурсов (около 895 МБ) плюс место для распаковки, миров и пользовательских данных.
+- **Подпись:** для установки IPA потребуется совместимый метод sideloading и подпись, кроме случаев использования поддерживаемого TrollStore.
 
-To build locally, use a macOS environment with Xcode and the iOS SDK installed, then follow the repository workflow for the exact target and feature flags. The CI artifact is temporary; published release assets are the stable download location.
+Совместимость и производительность зависят от конкретного устройства и версии iOS. Перед публикацией релиза необходимо отдельно проверять установку и игровой процесс на физическом устройстве.
 
-## Project structure
+## Ограничения
 
-- `crates/horizon-client` — client, launcher UI, profiles, resource installer and mod management.
-- `crates/horizon-ios` — iOS platform integration.
-- `crates/horizon-client-input` — input handling and touch controls.
-- `packaging/ios` — iOS application metadata.
-- `docs/` — platform notes, design references and project documentation.
-- `.github/workflows/` — automated checks and IPA packaging.
+- В текущей версии доступна только Minecraft 26.3.
+- Игровые ресурсы не распространяются вместе с приложением.
+- Не все Java-моды совместимы с iOS. Моды, которым необходима JVM/JIT-компиляция, не поддерживаются этим нативным клиентом.
+- Автоматическое обнаружение LAN-миров может быть ограничено сетевыми разрешениями iOS; при необходимости используйте Direct Connect.
+- Не публикуйте логи, данные аккаунта, токены Microsoft, игровые миры и другие приватные файлы.
 
-## Privacy and troubleshooting
+## Структура проекта
 
-Game resources, worlds, settings, profile data and logs are stored locally in the app's data container. Treat logs and account data as private; do not publish them in issues or commits.
-
-If the launcher cannot install resources:
-- check the network connection and available storage;
-- return to **Home** and press **Play** again;
-- verify that the selected build has a writable profile directory.
-
-If the app fails to start or behaves unexpectedly, include the iOS version, device model, launcher build number and a sanitized log when reporting the issue. Never share Microsoft tokens, account credentials or private world files.
+- \`crates/horizon-client\` — клиент игры, интерфейс лаунчера, профили и загрузчик ресурсов.
+- \`crates/horizon-ios\` — интеграция с UIKit и системными возможностями iOS.
+- \`crates/horizon-client-input\` — обработка ввода и сенсорное управление.
+- \`packaging/ios\` — метаданные iOS-приложения.
+- \`docs/\` — документация и заметки по платформе.
+- \`.github/workflows/\` — автоматические проверки и сборка IPA.
 
 ## TAD Project
 
@@ -117,11 +115,11 @@ If the app fails to start or behaves unexpectedly, include the iOS version, devi
   <img src="docs/media/tad-project-logo.svg" alt="TAD Project — The Axioma Dev Project" width="420">
 </p>
 
-**The Axioma Dev Project** is the umbrella identity for the independent development work and creative projects maintained by Beb3ix.
+**The Axioma Dev Project** — объединяющее название независимых разработок и творческих проектов, которые ведёт Beb3ix.
 
-### TAD participants
+### Участники TAD
 
-- [@Beb3ix](https://t.me/Beb3ix) — project lead
+- [@Beb3ix](https://t.me/Beb3ix) — руководитель проекта
 - [@Cassreed](https://t.me/Cassreed)
 - [@Rinakuro](https://t.me/Rinakuro)
 - [@Ketayashi](https://t.me/Ketayashi)
@@ -137,8 +135,8 @@ If the app fails to start or behaves unexpectedly, include the iOS version, devi
 - [@Yominoshi](https://t.me/Yominoshi)
 - [@Nisamori](https://t.me/Nisamori)
 
-## Credits and licensing
+## Оригинальный проект и лицензия
 
-Horizon Launcher iOS is based on the open-source [Horizon](https://github.com/horizon-rust/horizon) codebase. Upstream authors and third-party components retain their applicable copyrights and license terms.
+Проект основан на исходном коде [Horizon](https://github.com/horizon-rust/horizon). Авторы оригинального проекта и сторонних компонентов сохраняют соответствующие авторские права и условия лицензирования.
 
-This repository includes its [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). Review those files before redistributing source or binaries.
+Этот репозиторий распространяется на условиях лицензии **MIT** — см. [LICENSE](LICENSE) и [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Перед распространением исходного кода или бинарных сборок ознакомьтесь с этими файлами.
