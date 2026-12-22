@@ -15740,7 +15740,11 @@ impl ApplicationHandler for App {
         };
         match step {
             Step::Waiting => {}
-            Step::Ready(game) => *self = App::Ready(game),
+            Step::Ready(game) => {
+                #[cfg(target_os = "ios")]
+                horizon_ios::force_game_landscape();
+                *self = App::Ready(game);
+            },
             Step::Done => event_loop.exit(),
             Step::Failed(e) => {
                 if let App::Loading(loading) = self {
