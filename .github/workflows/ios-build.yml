@@ -61,7 +61,7 @@ jobs:
         run: cargo test --locked -p horizon-client --no-default-features --lib launcher::tests
 
       - name: Run instance profile tests
-        run: cargo test --locked -p horizon-client --no-default-features --lib profiles::tests
+        run: cargo test --locked -p horizon-client --no-default-features --lib profiles::tests -- --test-threads=1
 
       - name: Run runtime resource installer tests
         run: cargo test --locked -p horizon-client --no-default-features --lib runtime_archive::tests
