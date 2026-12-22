@@ -1,7 +1,7 @@
 name: iOS IPA build
 
-# Full Apple-target builds are expensive. Run them manually for release candidates
-# or high-impact changes; ordinary Rust/UI iterations use the focused regression workflows.
+# Build the native iOS IPA on the active development branch and main.
+# Release publication remains an explicit workflow_dispatch action.
 on:
   push:
     branches:
@@ -118,23 +118,26 @@ jobs:
           set -euo pipefail
           tag="v${RELEASE_VERSION}"
           cat > release-notes.md <<'NOTES'
-          ## Horizon Launcher iOS
+          ## Horizon Launcher iOS 0.1.0
 
-          First public iOS build of the independent Horizon Launcher iOS project.
+          First public release of the Horizon Launcher iOS application.
 
-          ### What's included
-          - iOS arm64 client build targeting iOS 15 and later.
-          - Custom Bedrock-style touch controls: floating movement joystick, touch look, tap-to-use/place and hold-to-break.
-          - On-screen jump, sneak and sprint controls, plus hotbar and touch navigation.
-          - Touch-control settings for sensitivity, button scale, opacity and haptics.
-          - Controller support retained alongside touch input.
-          - Automated touch-input and account tests in the iOS build pipeline.
-          - App identity, icon, project branding and developer credits.
+          ### Included
+          - Native Rust-based iOS launcher for Minecraft 26.3.
+          - Horizon Blocks interface with portrait and landscape layouts.
+          - Separate build profiles and offline player-name editing.
+          - Optional Microsoft sign-in for authenticated online-mode servers.
+          - On-demand Minecraft 26.3 resource download and validated extraction.
+          - Per-profile .hmod package import and management.
+          - Touch controls and controller support in the game client.
 
           ### Installation
-          Download `Horizon-Launcher-iOS.ipa` below. This IPA is **unsigned for App Store distribution**; sign it with your own supported sideloading method and certificate before installing.
+          Download `Horizon-Launcher-iOS.ipa` below and sign it with your own supported sideloading method and certificate. The IPA is unsigned for App Store distribution.
 
-          ### Important
-          The CI build and IPA packaging succeeded. Installation and runtime behavior have not yet been verified on a physical iPhone. You must provide your own legally obtained Minecraft: Java Edition resources and Microsoft account for authenticated online-mode servers.
+          ### Requirements and limitations
+          - iOS 15 or later on a supported arm64 iPhone or iPad.
+          - Minecraft game resources are not bundled; the launcher downloads the pinned 26.3 resource archive after the player requests installation or Play.
+          - Minecraft 26.3 is the only supported game version in this release.
+          - CI confirms compilation and IPA packaging. Physical-device installation, performance and end-to-end gameplay have not yet been verified across supported devices.
           NOTES
           gh release create "$tag" "Horizon-Launcher-iOS.ipa" --title "Horizon Launcher iOS $RELEASE_VERSION" --notes-file release-notes.md --target "$GITHUB_SHA"
