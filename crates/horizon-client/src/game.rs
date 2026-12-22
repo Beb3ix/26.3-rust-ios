@@ -15742,7 +15742,9 @@ impl ApplicationHandler for App {
             Step::Waiting => {}
             Step::Ready(game) => {
                 #[cfg(target_os = "ios")]
-                horizon_ios::force_game_landscape();
+                horizon_ios::force_game_landscape(
+                    game.window.as_ref().and_then(ui_view_controller),
+                );
                 *self = App::Ready(game);
             }
             Step::Done => event_loop.exit(),
