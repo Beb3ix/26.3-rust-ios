@@ -5,8 +5,7 @@ on:
   push:
     branches:
       - main
-      - ios-touch-controls
-      - ci-rust-checks
+      - fix/ios-offline-name-dialog
   workflow_dispatch:
 
 permissions:
