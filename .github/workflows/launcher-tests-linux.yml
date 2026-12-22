@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - main
-      - launcher-redesign
-      - fix/launcher-resource-installer-race
       - fix/ios-offline-name-dialog
     paths:
       - "Cargo.toml"
