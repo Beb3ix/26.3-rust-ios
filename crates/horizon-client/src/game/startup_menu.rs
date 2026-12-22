@@ -6395,7 +6395,9 @@ mod tests {
 
     #[test]
     fn account_actions_stay_above_navigation_on_compact_phones() {
-        for height in [291.0, 320.0, 349.0, 375.0, 390.0, 420.0, 430.0, 499.0, 500.0] {
+        for height in [
+            291.0, 320.0, 349.0, 375.0, 390.0, 420.0, 430.0, 499.0, 500.0,
+        ] {
             let (heading_y, description_y, code_y, button_y) = launcher_account_layout(height);
             if height < 430.0 {
                 // Compact landscape omits the multi-line instructions and
