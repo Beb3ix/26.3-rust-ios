@@ -721,6 +721,15 @@ fn launcher_mod_row_height(height: f32) -> f32 {
     if height < 350.0 { 48.0 } else { 72.0 }
 }
 
+fn launcher_mod_row_text_layout(row_y: f32, compact: bool) -> (f32, f32) {
+    if compact {
+        // Two 18-unit lines in a 48-unit landscape card, with a 2-unit gap.
+        (row_y + 5.0, row_y + 25.0)
+    } else {
+        (row_y + 20.0, row_y + 48.0)
+    }
+}
+
 fn launcher_mod_visible_rows(height: f32) -> usize {
     // Compact landscape has room for exactly one readable mod card. The
     // generic capacity formula can otherwise count a partial second row.
@@ -4643,11 +4652,19 @@ impl Loading {
             let list_top = 142.0;
             let line_height = 18.0;
             let button_y = launcher_mod_detail_button_y(height);
-            let bottom = button_y - 24.0;
-            let visible = launcher_mod_detail_visible_lines(height);
+            let delete_confirm = self.menu.pending_mod_delete.as_deref() == Some(id);
+            let capacity = launcher_mod_detail_visible_lines(height);
+            let scroll_hint_needed = !delete_confirm && capacity >= 2 && lines.len() > capacity;
+            let visible = if delete_confirm && capacity < 2 {
+                0
+            } else if delete_confirm || scroll_hint_needed {
+                capacity.saturating_sub(1)
+            } else {
+                capacity.max(1)
+            };
             let max_scroll = lines.len().saturating_sub(visible.max(1));
             let scroll = self.menu.mod_details_scroll.min(max_scroll);
-            for (index, line) in lines.iter().skip(scroll).take(visible.max(1)).enumerate() {
+            for (index, line) in lines.iter().skip(scroll).take(visible).enumerate() {
                 launcher_text(
                     batch,
                     atlas,
@@ -4658,21 +4675,29 @@ impl Loading {
                     false,
                 );
             }
-            if lines.len() > visible.max(1) {
+            if delete_confirm {
+                launcher_text(
+                    batch,
+                    atlas,
+                    "Повторное нажатие удалит пакет из этой сборки.",
+                    left,
+                    button_y - 20.0,
+                    launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
+                    false,
+                );
+            } else if scroll_hint_needed {
                 launcher_text(
                     batch,
                     atlas,
                     &format!("Прокрутка: {}/{}", scroll + 1, max_scroll + 1),
                     left + content_width - 120.0,
-                    bottom + 8.0,
+                    button_y - 20.0,
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                     false,
                 );
             }
-            let button_y = launcher_mod_detail_button_y(height);
             let button_gap = 8.0;
             let button_width = (content_width - 2.0 * button_gap) / 3.0;
-            let delete_confirm = self.menu.pending_mod_delete.as_deref() == Some(id);
             let button_x = [
                 left,
                 left + button_width + button_gap,
@@ -4801,7 +4826,7 @@ impl Loading {
                 atlas,
                 &title,
                 left + 12.0,
-                y + if height < 350.0 { 17.0 } else { 20.0 },
+                launcher_mod_row_text_layout(y, height < 350.0).0,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.ink),
                 true,
             );
@@ -4812,7 +4837,7 @@ impl Loading {
                     atlas,
                     &error,
                     left + 12.0,
-                    y + if height < 350.0 { 36.0 } else { 48.0 },
+                    launcher_mod_row_text_layout(y, height < 350.0).1,
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.danger),
                     false,
                 );
@@ -4834,7 +4859,7 @@ impl Loading {
                 atlas,
                 status,
                 left + content_width - 88.0,
-                y + if height < 350.0 { 17.0 } else { 20.0 },
+                launcher_mod_row_text_layout(y, height < 350.0).0,
                 status_color,
                 true,
             );
@@ -4853,7 +4878,7 @@ impl Loading {
                     atlas,
                     &launcher_clip_text_to_width(atlas, &detail, content_width - 24.0),
                     left + 12.0,
-                    y + if height < 350.0 { 36.0 } else { 48.0 },
+                    launcher_mod_row_text_layout(y, height < 350.0).1,
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                     false,
                 );
@@ -4888,7 +4913,7 @@ impl Loading {
                 atlas,
                 &hint,
                 left + content_width - 112.0,
-                height - 104.0,
+                height - 112.0,
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.muted),
                 false,
             );
@@ -5876,6 +5901,17 @@ mod tests {
             let badge_label_y = launcher_button_label_y(badge_y, badge_height);
             assert!(badge_label_y >= badge_y);
             assert!(badge_label_y + 18.0 <= badge_y + badge_height);
+        }
+    }
+
+    #[test]
+    fn compact_mod_row_title_status_and_detail_fit_inside_card() {
+        for (height, row_height) in [(277.25_f32, 48.0_f32), (763.0, 72.0)] {
+            let compact = height < 350.0;
+            let (title_y, detail_y) = launcher_mod_row_text_layout(140.0, compact);
+            assert!(title_y >= 140.0);
+            assert!(title_y + 18.0 <= detail_y);
+            assert!(detail_y + 18.0 <= 140.0 + row_height);
         }
     }
 
