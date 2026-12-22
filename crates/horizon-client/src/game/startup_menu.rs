@@ -4257,7 +4257,7 @@ impl Loading {
                         atlas,
                         &launcher_clip_text_to_width(atlas, name, dialog_width - 40.0),
                         dialog_x + 20.0,
-                        dialog_y + 53.0,
+                        launcher_button_label_y(dialog_y + 34.0, 30.0),
                         launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                         false,
                     );
@@ -5495,7 +5495,7 @@ impl Loading {
                 atlas,
                 &launcher_clip_text_to_width(atlas, name, dialog_width - 40.0),
                 dialog_x + 20.0,
-                dialog_y + 53.0,
+                launcher_button_label_y(dialog_y + 34.0, 30.0),
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.on_face),
                 false,
             );
