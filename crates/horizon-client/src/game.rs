@@ -15744,7 +15744,7 @@ impl ApplicationHandler for App {
                 #[cfg(target_os = "ios")]
                 horizon_ios::force_game_landscape();
                 *self = App::Ready(game);
-            },
+            }
             Step::Done => event_loop.exit(),
             Step::Failed(e) => {
                 if let App::Loading(loading) = self {
