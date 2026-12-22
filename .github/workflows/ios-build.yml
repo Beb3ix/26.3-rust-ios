@@ -5,6 +5,7 @@ name: iOS IPA build
 on:
   push:
     branches:
+      - main
       - fix/ios-offline-name-dialog
   workflow_dispatch:
     inputs:
