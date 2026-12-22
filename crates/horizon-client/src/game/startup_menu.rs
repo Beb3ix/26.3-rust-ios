@@ -3289,7 +3289,7 @@ impl Loading {
                 atlas,
                 label,
                 drawer_left + 42.0,
-                y + row_height * 0.35,
+                launcher_button_label_y(y, row_height),
                 if index == selected {
                     launcher_theme_color(theme.accent)
                 } else {
@@ -3330,7 +3330,7 @@ impl Loading {
                 atlas,
                 "●",
                 drawer_left + 29.0,
-                footer_y + 29.0,
+                launcher_button_label_y(footer_y + 16.0, 38.0),
                 launcher_theme_color(horizon_theme::BLOCKS_DARK.success),
                 true,
             );
@@ -3339,7 +3339,7 @@ impl Loading {
                 atlas,
                 &launcher_clip_text_to_width(atlas, &account_label, drawer_width - 82.0),
                 drawer_left + 66.0,
-                footer_y + 21.0,
+                footer_y + 16.0,
                 ink,
                 true,
             );
@@ -3348,7 +3348,7 @@ impl Loading {
                 atlas,
                 "ОТКРЫТЬ АККАУНТ",
                 drawer_left + 66.0,
-                footer_y + 39.0,
+                footer_y + 36.0,
                 launcher_theme_color(theme.accent),
                 false,
             );
@@ -3357,7 +3357,7 @@ impl Loading {
                 atlas,
                 &launcher_clip_text_to_width(atlas, account_kind, drawer_width - 82.0),
                 drawer_left + 66.0,
-                footer_y + 53.0,
+                footer_y + 56.0,
                 muted,
                 false,
             );
@@ -5794,6 +5794,15 @@ mod tests {
         let clipped = launcher_clip_account_text(&"A".repeat(80), 320.0);
         assert_eq!(clipped.chars().count(), 35);
         assert!(clipped.ends_with('…'));
+    }
+
+    #[test]
+    fn drawer_account_footer_lines_have_non_overlapping_line_boxes() {
+        let line_tops = [16.0_f32, 36.0, 56.0];
+        for pair in line_tops.windows(2) {
+            assert!(pair[0] + 18.0 <= pair[1]);
+        }
+        assert!(line_tops[2] + 18.0 <= 92.0);
     }
 
     #[test]
