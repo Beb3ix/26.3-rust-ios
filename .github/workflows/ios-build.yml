@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - fix/ios-offline-name-dialog
+      - fix/ios-game-landscape-tad-readme
   workflow_dispatch:
     inputs:
       release_version:
