@@ -12855,6 +12855,15 @@ impl ApplicationHandler for Game<'_> {
         if self.window.as_ref().is_none_or(|w| w.id() != id) {
             return;
         }
+        // UIKit may not have attached winit's view to its UIWindowScene yet when
+        // ApplicationHandler::resumed creates the window. Retry the public geometry request
+        // on the first resize (and subsequent scene resizes), when the scene is attached.
+        #[cfg(target_os = "ios")]
+        if matches!(&event, WindowEvent::Resized(_)) {
+            horizon_ios::force_game_landscape(
+                self.window.as_ref().and_then(ui_view_controller),
+            );
+        }
         #[cfg(target_os = "ios")]
         if let WindowEvent::KeyboardInput { event, .. } = &event
             && self.ios_typed(event)
