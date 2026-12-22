@@ -2230,17 +2230,45 @@ impl Loading {
             );
         }
 
-        // Show the exact build identity in the installed launcher.
+        // Show the exact build identity in a high-contrast Blocks badge.
         let build_version =
             option_env!("HORIZON_BUILD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION"));
         let build_label = format!("HORIZON {build_version}");
         let label_width = HudBatch::text_width(&gui.atlas, &build_label);
+        let badge_width = label_width + 16.0;
+        let badge_height = 22.0;
+        let badge_x = (batch.width - badge_width - 8.0).max(4.0);
+        let badge_y = (batch.height - badge_height - 4.0).max(4.0);
+        batch.fill(
+            &gui.atlas,
+            badge_x,
+            badge_y,
+            badge_width,
+            badge_height,
+            horizon_client::hud::rgba(8, 7, 14, 255),
+        );
+        batch.fill(
+            &gui.atlas,
+            badge_x + 2.0,
+            badge_y + 2.0,
+            (badge_width - 4.0).max(0.0),
+            badge_height - 4.0,
+            horizon_client::hud::rgba(30, 24, 48, 255),
+        );
+        batch.fill(
+            &gui.atlas,
+            badge_x + 2.0,
+            badge_y + 2.0,
+            (badge_width - 4.0).max(0.0),
+            2.0,
+            horizon_client::hud::rgba(139, 105, 255, 255),
+        );
         batch.text(
             &gui.atlas,
             &build_label,
-            (batch.width - label_width - 8.0).max(4.0),
-            batch.height - 8.0,
-            horizon_client::hud::rgba(132, 148, 169, 180),
+            badge_x + 8.0,
+            badge_y + 16.0,
+            horizon_client::hud::rgba(205, 190, 255, 255),
             false,
         );
     }
