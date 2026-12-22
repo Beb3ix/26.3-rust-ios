@@ -111,6 +111,32 @@ If the launcher cannot install resources:
 
 If the app fails to start or behaves unexpectedly, include the iOS version, device model, launcher build number and a sanitized log when reporting the issue. Never share Microsoft tokens, account credentials or private world files.
 
+## TAD Project
+
+<p align="center">
+  <img src="docs/media/tad-project-logo.svg" alt="TAD Project — The Axioma Dev Project" width="420">
+</p>
+
+**The Axioma Dev Project** is the umbrella identity for the independent development work and creative projects maintained by Beb3ix.
+
+### TAD participants
+
+- [@Beb3ix](https://t.me/Beb3ix) — project lead
+- [@Cassreed](https://t.me/Cassreed)
+- [@Rinakuro](https://t.me/Rinakuro)
+- [@Ketayashi](https://t.me/Ketayashi)
+- [@Qwwsp1ch](https://t.me/Qwwsp1ch)
+- [@Kirizumu](https://t.me/Kirizumu)
+- [@Futoyaba](https://t.me/Futoyaba)
+- [@fuji_koba](https://t.me/fuji_koba)
+- [@Hinata_Koba](https://t.me/Hinata_Koba)
+- [@N1samoki](https://t.me/N1samoki)
+- [@Samotash](https://t.me/Samotash)
+- [@Takoyaba](https://t.me/Takoyaba)
+- [@Sakomori](https://t.me/Sakomori)
+- [@Yominoshi](https://t.me/Yominoshi)
+- [@Nisamori](https://t.me/Nisamori)
+
 ## Credits and licensing
 
 Horizon Launcher iOS is based on the open-source [Horizon](https://github.com/horizon-rust/horizon) codebase. Upstream authors and third-party components retain their applicable copyrights and license terms.
