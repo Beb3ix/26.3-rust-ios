@@ -5,12 +5,12 @@ use objc2::mutability::MainThreadOnly;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{ClassType, DeclaredClass, declare_class, msg_send_id};
-use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSString, NSURL};
+use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSNumber, NSString, NSURL};
 use objc2_game_controller::{
     GCController, GCControllerButtonInput, GCControllerDirectionPad, GCDevice,
 };
 use objc2_ui_kit::{
-    UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication,
+    UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication, UIDevice,
     UIDocumentPickerDelegate, UIDocumentPickerMode, UIDocumentPickerViewController,
     UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIPasteboard, UIViewController,
 };
@@ -32,6 +32,20 @@ unsafe impl objc2::encode::Encode for UiEdgeInsets {
         "UIEdgeInsets",
         &[f64::ENCODING, f64::ENCODING, f64::ENCODING, f64::ENCODING],
     );
+}
+
+/// Request landscape orientation when the native Minecraft runtime takes over.
+/// UIDevice's orientation KVC hook is used by iOS apps that support both portrait and landscape.
+pub fn force_game_landscape() {
+    let Some(_mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let device = UIDevice::currentDevice();
+    // UIInterfaceOrientationLandscapeRight is 4. NSNumber is required by KVC's object setter.
+    let orientation = NSNumber::numberWithInteger(4);
+    let key = NSString::from_str("orientation");
+    // SAFETY: UIKit's documented UIDevice singleton and KVC setter are invoked on the main thread.
+    unsafe { objc2::msg_send![&*device, setValue: &*orientation, forKey: &*key] };
 }
 
 /// Read the root view's unobscured region. UIKit reports these values in points;
