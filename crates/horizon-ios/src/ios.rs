@@ -63,12 +63,12 @@ pub fn force_game_landscape(
     };
 
     // The geometry preferences API was introduced in iOS 16. Keep iOS 15 launchable.
-    let Some(preferences_class) = AnyClass::get(c"UIWindowSceneGeometryPreferencesIOS") else {
+    let Some(preferences_class) = AnyClass::get("UIWindowSceneGeometryPreferencesIOS") else {
         eprintln!("Horizon: landscape scene requests require iOS 16 or later");
         return;
     };
     // UIInterfaceOrientationMaskLandscape = LandscapeLeft (1 << 3) | LandscapeRight (1 << 4).
-    let allocated: Retained<AnyObject> = unsafe { objc2::msg_send_id![preferences_class, alloc] };
+    let allocated: objc2::rc::Allocated<AnyObject> = unsafe { objc2::msg_send_id![preferences_class, alloc] };
     let preferences: Retained<AnyObject> =
         unsafe { objc2::msg_send_id![allocated, initWithInterfaceOrientations: 24usize] };
 
@@ -78,7 +78,7 @@ pub fn force_game_landscape(
         let _: () = objc2::msg_send![
             &*scene,
             requestGeometryUpdateWithPreferences: &*preferences,
-            errorHandler: None::<&block2::DynBlock<dyn Fn(std::ptr::NonNull<AnyObject>)>>
+            errorHandler: None::<&block2::Block<dyn Fn(std::ptr::NonNull<AnyObject>)>>
         ];
     }
 }
