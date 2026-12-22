@@ -741,13 +741,19 @@ mod tests {
     };
 
     struct TestDir(PathBuf);
+    static NEXT_TEST_DIR_ID: AtomicU64 = AtomicU64::new(0);
+
     impl TestDir {
         fn new() -> Self {
             let nonce = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()
                 .as_nanos();
-            let path = std::env::temp_dir().join(format!("horizon-profiles-{nonce}"));
+            let serial = NEXT_TEST_DIR_ID.fetch_add(1, Ordering::Relaxed);
+            let path = std::env::temp_dir().join(format!(
+                "horizon-profiles-{}-{nonce}-{serial}",
+                std::process::id()
+            ));
             fs::create_dir_all(&path).unwrap();
             Self(path)
         }
