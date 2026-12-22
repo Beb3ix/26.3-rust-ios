@@ -745,17 +745,20 @@ mod tests {
 
     impl TestDir {
         fn new() -> Self {
-            let nonce = SystemTime::now()
-                .duration_since(UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_nanos();
-            let serial = NEXT_TEST_DIR_ID.fetch_add(1, Ordering::Relaxed);
-            let path = std::env::temp_dir().join(format!(
-                "horizon-profiles-{}-{nonce}-{serial}",
-                std::process::id()
-            ));
-            fs::create_dir_all(&path).unwrap();
-            Self(path)
+            // Use exclusive directory creation so parallel tests can never
+            // silently share a root if the temporary-path candidate collides.
+            loop {
+                let serial = NEXT_TEST_DIR_ID.fetch_add(1, Ordering::Relaxed);
+                let path = std::env::temp_dir().join(format!(
+                    "horizon-profiles-{}-{serial}",
+                    std::process::id()
+                ));
+                match fs::create_dir(&path) {
+                    Ok(()) => return Self(path),
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+                    Err(error) => panic!("failed to create test directory {}: {error}", path.display()),
+                }
+            }
         }
     }
     impl Drop for TestDir {
