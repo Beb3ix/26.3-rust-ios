@@ -16,6 +16,30 @@ pub enum DocumentPickerResult {
 #[cfg(target_os = "ios")]
 mod ios;
 
+/// The orientation requested for the iPhone app's active window scene.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum InterfaceOrientation {
+    Portrait,
+    Landscape,
+}
+
+/// Request an interface orientation for the active iOS window scene.
+///
+/// Uses UIWindowScene geometry requests on iOS 16 and later. Returns false
+/// when the controller/window/scene is unavailable or the OS lacks this API.
+pub fn set_interface_orientation(
+    view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>,
+    orientation: InterfaceOrientation,
+) -> bool {
+    #[cfg(target_os = "ios")]
+    return ios::set_interface_orientation(view_controller, orientation);
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = (view_controller, orientation);
+        false
+    }
+}
+
 /// Open a link (https://, or `shareddocuments://` for a folder in the Files app). False when it
 /// couldn't be asked.
 pub fn open_url(url: &str) -> bool {

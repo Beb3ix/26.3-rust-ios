@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - fix/ios-offline-name-dialog
+      - fix/ios-game-landscape-restore-tad
   workflow_dispatch:
 
 permissions:

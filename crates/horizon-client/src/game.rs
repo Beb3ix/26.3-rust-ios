@@ -15462,6 +15462,12 @@ impl Loading {
             }
         }
         horizon_client::hud::GUI_SCALE.store(self.settings.gui_scale, Ordering::Relaxed);
+        // The launcher remains portrait on iPhone, independently of the game client.
+        #[cfg(target_os = "ios")]
+        let _ = horizon_ios::set_interface_orientation(
+            ui_view_controller(&window),
+            horizon_ios::InterfaceOrientation::Portrait,
+        );
         self.window = Some(window);
     }
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
@@ -15740,7 +15746,18 @@ impl ApplicationHandler for App {
         };
         match step {
             Step::Waiting => {}
-            Step::Ready(game) => *self = App::Ready(game),
+            Step::Ready(game) => {
+                // The resource loader has handed the window to Minecraft: switch
+                // the iPhone scene to landscape before the game title screen draws.
+                #[cfg(target_os = "ios")]
+                if let Some(window) = game.window.as_ref() {
+                    let _ = horizon_ios::set_interface_orientation(
+                        ui_view_controller(window),
+                        horizon_ios::InterfaceOrientation::Landscape,
+                    );
+                }
+                *self = App::Ready(game);
+            }
             Step::Done => event_loop.exit(),
             Step::Failed(e) => {
                 if let App::Loading(loading) = self {
@@ -15754,6 +15771,14 @@ impl ApplicationHandler for App {
     }
     fn exiting(&mut self, event_loop: &ActiveEventLoop) {
         if let App::Ready(game) = self {
+            // Restore the launcher orientation when the game session closes.
+            #[cfg(target_os = "ios")]
+            if let Some(window) = game.window.as_ref() {
+                let _ = horizon_ios::set_interface_orientation(
+                    ui_view_controller(window),
+                    horizon_ios::InterfaceOrientation::Portrait,
+                );
+            }
             game.exiting(event_loop);
         }
     }
