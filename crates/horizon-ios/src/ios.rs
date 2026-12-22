@@ -45,7 +45,7 @@ pub fn force_game_landscape() {
     let orientation = NSNumber::numberWithInteger(4);
     let key = NSString::from_str("orientation");
     // SAFETY: UIKit's documented UIDevice singleton and KVC setter are invoked on the main thread.
-    unsafe { objc2::msg_send![&*device, setValue: &*orientation, forKey: &*key] };
+    let _: () = unsafe { objc2::msg_send![&*device, setValue: &*orientation, forKey: &*key] };
 }
 
 /// Read the root view's unobscured region. UIKit reports these values in points;
