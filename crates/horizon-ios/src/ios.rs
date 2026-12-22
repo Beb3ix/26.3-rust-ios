@@ -5,13 +5,13 @@ use objc2::mutability::MainThreadOnly;
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{ClassType, DeclaredClass, declare_class, msg_send_id};
-use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSNumber, NSString, NSURL};
+use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSString, NSURL};
 use objc2_game_controller::{
     GCController, GCControllerButtonInput, GCControllerDirectionPad, GCDevice,
 };
 use objc2_ui_kit::{
     UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication,
-    UIDevice, UIDocumentPickerDelegate, UIDocumentPickerMode, UIDocumentPickerViewController,
+    UIDocumentPickerDelegate, UIDocumentPickerMode, UIDocumentPickerViewController,
     UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIPasteboard, UIViewController,
 };
 use std::cell::RefCell;
