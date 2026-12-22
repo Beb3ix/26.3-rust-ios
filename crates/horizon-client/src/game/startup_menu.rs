@@ -743,12 +743,17 @@ fn launcher_mod_detail_visible_lines(height: f32) -> usize {
 
 fn launcher_offline_account_layout(height: f32) -> (f32, f32, f32, f32) {
     if height < 430.0 {
-        // Keep the offline nickname on its own line, then place the action
-        // below it with a real text-line gap inside the card.
-        (90.0, 116.0, 140.0, 28.0)
+        // Compact landscape: title, nickname and CTA each get their own line.
+        (86.0, 112.0, 134.0, 28.0)
+    } else if height < 500.0 {
+        (120.0, 136.0, 160.0, 34.0)
     } else {
         (124.0, 136.0, 160.0, 34.0)
     }
+}
+
+fn launcher_offline_account_heading_y(height: f32) -> f32 {
+    if height < 430.0 { 90.0 } else { 104.0 }
 }
 
 fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
@@ -3823,7 +3828,7 @@ impl Loading {
                     atlas,
                     &launcher_clip_text_to_width(atlas, "ЛОКАЛЬНЫЙ ПРОФИЛЬ", content_width - 28.0),
                     left + 14.0,
-                    104.0,
+                    launcher_offline_account_heading_y(height),
                     launcher_theme_color(horizon_theme::BLOCKS_DARK.accent),
                     true,
                 );
@@ -6462,6 +6467,20 @@ mod tests {
             ),
             None
         );
+    }
+
+    #[test]
+    fn offline_account_title_nickname_and_button_have_separate_lines() {
+        for height in [277.25_f32, 291.0, 375.0, 430.0, 499.0, 763.0] {
+            let (card_height, name_y, button_y, button_height) =
+                launcher_offline_account_layout(height);
+            let heading_y = launcher_offline_account_heading_y(height);
+            assert!(heading_y + 18.0 <= name_y);
+            assert!(name_y + 18.0 <= button_y);
+            assert!(button_y + button_height <= 78.0 + card_height);
+            let microsoft_top = launcher_account_layout(height).0 - 20.0;
+            assert!(78.0 + card_height <= microsoft_top);
+        }
     }
 
     #[test]
