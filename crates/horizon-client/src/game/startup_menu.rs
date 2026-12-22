@@ -767,9 +767,10 @@ fn launcher_offline_account_heading_y(height: f32) -> f32 {
 
 fn launcher_account_layout(height: f32) -> (f32, f32, f32, f32) {
     if height < 350.0 {
-        // The compact landscape card contains one Microsoft action only.
-        let section_y = 188.0;
-        let button_y = 174.0;
+        // Reserve a full 12 pt gap above the persistent bottom navigation even
+        // at the shortest iPhone landscape safe viewport.
+        let button_y = (height - 58.0 - 42.0 - 12.0).min(174.0);
+        let section_y = button_y + 20.0;
         (section_y, section_y + 24.0, section_y + 40.0, button_y)
     } else if height < 430.0 {
         // Landscape phones use a single Microsoft action to keep all controls
@@ -5725,8 +5726,10 @@ mod tests {
         assert!(mod_bottom + 8.0 <= mod_folder_y);
         assert!(mod_folder_y + 26.0 <= bottom_navigation_top - 6.0);
 
-        let account_button_y = launcher_account_layout(height).3;
+        let (section_y, _, _, account_button_y) = launcher_account_layout(height);
+        assert!(section_y - 20.0 >= 78.0 + launcher_offline_account_layout(height).0);
         assert!(account_button_y + 42.0 <= bottom_navigation_top - 12.0);
+        assert_eq!(account_button_y, 165.25);
         let mod_detail_button_y = launcher_mod_detail_button_y(height);
         assert!(mod_detail_button_y + 42.0 <= bottom_navigation_top - 12.0);
 
