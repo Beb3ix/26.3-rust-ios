@@ -17,9 +17,7 @@ pub enum DocumentPickerResult {
 mod ios;
 
 /// Ask the active iOS window scene to rotate the game interface to landscape.
-pub fn force_game_landscape(
-    view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>,
-) {
+pub fn force_game_landscape(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) {
     #[cfg(target_os = "ios")]
     ios::force_game_landscape(view_controller);
     #[cfg(not(target_os = "ios"))]
