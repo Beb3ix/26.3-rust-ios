@@ -12844,6 +12844,10 @@ impl ApplicationHandler for Game<'_> {
             }
         }
         self.window = Some(window);
+        #[cfg(target_os = "ios")]
+        horizon_ios::force_game_landscape(
+            self.window.as_ref().and_then(ui_view_controller),
+        );
         self.apply_settings();
         self.previous = Instant::now();
     }
@@ -15741,10 +15745,6 @@ impl ApplicationHandler for App {
         match step {
             Step::Waiting => {}
             Step::Ready(game) => {
-                #[cfg(target_os = "ios")]
-                horizon_ios::force_game_landscape(
-                    game.window.as_ref().and_then(ui_view_controller),
-                );
                 *self = App::Ready(game);
             }
             Step::Done => event_loop.exit(),
