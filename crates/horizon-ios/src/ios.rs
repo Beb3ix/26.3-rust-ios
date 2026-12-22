@@ -36,11 +36,11 @@ unsafe impl objc2::encode::Encode for UiEdgeInsets {
 
 /// Ask the active iOS window scene to rotate the game to landscape.
 /// This uses UIWindowScene's public geometry API (iOS 16+), not UIDevice KVC.
-pub fn force_game_landscape(
-    view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>,
-) {
+pub fn force_game_landscape(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) {
     let (Some(_mtm), Some(view_controller)) = (MainThreadMarker::new(), view_controller) else {
-        eprintln!("Horizon: cannot request landscape orientation without the active UIKit view controller");
+        eprintln!(
+            "Horizon: cannot request landscape orientation without the active UIKit view controller"
+        );
         return;
     };
 
@@ -68,7 +68,8 @@ pub fn force_game_landscape(
         return;
     };
     // UIInterfaceOrientationMaskLandscape = LandscapeLeft (1 << 3) | LandscapeRight (1 << 4).
-    let allocated: objc2::rc::Allocated<AnyObject> = unsafe { objc2::msg_send_id![preferences_class, alloc] };
+    let allocated: objc2::rc::Allocated<AnyObject> =
+        unsafe { objc2::msg_send_id![preferences_class, alloc] };
     let preferences: Retained<AnyObject> =
         unsafe { objc2::msg_send_id![allocated, initWithInterfaceOrientations: 24usize] };
 
