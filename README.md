@@ -22,9 +22,41 @@ The launcher currently targets **Minecraft 26.3 only**. Support for other game v
 >
 > Minecraft is not included. You must use game resources that you are legally entitled to use.
 
+## Project team
+
+- **Developer and project maintainer:** [Beb3ix](https://t.me/tadcode)
+
+For project updates and contact: [t.me/tadcode](https://t.me/tadcode).
+
+## TAD Project
+
+<p align="center">
+  <img src="docs/media/tad-project-logo.svg" alt="TAD Project — The Axioma Dev Project" width="420">
+</p>
+
+**The Axioma Dev Project** is the umbrella identity for the independent development work and creative projects maintained by Beb3ix.
+
+### TAD participants
+
+- [@Beb3ix](https://t.me/Beb3ix) — project lead
+- [@Cassreed](https://t.me/Cassreed)
+- [@Rinakuro](https://t.me/Rinakuro)
+- [@Ketayashi](https://t.me/Ketayashi)
+- [@Qwwsp1ch](https://t.me/Qwwsp1ch)
+- [@Kirizumu](https://t.me/Kirizumu)
+- [@Futoyaba](https://t.me/Futoyaba)
+- [@fuji_koba](https://t.me/fuji_koba)
+- [@Hinata_Koba](https://t.me/Hinata_Koba)
+- [@N1samoki](https://t.me/N1samoki)
+- [@Samotash](https://t.me/Samotash)
+- [@Takoyaba](https://t.me/Takoyaba)
+- [@Sakomori](https://t.me/Sakomori)
+- [@Yominoshi](https://t.me/Yominoshi)
+- [@Nisamori](https://t.me/Nisamori)
+
 ## Features
 
-- Native iOS launcher interface with portrait and landscape layouts.
+- Portrait-first iPhone launcher; the Minecraft game session requests landscape orientation on iOS 16 and later.
 - Separate build profiles and per-profile game data.
 - Offline profile with an editable player name.
 - Optional Microsoft sign-in for online-mode servers.
@@ -55,6 +87,8 @@ The IPA is unsigned for App Store distribution. Do not expect it to install with
 ## First launch and game resources
 
 The launcher does not bundle Minecraft game resources. It can start and display its interface without them.
+
+On iPhone, the launcher requests portrait orientation. When the Minecraft client takes over, it requests landscape; when the app is exiting, it requests portrait again. iOS 15 does not expose the scene-geometry rotation API, so on that version orientation follows the device's rotation.
 
 1. Open **Builds** and create a build, or select the existing build.
 2. Return to **Home** and press **Play**.
