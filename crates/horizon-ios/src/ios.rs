@@ -49,9 +49,9 @@ pub fn set_interface_orientation(
     };
     // SAFETY: winit supplies the live root controller, and UIKit calls run on its main thread.
     let view_controller: &UIViewController = unsafe { view_controller.cast().as_ref() };
-    if !view_controller.respondsToSelector(objc2::sel!(
-        setNeedsUpdateOfSupportedInterfaceOrientations
-    )) {
+    if !view_controller
+        .respondsToSelector(objc2::sel!(setNeedsUpdateOfSupportedInterfaceOrientations))
+    {
         return false;
     }
     let Some(view) = view_controller.view() else {
