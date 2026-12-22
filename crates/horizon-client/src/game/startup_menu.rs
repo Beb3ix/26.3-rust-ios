@@ -5878,7 +5878,10 @@ mod tests {
     fn mods_header_profile_hint_and_first_row_do_not_overlap() {
         for height in [277.25_f32, 291.0, 320.0, 375.0, 763.0] {
             let (card_y, card_height, label_y, hint_y) = launcher_mod_header_layout(height);
-            assert!(84.0 <= card_y, "counter text must finish before the profile strip");
+            assert!(
+                84.0 <= card_y,
+                "counter text must finish before the profile strip"
+            );
             assert!(label_y >= card_y);
             assert!(label_y + 18.0 <= card_y + card_height);
             assert!(hint_y >= label_y + 18.0);
