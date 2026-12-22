@@ -12,7 +12,8 @@ use objc2_game_controller::{
 use objc2_ui_kit::{
     UIAlertAction, UIAlertActionStyle, UIAlertController, UIAlertControllerStyle, UIApplication,
     UIDocumentPickerDelegate, UIDocumentPickerMode, UIDocumentPickerViewController,
-    UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIPasteboard, UIViewController,
+    UIImpactFeedbackGenerator, UIImpactFeedbackStyle, UIInterfaceOrientationMask, UIPasteboard,
+    UIView, UIViewController, UIWindow, UIWindowScene, UIWindowSceneGeometryPreferencesIOS,
 };
 use std::cell::RefCell;
 
@@ -32,6 +33,54 @@ unsafe impl objc2::encode::Encode for UiEdgeInsets {
         "UIEdgeInsets",
         &[f64::ENCODING, f64::ENCODING, f64::ENCODING, f64::ENCODING],
     );
+}
+
+/// Ask the active UIWindowScene to rotate the app's window.
+///
+/// This is intentionally a scene-geometry request rather than a UIDevice KVC
+/// orientation write. iOS 15 has no public scene-geometry request API; on that
+/// version we leave rotation to the device's normal orientation changes.
+pub fn set_interface_orientation(
+    view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>,
+    orientation: super::InterfaceOrientation,
+) -> bool {
+    let (Some(mtm), Some(view_controller)) = (MainThreadMarker::new(), view_controller) else {
+        return false;
+    };
+    // SAFETY: winit supplies the live root controller, and UIKit calls run on its main thread.
+    let view_controller: &UIViewController = unsafe { view_controller.cast().as_ref() };
+    if !view_controller.respondsToSelector(objc2::sel!(
+        setNeedsUpdateOfSupportedInterfaceOrientations
+    )) {
+        return false;
+    }
+    let Some(view) = view_controller.view() else {
+        return false;
+    };
+    let Some(window) = view.window() else {
+        return false;
+    };
+    let Some(scene) = window.windowScene() else {
+        return false;
+    };
+    if !scene.respondsToSelector(objc2::sel!(
+        requestGeometryUpdateWithPreferences:errorHandler:
+    )) {
+        return false;
+    }
+
+    view_controller.setNeedsUpdateOfSupportedInterfaceOrientations();
+    let mask = match orientation {
+        super::InterfaceOrientation::Portrait => UIInterfaceOrientationMask::Portrait,
+        super::InterfaceOrientation::Landscape => UIInterfaceOrientationMask::Landscape,
+    };
+    // SAFETY: this initializer is available on iOS 16+, checked above via the
+    // scene's geometry-request selector; the mask contains a valid orientation.
+    let preferences = unsafe {
+        UIWindowSceneGeometryPreferencesIOS::initWithInterfaceOrientations(mtm.alloc(), mask)
+    };
+    scene.requestGeometryUpdateWithPreferences_errorHandler(&preferences, None);
+    true
 }
 
 /// Read the root view's unobscured region. UIKit reports these values in points;
