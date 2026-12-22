@@ -749,14 +749,15 @@ mod tests {
             // silently share a root if the temporary-path candidate collides.
             loop {
                 let serial = NEXT_TEST_DIR_ID.fetch_add(1, Ordering::Relaxed);
-                let path = std::env::temp_dir().join(format!(
-                    "horizon-profiles-{}-{serial}",
-                    std::process::id()
-                ));
+                let path = std::env::temp_dir()
+                    .join(format!("horizon-profiles-{}-{serial}", std::process::id()));
                 match fs::create_dir(&path) {
                     Ok(()) => return Self(path),
                     Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-                    Err(error) => panic!("failed to create test directory {}: {error}", path.display()),
+                    Err(error) => panic!(
+                        "failed to create test directory {}: {error}",
+                        path.display()
+                    ),
                 }
             }
         }
