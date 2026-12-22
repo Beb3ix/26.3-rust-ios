@@ -1,214 +1,118 @@
 <p align="center">
-  <img src="docs/media/brand/icon-1024.png" alt="26.3 Rust iOS" width="128">
+  <img src="docs/media/brand/icon-1024.png" alt="Horizon Launcher iOS" width="128">
 </p>
 
-<h1 align="center">Minecraft Rust Launcher for iOS</h1>
+<h1 align="center">Horizon Launcher iOS</h1>
 
 <p align="center">
-  An independent launcher for running Rust-based Minecraft versions on iOS, with a custom interface and touch controls.
+  A native Rust-based Minecraft launcher for iPhone and iPad.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/available%20version-26.3-5D9C3F" alt="Currently available version 26.3">
-  <a href="https://github.com/Obemestandoff2-ai/26.3-rust-ios/actions/workflows/ios-build.yml"><img src="https://github.com/Obemestandoff2-ai/26.3-rust-ios/actions/workflows/ios-build.yml/badge.svg?branch=main" alt="iOS IPA build"></a>
+  <img src="https://img.shields.io/badge/Minecraft-26.3-5D9C3F" alt="Minecraft 26.3">
   <img src="https://img.shields.io/badge/platform-iOS%2015%2B-2A2470" alt="iOS 15 or later">
+  <a href="https://github.com/Beb3ix/26.3-rust-ios/actions/workflows/ios-build.yml"><img src="https://github.com/Beb3ix/26.3-rust-ios/actions/workflows/ios-build.yml/badge.svg?branch=main" alt="iOS IPA build"></a>
 </p>
 
-<p align="center">
-  <a href="docs/ios.md"><b>iOS notes</b></a> ·
-  <a href="LICENSE"><b>License</b></a>
-</p>
+**Horizon Launcher iOS** is an independent launcher project maintained by [Beb3ix](https://github.com/Beb3ix). It brings the Rust-based Horizon Minecraft client to iOS with a mobile-first launcher, per-build profiles, offline and Microsoft account options, mod-package management, and touch controls.
 
-**Minecraft Rust Launcher for iOS** is an independent community project maintained by **Beb3ix**.
+The launcher currently targets **Minecraft 26.3 only**. Support for other game versions is not included in this release.
 
-The project is a launcher for Minecraft versions implemented in Rust and adapted for iOS. Its goal
-is to support multiple Minecraft versions through one launcher, with version selection, builds and
-custom touch controls. It is **not an official Horizon release** and is **not affiliated with or
-endorsed by the Horizon project or its maintainers**.
+> This is an independent community project. It is not an official Minecraft, Mojang, Microsoft, or Horizon project and is not endorsed by those organizations or the upstream Horizon maintainers.
+>
+> Minecraft is not included. You must use game resources that you are legally entitled to use.
 
-The project originated from the open-source [Horizon](https://github.com/horizon-rust/horizon)
-codebase. The upstream foundation and contributions remain credited to their original authors;
-their copyright notices and applicable license terms are preserved. Changes made in this
-repository are maintained independently by Beb3ix.
+## Features
 
-> Not an official Minecraft product, and not approved by or associated with Mojang or Microsoft.
-> This project does not include Minecraft code, assets or game data. You need your own legally
-> obtained copy of Minecraft: Java Edition.
-
-
-## Project team
-
-- **Developer and project maintainer:** [Beb3ix](https://t.me/tadcode)
-- **AI development assistant:** ChatGPT by OpenAI — assists with code review, implementation planning, documentation and CI workflows. Project ownership, technical direction and final decisions remain with Beb3ix.
-
-For project updates and contact: [t.me/tadcode](https://t.me/tadcode).
-
-## TAD Project
-
-<p align="center">
-  <img src="docs/media/tad-project-logo.svg" alt="TAD Project — The Axioma Dev Project" width="420">
-</p>
-
-**The Axioma Dev Project** is the umbrella identity for the independent development work and creative projects maintained by Beb3ix.
-
-### TAD participants
-
-- [@Beb3ix](https://t.me/Beb3ix) — project lead
-- [@Cassreed](https://t.me/Cassreed)
-- [@Rinakuro](https://t.me/Rinakuro)
-- [@Ketayashi](https://t.me/Ketayashi)
-- [@Qwwsp1ch](https://t.me/Qwwsp1ch)
-- [@Kirizumu](https://t.me/Kirizumu)
-- [@Futoyaba](https://t.me/Futoyaba)
-- [@fuji_koba](https://t.me/fuji_koba)
-- [@Hinata_Koba](https://t.me/Hinata_Koba)
-- [@N1samoki](https://t.me/N1samoki)
-- [@Samotash](https://t.me/Samotash)
-- [@Takoyaba](https://t.me/Takoyaba)
-- [@Sakomori](https://t.me/Sakomori)
-- [@Yominoshi](https://t.me/Yominoshi)
-- [@Nisamori](https://t.me/Nisamori)
-
-## Current status and plans
-
-- **Currently available:** Minecraft 26.3.
-- **Future versions:** support for additional Minecraft versions is planned.
-- **Mods:** broader mod support is planned for future updates.
-
-The launcher is under active development. Features and version availability may change as testing
-continues.
+- Native iOS launcher interface with portrait and landscape layouts.
+- Separate build profiles and per-profile game data.
+- Offline profile with an editable player name.
+- Optional Microsoft sign-in for online-mode servers.
+- On-demand Minecraft 26.3 resource installation; the launcher opens before resources are downloaded.
+- Resource archive validation, resumable downloads where supported, and safe extraction.
+- `.hmod` package import, inspection, enable/disable and removal for the selected profile.
+- Touch controls and controller support in the game client.
+- Automated Rust, launcher regression and iOS build workflows.
 
 ## Requirements
 
-- An iPhone or iPad running iOS 15 or later (arm64 with Metal; device compatibility still needs runtime verification).
-- A way to sideload apps: Feather, Signulous, AltStore, SideStore or similar, with your own
-  signing certificate. The IPA is unsigned.
-- An internet connection the first time you press **Play** after selecting or creating a
-  build. The app downloads the pinned Minecraft 26.3 resource archive at that point; allow roughly
-  900 MB for the download plus additional space for extraction. The download can resume after an
-  interrupted connection.
+- iPhone or iPad with iOS 15 or later (arm64).
+- A supported sideloading tool and signing method. The CI-generated IPA is not signed for App Store distribution.
+- Internet access for the initial game-resource download and Microsoft sign-in.
+- Sufficient free storage for the resource archive (approximately 895 MB) and its extracted files.
 
-## Install
+Device compatibility, performance and game behavior can vary. A successful CI build is not a substitute for testing on a physical device.
 
-**Latest release: [26.3 Rust iOS 1.0.1](https://github.com/Obemestandoff2-ai/26.3-rust-ios/releases/latest)**
+## Installation
 
-- [Download the unsigned IPA](https://github.com/Obemestandoff2-ai/26.3-rust-ios/releases/latest/download/26.3-Rust-iOS.ipa)
-- [Release notes and previous versions](https://github.com/Obemestandoff2-ai/26.3-rust-ios/releases)
+1. Open the [Releases page](https://github.com/Beb3ix/26.3-rust-ios/releases).
+2. Download `Horizon-Launcher-iOS.ipa` from the release assets.
+3. Sign the IPA with your own supported sideloading method and install it.
+4. Launch Horizon Launcher and create or select a build.
 
-The IPA is **unsigned for App Store distribution**. Sign it with your own supported sideloading method and certificate before installing. The CI build and packaging are automated; installation and runtime behavior still need verification on a physical iPhone.
+The IPA is unsigned for App Store distribution. Do not expect it to install without signing.
 
-**Updating:** install the new IPA over the existing app using the same signing identity. Back up your worlds before reinstalling; deleting the app removes its local data.
+## First launch and game resources
 
-## Setting up the resources
+The launcher does not bundle Minecraft game resources. It can start and display its interface without them.
 
-You do not need to copy game files from a computer. The app opens directly into its launcher,
-without requiring Minecraft resources to be present.
-
-1. Open **Builds** and create a build, or select an existing one.
+1. Open **Builds** and create a build, or select the existing build.
 2. Return to **Home** and press **Play**.
-3. On the first Play, Horizon downloads and installs the pinned `26.3.3.zip` resource archive
-   from this repository's `runtime-26.3` release. The launcher stays visible and shows download
-   progress while this happens.
+3. The launcher downloads and installs the pinned Minecraft 26.3 resource archive on demand.
+4. Wait for download and extraction to finish, then launch the game.
 
-The archive is checked against its pinned size and SHA-256 before extraction. Interrupted downloads
-can resume when the server supports HTTP Range requests. Extraction rejects unsafe paths, links,
-duplicate paths and archives that exceed configured size limits. The prepared `resources` folder
-is published only after validation.
+The initial download is approximately 895 MB and extraction requires additional free storage. The installer validates the archive and extracted resource layout before marking installation complete. If a download is interrupted, press **Play** again to retry or resume when the server supports range requests. You can also use **Settings → Install Minecraft 26.3 resources**.
 
-The first download is about 895 MB, and extraction needs additional free storage. Use a stable
-connection and keep enough free space available. If installation fails, the launcher remains open;
-check the connection and tap **Play** again to retry or resume. You can also use
-**Settings → Install Minecraft 26.3 resources** to start the installer manually. Worlds, settings
-and mods remain in their selected profile folders.
+Worlds, settings and mods are stored in the selected build's profile directory. Back up important worlds before reinstalling or removing the app.
 
-## Controls
+## Accounts and multiplayer
 
-Bedrock-style touch controls with split controls:
+- **Offline profile:** edit the local player name for single-player and offline-mode servers.
+- **Microsoft account:** optional sign-in for servers that require authenticated online-mode accounts.
+- A Microsoft sign-in flow may require the project’s configured application ID and a valid Microsoft account.
 
-| Control | What it does |
-|---|---|
-| Left of the screen | Floating joystick; push it fully forward to sprint |
-| Anywhere else | Drag to look; tap to use or place; hold to break |
-| Jump, Sneak, » | Jump, sneak (hold to go down while flying or swimming), sprint |
-| Hotbar | Tap to select, hold to drop; **…** opens the inventory |
-| Top right | Perspective, chat, pause (hold pause for the debug screen) |
-| Menus | Tap to click, drag to scroll, hold for right click; **X** closes |
+LAN discovery may be limited by iOS networking permissions. If a world is not discovered automatically, use Direct Connect with its address.
 
-Change look sensitivity, button size and opacity, and haptics under **Options › Controls › Touch
-Controls**. Bluetooth and MFi controllers work too, with Horizon's Bedrock controller layout.
+## Mods
 
-## Multiplayer
+The launcher can import and manage `.hmod` packages in the currently selected build. Packages are validated before import; duplicate IDs and conflicting destination files are rejected rather than overwritten.
 
-- **Works without an account:** single player, LAN worlds by address (Direct Connect), Play with
-  Friends codes, and offline-mode servers.
-- **Online-mode servers** need Microsoft sign-in under **Options › Horizon Settings › Microsoft
-  Account**. A build signs in only when it was made with an approved Microsoft app ID
-  ([docs/microsoft-account.md](docs/microsoft-account.md)); until then the screen says sign-in
-  isn't configured.
+This does not mean that every Java Edition mod is supported. iOS does not provide unrestricted JIT execution, so code mods that require a JVM/JIT are outside the scope of this launcher. Check the package's compatibility before installing it.
 
-## Limits
+## Building from source
 
-- LAN worlds aren't found automatically: iOS allows multicast only for apps with Apple's restricted
-  entitlement. Join by address instead.
-- Code mods need a JIT compiler, which iOS doesn't allow: only content mods, resource packs and
-  data packs work.
-- iOS closes apps that use too much memory. Horizon starts at render distance 6 and lowers it when
-  iOS warns about memory.
+The project is a Rust workspace. The iOS workflow is defined in [`.github/workflows/ios-build.yml`](.github/workflows/ios-build.yml).
 
-## Privacy
+The workflow:
+- installs the stable Rust toolchain and `aarch64-apple-ios` target;
+- runs the launcher, account, profile, resource-installer, downloader and mod-discovery tests;
+- builds the iOS arm64 client;
+- packages an unsigned IPA and uploads it as a GitHub Actions artifact.
 
-Your game files stay on your devices. The app's folder holds your resources, worlds, settings and
-logs. The Microsoft sign-in is kept in the app's private Library folder, not in the folder the
-Files app shows. Never upload your `resources` folder or logs anywhere public. This repository's
-pre-commit check (`tools/check_public_tree.py`) keeps them out of commits.
+To build locally, use a macOS environment with Xcode and the iOS SDK installed, then follow the repository workflow for the exact target and feature flags. The CI artifact is temporary; published release assets are the stable download location.
 
-## The game underneath
+## Project structure
 
-The following parity figures describe the upstream Horizon codebase and have not been independently
-re-run for this repository. They are not a current test report for this iOS project.
-This is its audit, copied as it stood when the fork was made (`tests/test_parity.py` keeps the
-percentage in sync with the table):
+- `crates/horizon-client` — client, launcher UI, profiles, resource installer and mod management.
+- `crates/horizon-ios` — iOS platform integration.
+- `crates/horizon-client-input` — input handling and touch controls.
+- `packaging/ios` — iOS application metadata.
+- `docs/` — platform notes, design references and project documentation.
+- `.github/workflows/` — automated checks and IPA packaging.
 
-### Java parity: 100%
+## Privacy and troubleshooting
 
+Game resources, worlds, settings, profile data and logs are stored locally in the app's data container. Treat logs and account data as private; do not publish them in issues or commits.
 
-Each subsystem scores 0 (absent), 0.25 (started, not playable), 0.5 (playable,
-major vanilla features missing), 0.75 (playable, mostly complete) or 1 (complete
-and verified against vanilla by differential tests). The percentage is the
-average; `tests/test_parity.py` keeps it in sync with this table. Last audited
-2026-10-13 against the harness results: all 281 harnesses pass on Linux, each
-rerun whenever one of its inputs changed, and the Mac mini now runs every one of
-them too (Rust uses Java's own float maths on each platform).
+If the launcher cannot install resources:
+- check the network connection and available storage;
+- return to **Home** and press **Play** again;
+- verify that the selected build has a writable profile directory.
 
-| Subsystem | Score | Main gaps |
-| --- | ---: | --- |
-| Window, input and game loop | 1 | None: the game loop, options, camera, auto-jump, toggle sprint/sneak, local input and the frame limiter match vanilla |
-| Assets and resources | 1 | None: item models match vanilla over 196,290 stacks and the client draws every item through them; the resource pack screen matches vanilla's drawing over 3,000 sessions of clicks, scrolling and searching, its incompatibility confirmation included |
-| Network protocol and multiplayer | 1 | None: joins vanilla servers; the dedicated server (`--dedicated`) matches vanilla's files, status ping, login, configuration, play, chunks, chat, recipes, advancements and command tree, a client built from vanilla's packet code joins it, Horizon joins a vanilla server, and LAN discovery matches over 462 cases (offline mode only) |
-| Chunk storage and palettes | 1 | None: client and saves share paletted containers, identical to vanilla over 266 scenarios |
-| Section meshing | 1 | None: 112 scenes and over a million quads identical to vanilla |
-| Rendering | 1 | None: entity models, block entity renderers (407 cases, End portals, gateways and the loom's banner preview included) and their animations (296 cases, End gateway beams included), the HUD overlays (2,200 states), the recipe book (600 states), the player list, subtitles and the world border match vanilla |
-| Lighting | 1 | None: saved and relit light matches vanilla, slabs and stairs included |
-| World generation | 1 | None: 2,352 whole chunks over 225 structure sites, in all three dimensions, identical to vanilla |
-| Region files and saves | 1 | None: saves round-trip with vanilla, and worlds from 1.8 to 26.2 upgrade as vanilla's DataFixers do, superflat worlds included; old options.txt and hotbar.nbt files are upgraded too |
-| Entities and physics | 1 | None: attributes, dimensions, death loot, spawn rules, natural spawning (15,500 cases), raids and patrols (1,900 cases), spawned mobs' gear, enchantments and state (`finalizeSpawn`, 24,000 cases) and mob AI (92 scenarios: villager breeding and gossip, the warden, ghastlings and copper golems included) match vanilla |
-| Interaction and inventory | 1 | None: menu clicks match over 8,000 click sequences, the loom and the crafter included; recipe book placement (6,000 cases), its buttons (1,200), the saved book (1,500) and the loom and crafter screens (1,600) match vanilla |
-| Menus, HUD and chat | 1 | None: every command runs as vanilla (758 commands over 39,685 parsed inputs), scoreboards and teams match (81,000 operations), the player list matches over 872,000 draw calls with heads drawn from players' skins (authlib's textures, SkinManager's lookup, legacy skin conversion), and the chat matches focused and scrolled; the resource pack screen (selection over 4,000 cases, drawing and its incompatibility confirmation over 3,000 sessions) and the chat input with its command suggestions, usage lines, Tab completion and history (3,000 sessions on vanilla's client command tree) match vanilla |
-| Audio | 1 | None: the sound engine, sound events, music, situational music, ambience and subtitles match vanilla |
-| Block behaviours and ticking | 1 | None: block updates, random ticks, redstone, dispensers (6,000 cases), crafters (4,000 crafts), block entity removal (containers spill, 4,000 cases), copper golem chest sorting and the sculk family (435 scenarios: shrieker warnings and warden summoning included) match vanilla |
+If the app fails to start or behaves unexpectedly, include the iOS version, device model, launcher build number and a sanitized log when reporting the issue. Never share Microsoft tokens, account credentials or private world files.
 
-## Building
+## Credits and licensing
 
-The repository-owned workflow [`.github/workflows/ios-build.yml`](.github/workflows/ios-build.yml)
-builds the iOS Rust target on macOS, runs touch-input and account tests, packages an unsigned IPA,
-and uploads it as a 14-day Actions artifact. The first successful run is recorded
-[here](https://github.com/Obemestandoff2-ai/26.3-rust-ios/actions/runs/49098631460).
-The workflow does not publish a GitHub Release or provide Apple Developer signing.
-Physical-device installation and runtime verification remain outstanding. See
-[docs/ios.md](docs/ios.md) for implementation notes. The original codebase and its history are
-documented at [Horizon](https://github.com/horizon-rust/horizon); see also [CONTRIBUTING.md](CONTRIBUTING.md).
+Horizon Launcher iOS is based on the open-source [Horizon](https://github.com/horizon-rust/horizon) codebase. Upstream authors and third-party components retain their applicable copyrights and license terms.
 
-## License
-
-MIT: see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Upstream
-copyright notices and third-party license terms remain applicable and are preserved.
+This repository includes its [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md). Review those files before redistributing source or binaries.

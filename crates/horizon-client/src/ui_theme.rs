@@ -76,12 +76,14 @@ pub(crate) const RADIUS: f32 = horizon_theme::RADIUS;
 pub(crate) const RADIUS_PLATE: f32 = horizon_theme::RADIUS_PLATE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum Face {
+pub enum Face {
     Regular,
     Medium,
+    PixelSemibold,
+    Mono,
 }
 struct Fonts {
-    faces: [FontRef<'static>; 2],
+    faces: [FontRef<'static>; 4],
 }
 impl Fonts {
     fn load() -> Self {
@@ -90,6 +92,8 @@ impl Fonts {
             faces: [
                 f(horizon_theme::fonts::GEIST_REGULAR),
                 f(horizon_theme::fonts::GEIST_MEDIUM),
+                f(horizon_theme::fonts::PIXEL_SEMIBOLD),
+                f(horizon_theme::fonts::GEIST_MONO),
             ],
         }
     }
@@ -116,6 +120,28 @@ struct Cached {
     left: f32,
     top: f32,
 }
+/// Measure Horizon text in HUD units (density 1). The caller can draw it
+/// at any GUI scale; the logical advance is independent of that scale.
+pub fn measure_hud(atlas: &HudAtlas, face: Face, size: f32, text: &str) -> f32 {
+    // Match Ui::hud: the size is in HUD units, not quarter-sized glyph pixels.
+    let px = size.round();
+    with_cache(atlas, |c| {
+        let font = c.fonts.face(face);
+        let scaled = font.as_scaled(c.fonts.scale(face, px));
+        let mut width = 0.0;
+        let mut previous = None;
+        for character in text.chars() {
+            let glyph = font.glyph_id(character);
+            if let Some(previous) = previous {
+                width += scaled.kern(previous, glyph);
+            }
+            width += scaled.h_advance(glyph);
+            previous = Some(glyph);
+        }
+        width
+    })
+}
+
 /// Glyphs and corner masks rasterized into the atlas region `horizon/ui-text`.
 struct Cache {
     fonts: Fonts,
@@ -292,6 +318,8 @@ pub struct Ui<'a> {
     pub cursor: (f32, f32),
     /// Physical pixels per dp.
     pub density: f32,
+    /// Converts the nominal UI text size into physical font-atlas pixels.
+    font_scale: f32,
     scale: f32,
 }
 impl<'a> Ui<'a> {
@@ -306,10 +334,29 @@ impl<'a> Ui<'a> {
             h: ph / density,
             cursor: (cursor.0 * scale / density, cursor.1 * scale / density),
             density,
+            font_scale: 4.0,
             scale,
             batch,
         }
     }
+    /// Draw in the launcher's existing HUD coordinate system. Unlike new(),
+    /// this keeps layout values in HudBatch units and rasterizes text and
+    /// corner masks at the active physical GUI scale.
+    pub fn hud(atlas: &'a HudAtlas, batch: &'a mut HudBatch, cursor: (f32, f32)) -> Self {
+        let scale = batch.scale;
+        let (w, h) = (batch.width, batch.height);
+        Self {
+            atlas,
+            batch,
+            w,
+            h,
+            cursor,
+            density: scale,
+            font_scale: 4.0,
+            scale,
+        }
+    }
+
     /// Move rasterized glyphs into the batch's atlas uploads (real frames only).
     pub fn finish(self) {
         let pending = with_cache(self.atlas, |c| std::mem::take(&mut c.pending));
@@ -418,7 +465,7 @@ impl<'a> Ui<'a> {
     // ---- text ----
     /// The advance of `text` in dp.
     pub(crate) fn measure(&self, face: Face, size: f32, text: &str) -> f32 {
-        let px = (size * self.density * 4.0).round() / 4.0;
+        let px = (size * self.density * self.font_scale).round() / 4.0;
         with_cache(self.atlas, |c| {
             let font = c.fonts.face(face);
             let scaled = font.as_scaled(c.fonts.scale(face, px));
@@ -438,7 +485,7 @@ impl<'a> Ui<'a> {
     /// Draw a line of text in a `line`-tall box whose top is `y` (the
     /// launcher's line heights: about 1.45 × size for the interface);
     /// returns its width in dp.
-    pub(crate) fn text_line(
+    pub fn text_line(
         &mut self,
         face: Face,
         size: f32,
@@ -448,7 +495,7 @@ impl<'a> Ui<'a> {
         color: u32,
         text: &str,
     ) -> f32 {
-        let px = (size * self.density * 4.0).round() / 4.0;
+        let px = (size * self.density * self.font_scale).round() / 4.0;
         let real = color >> 24 != 0;
         let (x0, y0) = (self.px_x(x), self.px_y(y));
         let box_px = line * self.density;
@@ -527,6 +574,115 @@ impl<'a> Ui<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hud_mode_keeps_launcher_coordinates_and_rasterizes_geist_at_retina_scale() {
+        let atlas = HudAtlas::build(Path::new("/nonexistent/horizon-hud-test-assets")).unwrap();
+        reset_atlas();
+
+        let mut batch = HudBatch::new([2532, 1170]);
+        assert_eq!(batch.scale, 4.0);
+        assert_eq!((batch.width, batch.height), (633.0, 293.0));
+
+        let regular_width = measure_hud(&atlas, Face::Regular, 12.0, "Horizon · Сборки");
+        let medium_width = measure_hud(&atlas, Face::Medium, 11.0, "Horizon · Сборки");
+        let pixel_width = measure_hud(&atlas, Face::PixelSemibold, 13.0, "HORIZON · СБОРКИ");
+        let mono_width = measure_hud(&atlas, Face::Mono, 12.0, "AB12-CD34");
+        assert!(regular_width > 0.0);
+        assert!(medium_width > 0.0);
+        assert!(pixel_width > 0.0);
+        assert!(mono_width > 0.0);
+
+        let mut ui = Ui::hud(&atlas, &mut batch, (0.0, 0.0));
+        assert_eq!((ui.w, ui.h), (633.0, 293.0));
+        assert_eq!(ui.density, 4.0);
+        let drawn_width = ui.text_line(
+            Face::Medium,
+            11.0,
+            13.0,
+            16.0,
+            24.0,
+            crate::hud::rgba(245, 247, 252, 255),
+            "Horizon · Сборки",
+        );
+        assert!(
+            (drawn_width - medium_width).abs() < 0.01,
+            "text layout width must match the Retina HUD renderer"
+        );
+        let pixel_drawn_width = ui.text_line(
+            Face::PixelSemibold,
+            13.0,
+            18.0,
+            16.0,
+            48.0,
+            crate::hud::rgba(245, 247, 252, 255),
+            "HORIZON · СБОРКИ",
+        );
+        assert!(
+            (pixel_drawn_width - pixel_width).abs() < 0.01,
+            "Pixelify label width must match the Retina HUD renderer"
+        );
+        let mono_drawn_width = ui.text_line(
+            Face::Mono,
+            12.0,
+            18.0,
+            16.0,
+            72.0,
+            crate::hud::rgba(245, 247, 252, 255),
+            "AB12-CD34",
+        );
+        assert!(
+            (mono_drawn_width - mono_width).abs() < 0.01,
+            "Geist Mono width must match the Retina HUD renderer"
+        );
+        ui.finish();
+
+        assert!(!batch.patches.is_empty());
+        assert!(!batch.vertices.is_empty());
+        let tallest_landscape_glyph = batch
+            .patches
+            .iter()
+            .map(|patch| patch.height)
+            .max()
+            .unwrap_or(0);
+        assert!(
+            tallest_landscape_glyph >= 20,
+            "landscape glyphs must be rasterized at the 4x Retina scale"
+        );
+
+        let mut portrait_batch = HudBatch::new([1170, 2532]);
+        assert_eq!(portrait_batch.scale, 3.0);
+        assert_eq!(
+            (portrait_batch.width, portrait_batch.height),
+            (390.0, 844.0)
+        );
+        let mut portrait_ui = Ui::hud(&atlas, &mut portrait_batch, (0.0, 0.0));
+        let portrait_width = portrait_ui.text_line(
+            Face::Medium,
+            11.0,
+            13.0,
+            16.0,
+            24.0,
+            crate::hud::rgba(245, 247, 252, 255),
+            "Horizon · Сборки",
+        );
+        assert!(
+            (portrait_width - medium_width).abs() < 0.01,
+            "portrait text layout width must match the logical HUD measurement"
+        );
+        portrait_ui.finish();
+        let tallest_portrait_glyph = portrait_batch
+            .patches
+            .iter()
+            .map(|patch| patch.height)
+            .max()
+            .unwrap_or(0);
+        assert!(
+            tallest_portrait_glyph >= 15,
+            "portrait glyphs must be rasterized at the 3x Retina scale"
+        );
+        reset_atlas();
+    }
 
     #[test]
     fn atlas_reload_regenerates_text_and_corners_at_the_same_address() {
