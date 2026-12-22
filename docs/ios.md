@@ -22,11 +22,12 @@ The IPA is **not signed for App Store distribution**. Sign it with a supported s
 - Bundle identifier: `com.sparkkilyy.horizon` (kept stable to avoid breaking app identity and existing app data).
 - Minimum OS: iOS 15.
 - Supported devices: arm64 iPhone and iPad with Metal support.
-- Orientations: portrait and landscape on iPhone; landscape on iPad.
+- Orientations: portrait and landscape are declared for iPhone; iPad remains landscape-only.
+- iPhone orientation lifecycle: the launcher requests portrait on startup, the Minecraft client requests landscape when the app transitions from `Loading` to `Ready`, and app exit requests portrait again. This uses `UIWindowScene.requestGeometryUpdate` on iOS 16+; on iOS 15, the app follows physical device rotation because scene-geometry requests are unavailable.
 
 ## iOS integration
 
-- `crates/horizon-ios`: UIKit and GameController integration, document picker, links, pasteboard, haptics, alerts and controllers.
+- `crates/horizon-ios`: UIKit orientation requests and safe-area integration, GameController, document picker, links, pasteboard, haptics and alerts.
 - `crates/horizon-account`: Microsoft account sign-in.
 - `crates/horizon-client-input`: touch-control layout, finger tracking and menu gestures.
 - `crates/horizon-client/src/game/touch.rs`: touch HUD, touch-to-game input, keyboard integration, background handling and memory-warning integration.
