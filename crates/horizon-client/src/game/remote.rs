@@ -116,7 +116,7 @@ pub(super) struct Remote {
     pub(super) voice_udp: Option<horizon_voice_protocol::UdpTransport>,
     /// Ephemeral RSA-2048 key pair used to decrypt Plasmo Voice's negotiated config key.
     pub(super) voice_rsa: Option<horizon_protocol::rsa::RsaPrivateKey>,
-    /// Decrypted Plasmo Voice AES key; packet encryption is not wired until the AES layer lands.
+    /// Decrypted Plasmo Voice AES key; transport crypto exists but is not yet attached to the audio worker.
     pub(super) voice_aes_key: Option<Vec<u8>>,
     pub(super) builtin: Arc<Builtin>,
     lang: Arc<Language>,
