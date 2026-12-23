@@ -12845,7 +12845,7 @@ impl ApplicationHandler for Game<'_> {
         }
         self.window = Some(window);
         #[cfg(target_os = "ios")]
-        horizon_ios::force_game_landscape(self.window.as_ref().and_then(ui_view_controller));
+        horizon_ios::force_game_landscape(self.window.as_ref().and_then(|window| ui_view_controller(window)));
         self.apply_settings();
         self.previous = Instant::now();
     }
@@ -12858,7 +12858,7 @@ impl ApplicationHandler for Game<'_> {
         // on the first resize (and subsequent scene resizes), when the scene is attached.
         #[cfg(target_os = "ios")]
         if matches!(&event, WindowEvent::Resized(_)) {
-            horizon_ios::force_game_landscape(self.window.as_ref().and_then(ui_view_controller));
+            horizon_ios::force_game_landscape(self.window.as_ref().and_then(|window| ui_view_controller(window)));
         }
         #[cfg(target_os = "ios")]
         if let WindowEvent::KeyboardInput { event, .. } = &event
