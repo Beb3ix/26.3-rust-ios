@@ -601,7 +601,7 @@ fn receive_play(
             play::Clientbound::CustomPayload(p) if p.channel == "minecraft:brand" => {
                 receive_brand(&p, send);
             }
-            play::Clientbound::CustomPayload(p) if p.channel == "plasmo:voice/v2" => {
+            play::Clientbound::CustomPayload(p) if p.channel == horizon_voice_protocol::CONTROL_CHANNEL => {
                 if send.send(Event::VoicePayload(p.data)).is_err() {
                     return Ok("Disconnected".into());
                 }
