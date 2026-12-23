@@ -355,6 +355,19 @@ mod control_tests {
     use super::*;
 
     #[test]
+    fn control_kind_ids_match_upstream_2_2_1_registry() {
+        assert_eq!(ControlKind::Connection as u8, 1);
+        assert_eq!(ControlKind::PlayerInfoRequest as u8, 2);
+        assert_eq!(ControlKind::Config as u8, 3);
+        assert_eq!(ControlKind::LanguageRequest as u8, 5);
+        assert_eq!(ControlKind::PlayerInfo as u8, 10);
+        assert_eq!(ControlKind::PlayerState as u8, 11);
+        assert_eq!(ControlKind::DistanceVisualize as u8, 14);
+        assert_eq!(ControlKind::SourceInfo as u8, 16);
+        assert_eq!(ControlKind::AnimatedActionBar as u8, 26);
+    }
+
+    #[test]
     fn decodes_connection_control_packet() {
         let mut bytes = vec![1];
         bytes.extend_from_slice(&[0x44; 16]);
