@@ -1,0 +1,348 @@
+//! Opus framing and bounded playout buffering for native voice sessions.
+//!
+//! The wire codec is 48 kHz Opus in 20 ms frames. This crate deliberately
+//! does not own microphone or speaker devices; the platform audio layer feeds
+//! PCM into VoiceEncoder and consumes decoded PCM from VoiceDecoder.
+
+use std::collections::BTreeMap;
+
+use opus_rs::{Application, OpusDecoder, OpusEncoder};
+
+/// Plasmo Voice's standard audio sample rate.
+pub const SAMPLE_RATE: u32 = 48_000;
+/// Plasmo Voice sends 20 ms frames.
+pub const FRAME_DURATION_MS: u32 = 20;
+/// Samples per channel in one 20 ms frame at 48 kHz.
+pub const FRAME_SAMPLES: usize = (SAMPLE_RATE / 1000 * FRAME_DURATION_MS) as usize;
+/// Largest encrypted or unencrypted Opus frame accepted by the surrounding protocol.
+pub const MAX_FRAME_BYTES: usize = 2048;
+/// The channel counts supported by the native voice path.
+pub const MIN_CHANNELS: u8 = 1;
+pub const MAX_CHANNELS: u8 = 2;
+
+/// Errors from frame validation or the Opus codec.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AudioError {
+    InvalidChannels(u8),
+    InvalidPcmLength { expected: usize, actual: usize },
+    EncodedFrameTooLarge(usize),
+    Codec(String),
+}
+
+impl std::fmt::Display for AudioError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidChannels(channels) => write!(f, "unsupported voice channel count: {channels}"),
+            Self::InvalidPcmLength { expected, actual } => {
+                write!(f, "invalid 20 ms PCM frame: expected {expected} samples, got {actual}")
+            }
+            Self::EncodedFrameTooLarge(length) => {
+                write!(f, "encoded voice frame exceeds {MAX_FRAME_BYTES} bytes: {length}")
+            }
+            Self::Codec(error) => write!(f, "Opus codec: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for AudioError {}
+
+fn validate_channels(channels: u8) -> Result<usize, AudioError> {
+    if !(MIN_CHANNELS..=MAX_CHANNELS).contains(&channels) {
+        return Err(AudioError::InvalidChannels(channels));
+    }
+    Ok(usize::from(channels))
+}
+
+/// Stateful 48 kHz Opus VOIP encoder. Pass exactly 960 samples per channel
+/// for every call; mono input has 960 samples and stereo has 1,920 interleaved
+/// samples.
+pub struct VoiceEncoder {
+    encoder: OpusEncoder,
+    channels: usize,
+}
+
+impl VoiceEncoder {
+    pub fn new(channels: u8) -> Result<Self, AudioError> {
+        let channels = validate_channels(channels)?;
+        let mut encoder = OpusEncoder::new(SAMPLE_RATE as i32, channels, Application::Voip)
+            .map_err(|error| AudioError::Codec(error.to_owned()))?;
+        // A moderate VOIP bitrate; servers may negotiate a codec profile later.
+        encoder
+            .set_bitrate(if channels == 1 { 32_000 } else { 64_000 })
+            .map_err(|error| AudioError::Codec(error.to_owned()))?;
+        encoder
+            .set_complexity(5)
+            .map_err(|error| AudioError::Codec(error.to_owned()))?;
+        Ok(Self { encoder, channels })
+    }
+
+    pub fn channels(&self) -> u8 {
+        self.channels as u8
+    }
+
+    /// Encode one interleaved signed-16-bit PCM frame into an owned Opus packet.
+    pub fn encode_20ms(&mut self, pcm: &[i16]) -> Result<Vec<u8>, AudioError> {
+        let expected = FRAME_SAMPLES * self.channels;
+        if pcm.len() != expected {
+            return Err(AudioError::InvalidPcmLength { expected, actual: pcm.len() });
+        }
+        let mut packet = vec![0u8; MAX_FRAME_BYTES];
+        let written = self
+            .encoder
+            .encode_i16(pcm, FRAME_SAMPLES, &mut packet)
+            .map_err(|error| AudioError::Codec(error.to_owned()))?;
+        if written == 0 || written > MAX_FRAME_BYTES {
+            return Err(AudioError::EncodedFrameTooLarge(written));
+        }
+        packet.truncate(written);
+        Ok(packet)
+    }
+}
+
+/// Stateful Opus VOIP decoder. Its output is interleaved normalized f32 PCM.
+pub struct VoiceDecoder {
+    decoder: OpusDecoder,
+    channels: usize,
+}
+
+impl VoiceDecoder {
+    pub fn new(channels: u8) -> Result<Self, AudioError> {
+        let channels = validate_channels(channels)?;
+        let decoder = OpusDecoder::new(SAMPLE_RATE as i32, channels)
+            .map_err(|error| AudioError::Codec(error.to_owned()))?;
+        Ok(Self { decoder, channels })
+    }
+
+    pub fn channels(&self) -> u8 {
+        self.channels as u8
+    }
+
+    /// Decode one Opus frame. Pass None for a missing frame to invoke Opus PLC.
+    /// The output always reserves one 20 ms frame of interleaved samples.
+    pub fn decode_20ms(&mut self, packet: Option<&[u8]>) -> Result<Vec<f32>, AudioError> {
+        let input = packet.unwrap_or(&[]);
+        if input.len() > MAX_FRAME_BYTES {
+            return Err(AudioError::EncodedFrameTooLarge(input.len()));
+        }
+        let mut pcm = vec![0.0f32; FRAME_SAMPLES * self.channels];
+        let decoded = self
+            .decoder
+            .decode(input, FRAME_SAMPLES, &mut pcm)
+            .map_err(|error| AudioError::Codec(error.to_owned()))?;
+        let decoded_samples = decoded
+            .checked_mul(self.channels)
+            .ok_or_else(|| AudioError::Codec("decoded sample count overflow".into()))?;
+        if decoded_samples > pcm.len() {
+            return Err(AudioError::Codec("decoder returned an invalid sample count".into()));
+        }
+        pcm.truncate(decoded_samples);
+        Ok(pcm)
+    }
+}
+
+/// Result of requesting the next 20 ms playout slot.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PlayoutFrame {
+    /// Not enough packets have arrived to start playout, or the queue is empty
+    /// before its initial prebuffer has filled.
+    Waiting,
+    /// The next in-order encoded Opus frame.
+    Packet(Vec<u8>),
+    /// The next sequence number did not arrive; the caller should invoke Opus PLC.
+    Lost,
+}
+
+/// Result of inserting a frame into a jitter buffer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InsertResult {
+    Inserted,
+    Duplicate,
+    Late,
+    Full,
+    TooFarAhead,
+}
+
+/// Bounded, sequence-aware jitter buffer for one remote voice source.
+///
+/// Playout starts after prebuffer_frames distinct packets have accumulated.
+/// Once started, each call to pop_next advances exactly one 20 ms slot;
+/// a missing sequence yields Lost, allowing the decoder to run PLC.
+pub struct JitterBuffer {
+    frames: BTreeMap<i64, Vec<u8>>,
+    next_sequence: Option<i64>,
+    prebuffer_frames: usize,
+    capacity: usize,
+}
+
+impl Default for JitterBuffer {
+    fn default() -> Self {
+        Self::new(3, 32)
+    }
+}
+
+impl JitterBuffer {
+    /// Create a jitter buffer with a startup prebuffer and a hard packet cap.
+    /// The prebuffer is clamped to 1..=capacity; capacity is clamped to at least 1.
+    pub fn new(prebuffer_frames: usize, capacity: usize) -> Self {
+        let capacity = capacity.max(1);
+        Self {
+            frames: BTreeMap::new(),
+            next_sequence: None,
+            prebuffer_frames: prebuffer_frames.clamp(1, capacity),
+            capacity,
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.frames.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.frames.is_empty()
+    }
+
+    pub fn is_playing(&self) -> bool {
+        self.next_sequence.is_some()
+    }
+
+    /// Insert an encoded frame. Old, duplicate and unbounded-future packets
+    /// are discarded without allocating unbounded queue memory.
+    pub fn insert(&mut self, sequence: i64, packet: Vec<u8>) -> InsertResult {
+        if packet.is_empty() || packet.len() > MAX_FRAME_BYTES {
+            return InsertResult::TooFarAhead;
+        }
+        if let Some(next) = self.next_sequence {
+            if sequence < next {
+                return InsertResult::Late;
+            }
+            let distance = i128::from(sequence) - i128::from(next);
+            if distance >= self.capacity as i128 {
+                return InsertResult::TooFarAhead;
+            }
+        }
+        if self.frames.contains_key(&sequence) {
+            return InsertResult::Duplicate;
+        }
+        if self.frames.len() >= self.capacity {
+            return InsertResult::Full;
+        }
+        self.frames.insert(sequence, packet);
+        InsertResult::Inserted
+    }
+
+    /// Pop one 20 ms playout slot.
+    pub fn pop_next(&mut self) -> PlayoutFrame {
+        let Some(mut next) = self.next_sequence else {
+            if self.frames.len() < self.prebuffer_frames {
+                return PlayoutFrame::Waiting;
+            }
+            let Some(first) = self.frames.keys().next().copied() else {
+                return PlayoutFrame::Waiting;
+            };
+            self.next_sequence = Some(first);
+            next = first;
+        };
+
+        self.next_sequence = Some(next.saturating_add(1));
+        match self.frames.remove(&next) {
+            Some(packet) => PlayoutFrame::Packet(packet),
+            None => PlayoutFrame::Lost,
+        }
+    }
+
+    /// Drop queued packets and restart prebuffering (e.g. after source recreation).
+    pub fn reset(&mut self) {
+        self.frames.clear();
+        self.next_sequence = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pcm_frame(channels: usize) -> Vec<i16> {
+        (0..FRAME_SAMPLES * channels)
+            .map(|index| {
+                let phase = (index / channels) as f32 / SAMPLE_RATE as f32;
+                (phase * std::f32::consts::TAU * 440.0).sin().mul_add(12_000.0, 0.0) as i16
+            })
+            .collect()
+    }
+
+    #[test]
+    fn encodes_and_decodes_mono_and_stereo_twenty_ms_frames() {
+        for channels in [1u8, 2] {
+            let pcm = pcm_frame(usize::from(channels));
+            let mut encoder = VoiceEncoder::new(channels).unwrap();
+            let packet = encoder.encode_20ms(&pcm).unwrap();
+            assert!(!packet.is_empty());
+            assert!(packet.len() <= MAX_FRAME_BYTES);
+
+            let mut decoder = VoiceDecoder::new(channels).unwrap();
+            let decoded = decoder.decode_20ms(Some(&packet)).unwrap();
+            assert_eq!(decoded.len(), FRAME_SAMPLES * usize::from(channels));
+            assert!(decoded.iter().all(|sample| sample.is_finite()));
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_channel_counts_and_frame_lengths() {
+        assert!(matches!(VoiceEncoder::new(0), Err(AudioError::InvalidChannels(0))));
+        assert!(matches!(VoiceDecoder::new(3), Err(AudioError::InvalidChannels(3))));
+        let mut encoder = VoiceEncoder::new(1).unwrap();
+        assert_eq!(
+            encoder.encode_20ms(&[0; FRAME_SAMPLES - 1]),
+            Err(AudioError::InvalidPcmLength {
+                expected: FRAME_SAMPLES,
+                actual: FRAME_SAMPLES - 1,
+            })
+        );
+    }
+
+    #[test]
+    fn decoder_uses_packet_loss_concealment_for_missing_frames() {
+        let mut decoder = VoiceDecoder::new(1).unwrap();
+        let recovered = decoder.decode_20ms(None).unwrap();
+        assert_eq!(recovered.len(), FRAME_SAMPLES);
+        assert!(recovered.iter().all(|sample| sample.is_finite()));
+    }
+
+    #[test]
+    fn jitter_buffer_reorders_packets_and_waits_for_prebuffer() {
+        let mut buffer = JitterBuffer::new(3, 8);
+        assert_eq!(buffer.insert(10, vec![10]), InsertResult::Inserted);
+        assert_eq!(buffer.insert(12, vec![12]), InsertResult::Inserted);
+        assert_eq!(buffer.pop_next(), PlayoutFrame::Waiting);
+        assert_eq!(buffer.insert(11, vec![11]), InsertResult::Inserted);
+        assert_eq!(buffer.pop_next(), PlayoutFrame::Packet(vec![10]));
+        assert_eq!(buffer.pop_next(), PlayoutFrame::Packet(vec![11]));
+        assert_eq!(buffer.pop_next(), PlayoutFrame::Packet(vec![12]));
+    }
+
+    #[test]
+    fn jitter_buffer_reports_loss_and_rejects_late_duplicate_and_far_packets() {
+        let mut buffer = JitterBuffer::new(2, 8);
+        assert_eq!(buffer.insert(20, vec![20]), InsertResult::Inserted);
+        assert_eq!(buffer.insert(21, vec![21]), InsertResult::Inserted);
+        assert_eq!(buffer.insert(21, vec![0]), InsertResult::Duplicate);
+        assert_eq!(buffer.pop_next(), PlayoutFrame::Packet(vec![20]));
+        assert_eq!(buffer.insert(20, vec![0]), InsertResult::Late);
+        assert_eq!(buffer.insert(30, vec![30]), InsertResult::TooFarAhead);
+        assert_eq!(buffer.pop_next(), PlayoutFrame::Packet(vec![21]));
+        assert_eq!(buffer.pop_next(), PlayoutFrame::Lost);
+    }
+
+    #[test]
+    fn jitter_buffer_has_a_hard_capacity_and_can_reset() {
+        let mut buffer = JitterBuffer::new(2, 2);
+        assert_eq!(buffer.insert(1, vec![1]), InsertResult::Inserted);
+        assert_eq!(buffer.insert(2, vec![2]), InsertResult::Inserted);
+        assert_eq!(buffer.insert(3, vec![3]), InsertResult::Full);
+        assert_eq!(buffer.pop_next(), PlayoutFrame::Packet(vec![1]));
+        buffer.reset();
+        assert!(!buffer.is_playing());
+        assert_eq!(buffer.len(), 0);
+        assert_eq!(buffer.pop_next(), PlayoutFrame::Waiting);
+    }
+}
