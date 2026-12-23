@@ -33,13 +33,23 @@ pub enum AudioError {
 impl std::fmt::Display for AudioError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::InvalidChannels(channels) => write!(f, "unsupported voice channel count: {channels}"),
-            Self::InvalidSampleRate(rate) => write!(f, "unsupported microphone sample rate: {rate} Hz"),
+            Self::InvalidChannels(channels) => {
+                write!(f, "unsupported voice channel count: {channels}")
+            }
+            Self::InvalidSampleRate(rate) => {
+                write!(f, "unsupported microphone sample rate: {rate} Hz")
+            }
             Self::InvalidPcmLength { expected, actual } => {
-                write!(f, "invalid 20 ms PCM frame: expected {expected} samples, got {actual}")
+                write!(
+                    f,
+                    "invalid 20 ms PCM frame: expected {expected} samples, got {actual}"
+                )
             }
             Self::EncodedFrameTooLarge(length) => {
-                write!(f, "encoded voice frame exceeds {MAX_FRAME_BYTES} bytes: {length}")
+                write!(
+                    f,
+                    "encoded voice frame exceeds {MAX_FRAME_BYTES} bytes: {length}"
+                )
             }
             Self::Codec(error) => write!(f, "Opus codec: {error}"),
         }
@@ -83,7 +93,10 @@ impl VoiceEncoder {
     pub fn encode_20ms(&mut self, pcm: &[i16]) -> Result<Vec<u8>, AudioError> {
         let expected = FRAME_SAMPLES * self.channels;
         if pcm.len() != expected {
-            return Err(AudioError::InvalidPcmLength { expected, actual: pcm.len() });
+            return Err(AudioError::InvalidPcmLength {
+                expected,
+                actual: pcm.len(),
+            });
         }
         let mut packet = vec![0u8; MAX_FRAME_BYTES];
         let written = self
@@ -132,7 +145,9 @@ impl VoiceDecoder {
             .checked_mul(self.channels)
             .ok_or_else(|| AudioError::Codec("decoded sample count overflow".into()))?;
         if decoded_samples > pcm.len() {
-            return Err(AudioError::Codec("decoder returned an invalid sample count".into()));
+            return Err(AudioError::Codec(
+                "decoder returned an invalid sample count".into(),
+            ));
         }
         pcm.truncate(decoded_samples);
         Ok(pcm)
@@ -424,7 +439,9 @@ mod tests {
         (0..FRAME_SAMPLES * channels)
             .map(|index| {
                 let phase = (index / channels) as f32 / SAMPLE_RATE as f32;
-                (phase * std::f32::consts::TAU * 440.0).sin().mul_add(12_000.0, 0.0) as i16
+                (phase * std::f32::consts::TAU * 440.0)
+                    .sin()
+                    .mul_add(12_000.0, 0.0) as i16
             })
             .collect()
     }
@@ -447,8 +464,14 @@ mod tests {
 
     #[test]
     fn rejects_invalid_channel_counts_and_frame_lengths() {
-        assert!(matches!(VoiceEncoder::new(0), Err(AudioError::InvalidChannels(0))));
-        assert!(matches!(VoiceDecoder::new(3), Err(AudioError::InvalidChannels(3))));
+        assert!(matches!(
+            VoiceEncoder::new(0),
+            Err(AudioError::InvalidChannels(0))
+        ));
+        assert!(matches!(
+            VoiceDecoder::new(3),
+            Err(AudioError::InvalidChannels(3))
+        ));
         let mut encoder = VoiceEncoder::new(1).unwrap();
         assert_eq!(
             encoder.encode_20ms(&[0; FRAME_SAMPLES - 1]),
@@ -474,15 +497,17 @@ mod tests {
         assert_eq!(encoded.len(), 1);
         encoded.extend(capture.encode_ready_frames(&tone(882)).unwrap());
         assert_eq!(encoded.len(), 2);
-        assert!(encoded.iter().all(|packet| !packet.is_empty() && packet.len() <= MAX_FRAME_BYTES));
+        assert!(
+            encoded
+                .iter()
+                .all(|packet| !packet.is_empty() && packet.len() <= MAX_FRAME_BYTES)
+        );
     }
 
     #[test]
     fn resamples_stereo_and_rejects_bad_input() {
         let mut resampler = PcmResampler::new(48_000, 2).unwrap();
-        let input = (0..961)
-            .flat_map(|_| [0.25f32, -0.25])
-            .collect::<Vec<_>>();
+        let input = (0..961).flat_map(|_| [0.25f32, -0.25]).collect::<Vec<_>>();
         let output = resampler.process(&input).unwrap();
         assert_eq!(output.len() % 2, 0);
         assert!(output.len() >= 1_900);
