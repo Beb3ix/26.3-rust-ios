@@ -37,6 +37,12 @@ pub enum VoicePacket {
         time_ms: i64,
         server: Option<(String, u16)>,
     },
+    SelfAudioInfo {
+        source_id: [u8; 16],
+        sequence: i64,
+        data: Option<Vec<u8>>,
+        distance: i16,
+    },
     PlayerAudio {
         frame: AudioFrame,
         activation_id: [u8; 16],
@@ -92,6 +98,26 @@ impl Datagram {
     /// Encode a Plasmo Voice UDP audio datagram. The timestamp is supplied by the caller
     /// so tests and packet replay are deterministic.
     pub fn encode(&self) -> Result<Vec<u8>, DecodeError> {
+        if let VoicePacket::SelfAudioInfo { source_id, sequence, data, distance } = &self.packet {
+            let mut out = Vec::with_capacity(HEADER_LEN + 27 + data.as_ref().map_or(0, Vec::len));
+            out.extend_from_slice(&MAGIC.to_be_bytes());
+            out.push(PacketKind::SelfAudioInfo as u8);
+            out.extend_from_slice(&self.header.secret);
+            out.extend_from_slice(&self.header.timestamp_ms.to_be_bytes());
+            out.extend_from_slice(source_id);
+            out.extend_from_slice(&sequence.to_be_bytes());
+            out.push(u8::from(data.is_some()));
+            if let Some(data) = data {
+                if data.is_empty() || data.len() > MAX_AUDIO_FRAME {
+                    return Err(DecodeError::InvalidLength(data.len()));
+                }
+                out.extend_from_slice(&(data.len() as i32).to_be_bytes());
+                out.extend_from_slice(data);
+            }
+            out.extend_from_slice(&distance.to_be_bytes());
+            return Ok(out);
+        }
+
         if let VoicePacket::Ping { time_ms, server } = &self.packet {
             let mut out = Vec::with_capacity(HEADER_LEN + 10 + server.as_ref().map_or(0, |(host, _)| host.len() + 4));
             out.extend_from_slice(&MAGIC.to_be_bytes());
@@ -111,7 +137,7 @@ impl Datagram {
         }
 
         let (kind, frame, tail): (u8, &AudioFrame, Vec<u8>) = match &self.packet {
-            VoicePacket::Ping { .. } => unreachable!(),
+            VoicePacket::Ping { .. } | VoicePacket::SelfAudioInfo { .. } => unreachable!(),
             VoicePacket::PlayerAudio { frame, activation_id, distance, stereo } => {
                 let mut tail = Vec::with_capacity(19);
                 tail.extend_from_slice(activation_id);
@@ -157,6 +183,32 @@ impl Datagram {
         let secret = take::<16>(&mut rest)?;
         if &secret != expected_secret { return Err(DecodeError::SecretMismatch); }
         let timestamp_ms = read_i64(&mut rest)?;
+        if kind == PacketKind::SelfAudioInfo {
+            let source_id = take::<16>(&mut rest)?;
+            let sequence = read_i64(&mut rest)?;
+            let has_data = match take::<1>(&mut rest)?[0] {
+                0 => false,
+                1 => true,
+                value => return Err(DecodeError::InvalidBoolean(value)),
+            };
+            let data = if has_data {
+                let length = read_i32(&mut rest)?;
+                if length <= 0 || length as usize > MAX_AUDIO_FRAME {
+                    return Err(DecodeError::InvalidLength(length.max(0) as usize));
+                }
+                Some(take_vec(&mut rest, length as usize)?)
+            } else {
+                None
+            };
+            let distance = read_i16(&mut rest)?;
+            if !rest.is_empty() {
+                return Err(DecodeError::TrailingBytes(rest.len()));
+            }
+            return Ok(Self {
+                header: Header { kind, secret, timestamp_ms },
+                packet: VoicePacket::SelfAudioInfo { source_id, sequence, data, distance },
+            });
+        }
         if kind == PacketKind::Ping {
             let time_ms = read_i64(&mut rest)?;
             let server = if rest.is_empty() {
