@@ -43,5 +43,7 @@ jobs:
         run: cargo check --locked -p horizon-voice-audio
       - name: Check protocol crate
         run: cargo check --locked -p horizon-voice-protocol
+      - name: Test Horizon voice mixer
+        run: cargo test --locked -p horizon-client --lib audio::tests::voice_source
       - name: Check Horizon client integration
         run: cargo check --locked -p horizon-client
