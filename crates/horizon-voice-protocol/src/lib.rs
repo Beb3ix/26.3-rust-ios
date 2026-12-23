@@ -152,7 +152,9 @@ impl Datagram {
                 let activation_id = take::<16>(&mut rest)?;
                 let distance = read_i16(&mut rest)?;
                 let stereo = match take::<1>(&mut rest)?[0] {
-                    0 => false, 1 => true, _ => return Err(DecodeError::Truncated),
+                    0 => false,
+                    1 => true,
+                    value => return Err(DecodeError::InvalidBoolean(value)),
                 };
                 VoicePacket::PlayerAudio { frame, activation_id, distance, stereo }
             }
