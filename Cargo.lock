@@ -1440,6 +1440,7 @@ dependencies = [
  "horizon-telemetry",
  "horizon-theme",
  "horizon-threads",
+ "horizon-voice-audio",
  "horizon-voice-protocol",
  "horizon-world",
  "log",
