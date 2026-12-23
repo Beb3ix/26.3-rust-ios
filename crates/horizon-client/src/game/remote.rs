@@ -79,6 +79,53 @@ impl ChunkGenerator for NoTerrain {
     }
 }
 
+/// Resolve a Plasmo Voice source to a world-space position for the spatial mixer.
+fn voice_source_position(
+    remote: &Remote,
+    source: &horizon_voice_protocol::VoiceSourceInfo,
+    listener: Option<[f64; 3]>,
+) -> Option<[f32; 3]> {
+    let player_position = |uuid: [u8; 16]| {
+        let profile = u128::from_be_bytes(uuid);
+        let entity_id = remote
+            .level_players
+            .iter()
+            .find_map(|(entity_id, candidate)| (*candidate == profile).then_some(*entity_id))?;
+        remote.entities.get(&entity_id).map(|entity| entity.position)
+    };
+    let to_f32 = |position: [f64; 3]| {
+        [position[0] as f32, position[1] as f32, position[2] as f32]
+    };
+    match &source.extra {
+        horizon_voice_protocol::VoiceSourceExtra::Player(player) => {
+            player_position(player.uuid).map(to_f32)
+        }
+        horizon_voice_protocol::VoiceSourceExtra::Entity { entity_id } => {
+            remote.entities.get(entity_id).map(|entity| to_f32(entity.position))
+        }
+        horizon_voice_protocol::VoiceSourceExtra::Static { position, .. } => {
+            Some([position[0] as f32, position[1] as f32, position[2] as f32])
+        }
+        horizon_voice_protocol::VoiceSourceExtra::Direct {
+            sender,
+            relative_position,
+            camera_relative,
+        } => {
+            let base = if *camera_relative {
+                listener
+            } else {
+                sender.as_ref().and_then(|profile| player_position(profile.uuid))
+            }?;
+            let offset = relative_position.unwrap_or([0.0; 3]);
+            Some([
+                (base[0] + offset[0]) as f32,
+                (base[1] + offset[1]) as f32,
+                (base[2] + offset[2]) as f32,
+            ])
+        }
+    }
+}
+
 /// A server entity the client tracks (position as last sent).
 struct Tracked {
     kind: String,
@@ -3986,9 +4033,93 @@ impl Game<'_> {
         Ok(())
     }
 
+    /// Decode one 20 ms playout slot per active source and enqueue PCM into the game mixer.
+    fn tick_voice_playback(&mut self) {
+        let listener = self.player.as_ref().map(|player| {
+            [
+                player.position.x,
+                player.position.y,
+                player.position.z,
+            ]
+        });
+        let mut output = Vec::new();
+        let mut ended = Vec::new();
+
+        if let Some(remote) = self.remote.as_mut() {
+            let source_ids = remote.voice_sources.keys().copied().collect::<Vec<_>>();
+            for source_id in source_ids {
+                let Some(source) = remote.voice_sources.get(&source_id).cloned() else {
+                    continue;
+                };
+                let position = voice_source_position(remote, &source, listener);
+                let gain = remote
+                    .voice_source_lines
+                    .get(&source.line_id)
+                    .map_or(1.0, |line| line.default_volume as f32);
+                let max_distance = remote
+                    .voice_source_distances
+                    .get(&source_id)
+                    .copied()
+                    .filter(|distance| *distance > 0.0);
+                let channels = if source.stereo { 2 } else { 1 };
+
+                let playout = remote
+                    .voice_jitter
+                    .get_mut(&source_id)
+                    .map_or(horizon_voice_audio::PlayoutFrame::Waiting, |jitter| {
+                        jitter.pop_next()
+                    });
+                let pcm = match playout {
+                    horizon_voice_audio::PlayoutFrame::Waiting => None,
+                    horizon_voice_audio::PlayoutFrame::Packet(encoded) => {
+                        remote
+                            .voice_decoders
+                            .get_mut(&source_id)
+                            .and_then(|decoder| decoder.decode_20ms(Some(&encoded)).ok())
+                    }
+                    horizon_voice_audio::PlayoutFrame::Lost => remote
+                        .voice_decoders
+                        .get_mut(&source_id)
+                        .and_then(|decoder| decoder.decode_20ms(None).ok()),
+                };
+                output.push((source_id, position, gain, max_distance, channels, pcm));
+
+                let finished = remote.voice_source_ends.get(&source_id).is_some_and(|end| {
+                    remote.voice_jitter.get(&source_id).is_none_or(|jitter| {
+                        jitter.is_empty()
+                            && jitter.next_sequence().is_none_or(|next| next > *end)
+                    })
+                });
+                if finished {
+                    ended.push(source_id);
+                }
+            }
+
+            for source_id in &ended {
+                remote.voice_sources.remove(source_id);
+                remote.voice_jitter.remove(source_id);
+                remote.voice_decoders.remove(source_id);
+                remote.voice_source_ends.remove(source_id);
+                remote.voice_source_distances.remove(source_id);
+            }
+        }
+
+        for (source_id, position, gain, max_distance, channels, pcm) in output {
+            self.audio
+                .set_voice_source(source_id, position, gain, max_distance);
+            if let Some(pcm) = pcm {
+                let _ = self.audio.push_voice_pcm(source_id, &pcm, channels);
+            }
+        }
+        for source_id in ended {
+            self.audio.remove_voice_source(source_id);
+        }
+    }
+
     /// One client tick while connected (Minecraft.tick with a ClientLevel).
     pub(super) fn tick_remote(&mut self) -> Result<()> {
         self.tick_remote_level()?;
+        self.tick_voice_playback();
         // Client mods tick on any server, single player's own included.
         self.tick_mods();
         self.native_tick();
