@@ -1413,6 +1413,7 @@ dependencies = [
 name = "horizon-client"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "ab_glyph",
  "bytemuck",
  "chrono",
