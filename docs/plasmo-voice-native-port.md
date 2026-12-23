@@ -79,14 +79,20 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 - Implemented AES-128/192/256-CBC with PKCS#7 padding (equivalent to Java's AES `PKCS5Padding`), a fresh random 16-byte IV per encrypted audio frame, and the upstream IV-prefixed representation.
 - Encrypted UDP helpers apply AES to the Opus byte array inside the audio packet. The UDP magic, connection secret, timestamp, sequence number and audio metadata remain unencrypted, matching the upstream packet layout.
 - Added tests for AES key sizes, random IV generation, malformed ciphertext/padding, and encryption placement inside UDP audio packets.
-- Added a dedicated GitHub Actions workflow for protocol tests and the Horizon client compile check.
+- Added TCP control packet codecs for player lists and updates, disconnects, player/entity/static/direct source metadata, self-source metadata, source audio termination, activation registration/removal and dynamic source-line registration/membership changes.
+- Added deterministic Java-compatible UUID v3 derivation for activation and source-line names.
+- Added the pure-Rust `horizon-voice-audio` crate using `opus-rs`: 48 kHz mono/stereo 20 ms Opus encode/decode, packet-loss concealment and a bounded sequence-aware jitter buffer.
+- Added a dedicated UDP receive worker. It decrypts UDP audio frames off the game/render thread and transfers bounded packets to the game loop.
+- The game loop decodes one jitter-buffer playout slot per tick and sends PCM to Horizon's existing audio mixer. The mixer now queues, resamples, spatializes and plays remote voice sources alongside ordinary game audio.
+- Added the iOS `NSMicrophoneUsageDescription` privacy string. This does not yet enable microphone capture.
+- Added GitHub Actions checks for protocol, Opus audio and Horizon client compilation.
 
 ## Current blockers
 
-- The remote session retains the negotiated AES key, and the protocol crate exposes encrypted UDP send/receive methods. These methods are not yet called by an audio pipeline because Opus capture/playback is not implemented.
-- The ConfigPacket parser now reads capture codec parameters, optional encryption metadata, source lines and player allow-lists, activation modes and distance sets, permissions, and the optional PlayerIconConfig extension. It accepts legacy packets that end after permissions (pre-2.1.7 servers). Java Modified UTF-8 is decoded, including NUL and surrogate pairs.
-- Opus encode/decode, 20 ms frame scheduling, UDP keepalive, jitter buffering, source lifecycle and spatial playback remain unimplemented.
-- The existing `cpal` path is not an iOS microphone implementation. iOS capture needs AVAudioSession/AVAudioEngine integration, explicit permission handling, and interruption/route-change handling.
+- The receive path is wired through UDP decryption, Opus decoding, jitter buffering and the shared output mixer, but its runtime behaviour has not yet been tested against a real server. Packet timestamps and server keepalive/ping response handling are not implemented.
+- The ConfigPacket parser reads capture codec parameters, optional encryption metadata, source lines and player allow-lists, activation modes and distance sets, permissions, and optional PlayerIconConfig. It accepts legacy packets that end after permissions (pre-2.1.7 servers). Java Modified UTF-8 is decoded, including NUL and surrogate pairs.
+- Opus encoding exists as a tested crate API, but the client does not yet capture microphone audio or send PlayerAudio UDP frames. Push-to-talk, voice activation, mute/deafen controls and the UI are not wired.
+- iOS microphone capture still needs AVAudioSession/AVAudioEngine integration, explicit permission request, and interruption/route-change handling. The Info.plist usage string alone does not request permission or open the microphone.
 - End-to-end interoperability against a real Paper + Plasmo Voice 2.2.1 server has not yet been demonstrated. Passing unit tests and compilation are not a substitute for that test.
 - The sandboxed mod API cannot open sockets or access audio input; `.hmod` remains the wrong integration layer.
 
@@ -95,4 +101,5 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 - The protocol crate implements AES-128/192/256-CBC with Java-compatible PKCS5 padding for the **audio frame bytes only**. Each encrypted frame carries a fresh random 16-byte IV prefix; the UDP packet header and source/activation metadata remain in plaintext.
 - Added encrypted UDP transport methods and tests for the IV prefix, random IV uniqueness, all supported key sizes, invalid ciphertext/padding, and exact wire placement.
 - Added full ConfigPacket decoding and tests for source lines, activation settings, permission maps, PlayerIconConfig and legacy configs without the icon extension.
-- The latest successful protocol test run had 15/16 tests passing; one Modified UTF test fixture used the wrong low-surrogate bytes and has been corrected in the branch. The current rerun is pending. A client-wide compile and real server interoperability test are still outstanding.
+- A previous CI run passed the Opus/audio crate tests, protocol tests and client compile before the additional TCP source lifecycle and receive/mix integration edits. The latest source lifecycle and audio mixer changes still require a fresh CI run.
+- A client-wide compile has previously passed for the protocol/Opus components; no physical iPhone build or Paper + Plasmo Voice 2.2.1 interoperability run has been completed.
