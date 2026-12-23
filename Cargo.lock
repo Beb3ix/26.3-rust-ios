@@ -295,8 +295,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cdeb9d870516001442e364c5220d3574d2da8dc765554b4a617230d33fa58ef5"
 dependencies = [
  "objc2 0.6.5",
-]
-
+ ]
 
 [[package]]
 name = "bumpalo"
@@ -1726,6 +1725,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "horizon-voice-audio"
+version = "0.1.0"
+dependencies = [
+ "opus-rs",
+]
+
+[[package]]
 name = "horizon-voice-protocol"
 version = "0.1.0"
 dependencies = [
@@ -2804,6 +2810,12 @@ dependencies = [
  "is-wsl",
  "libc",
 ]
+
+[[package]]
+name = "opus-rs"
+version = "0.1.42"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bafbcaf2ed381cdf68ced4ed8d16517de90ffd7424e36f0b9e45d67fbe30b1f9"
 
 [[package]]
 name = "orbclient"
