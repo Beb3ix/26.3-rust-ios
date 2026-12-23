@@ -696,6 +696,11 @@ impl Game<'_> {
         self.clear_waypoints();
         self.boss_overlay.reset();
         if let Some(mut r) = self.remote.take() {
+            // Stop every mixer source before the UDP worker and decoder state drop.
+            for source_id in r.voice_sources.keys().copied().collect::<Vec<_>>() {
+                self.audio.remove_voice_source(source_id);
+            }
+            r.voice_udp_worker.take();
             r.session.disconnect();
         }
         self.server_packs_disconnect();
