@@ -24,6 +24,7 @@ pub const MAX_CHANNELS: u8 = 2;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AudioError {
     InvalidChannels(u8),
+    InvalidSampleRate(u32),
     InvalidPcmLength { expected: usize, actual: usize },
     EncodedFrameTooLarge(usize),
     Codec(String),
@@ -33,6 +34,7 @@ impl std::fmt::Display for AudioError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidChannels(channels) => write!(f, "unsupported voice channel count: {channels}"),
+            Self::InvalidSampleRate(rate) => write!(f, "unsupported microphone sample rate: {rate} Hz"),
             Self::InvalidPcmLength { expected, actual } => {
                 write!(f, "invalid 20 ms PCM frame: expected {expected} samples, got {actual}")
             }
@@ -134,6 +136,132 @@ impl VoiceDecoder {
         }
         pcm.truncate(decoded_samples);
         Ok(pcm)
+    }
+}
+
+/// Stateful linear PCM resampler feeding Opus's fixed 48 kHz clock.
+pub struct PcmResampler {
+    input_rate: u32,
+    channels: usize,
+    phase: f64,
+    pending: Vec<f32>,
+}
+
+impl PcmResampler {
+    pub fn new(input_rate: u32, channels: u8) -> Result<Self, AudioError> {
+        let channels = validate_channels(channels)?;
+        if !(8_000..=192_000).contains(&input_rate) {
+            return Err(AudioError::InvalidSampleRate(input_rate));
+        }
+        Ok(Self {
+            input_rate,
+            channels,
+            phase: 0.0,
+            pending: Vec::new(),
+        })
+    }
+
+    /// Convert interleaved input PCM to interleaved 48 kHz PCM, preserving
+    /// mono/stereo layout. One input sample of look-ahead is retained for
+    /// linear interpolation across callback boundaries.
+    pub fn process(&mut self, input: &[f32]) -> Result<Vec<f32>, AudioError> {
+        if input.len() % self.channels != 0 {
+            return Err(AudioError::InvalidPcmLength {
+                expected: input.len() + (self.channels - input.len() % self.channels),
+                actual: input.len(),
+            });
+        }
+        if input.iter().any(|sample| !sample.is_finite()) {
+            return Err(AudioError::Codec("non-finite microphone sample".into()));
+        }
+        self.pending.extend_from_slice(input);
+        let frames = self.pending.len() / self.channels;
+        if frames < 2 {
+            return Ok(Vec::new());
+        }
+
+        let step = f64::from(self.input_rate) / f64::from(SAMPLE_RATE);
+        let estimated = ((frames as f64 - self.phase) / step).ceil() as usize;
+        let mut output = Vec::with_capacity(estimated * self.channels);
+        while self.phase + 1.0 < frames as f64 {
+            let index = self.phase.floor() as usize;
+            let fraction = (self.phase - index as f64) as f32;
+            for channel in 0..self.channels {
+                let first = self.pending[index * self.channels + channel];
+                let next = self.pending[(index + 1) * self.channels + channel];
+                output.push(first * (1.0 - fraction) + next * fraction);
+            }
+            self.phase += step;
+        }
+
+        let consumed = (self.phase.floor() as usize).min(frames);
+        if consumed > 0 {
+            self.pending.drain(..consumed * self.channels);
+            self.phase -= consumed as f64;
+        }
+        Ok(output)
+    }
+
+    pub fn channels(&self) -> u8 {
+        self.channels as u8
+    }
+
+    pub fn input_rate(&self) -> u32 {
+        self.input_rate
+    }
+}
+
+/// Capture-side frame assembler: resample device PCM, convert to signed 16-bit,
+/// and encode complete 20 ms Opus packets.
+pub struct VoiceCaptureEncoder {
+    resampler: PcmResampler,
+    encoder: VoiceEncoder,
+    channels: usize,
+    pending: Vec<i16>,
+}
+
+impl VoiceCaptureEncoder {
+    pub fn new(input_rate: u32, channels: u8) -> Result<Self, AudioError> {
+        let channels = validate_channels(channels)?;
+        Ok(Self {
+            resampler: PcmResampler::new(input_rate, channels as u8)?,
+            encoder: VoiceEncoder::new(channels as u8)?,
+            channels,
+            pending: Vec::new(),
+        })
+    }
+
+    /// Feed arbitrary input callback chunks. Returns zero or more complete
+    /// encrypted-ready Opus payloads; packet encryption is applied by the UDP layer.
+    pub fn encode_ready_frames(&mut self, input: &[f32]) -> Result<Vec<Vec<u8>>, AudioError> {
+        let resampled = self.resampler.process(input)?;
+        self.pending.extend(resampled.into_iter().map(|sample| {
+            let sample = sample.clamp(-1.0, 1.0);
+            if sample <= -1.0 {
+                i16::MIN
+            } else {
+                (sample * f32::from(i16::MAX)).round() as i16
+            }
+        }));
+
+        let frame_len = FRAME_SAMPLES * self.channels;
+        let mut frames = Vec::new();
+        while self.pending.len() >= frame_len {
+            let frame = self.pending.drain(..frame_len).collect::<Vec<_>>();
+            frames.push(self.encoder.encode_20ms(&frame)?);
+        }
+        // Keep the frame assembler bounded if the network/game thread stalls.
+        const MAX_PENDING_FRAMES: usize = 8;
+        if self.pending.len() > frame_len * MAX_PENDING_FRAMES {
+            let keep = frame_len * 2;
+            let discard = self.pending.len() - keep;
+            self.pending.drain(..discard);
+        }
+        Ok(frames)
+    }
+
+    pub fn channels(&self) -> u8 {
+        self.channels as u8
     }
 }
 
@@ -303,6 +431,35 @@ mod tests {
                 actual: FRAME_SAMPLES - 1,
             })
         );
+    }
+
+    #[test]
+    fn resamples_44100_hz_mono_into_complete_20ms_opus_frames() {
+        let mut capture = VoiceCaptureEncoder::new(44_100, 1).unwrap();
+        let tone = |frames: usize| {
+            (0..frames)
+                .map(|index| {
+                    let t = index as f32 / 44_100.0;
+                    (std::f32::consts::TAU * 440.0 * t).sin() * 0.5
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut encoded = capture.encode_ready_frames(&tone(882)).unwrap();
+        assert!(encoded.is_empty() || encoded.len() == 0);
+        encoded.extend(capture.encode_ready_frames(&tone(882)).unwrap());
+        assert!(!encoded.is_empty());
+        assert!(encoded.iter().all(|packet| !packet.is_empty() && packet.len() <= MAX_FRAME_BYTES));
+    }
+
+    #[test]
+    fn resamples_stereo_and_rejects_bad_input() {
+        let mut resampler = PcmResampler::new(48_000, 2).unwrap();
+        let input = vec![0.25f32, -0.25; 961];
+        let output = resampler.process(&input).unwrap();
+        assert_eq!(output.len() % 2, 0);
+        assert!(output.len() >= 1_900);
+        assert!(PcmResampler::new(4_000, 1).is_err());
+        assert!(resampler.process(&[0.0]).is_err());
     }
 
     #[test]
