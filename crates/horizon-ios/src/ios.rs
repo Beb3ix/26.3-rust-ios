@@ -34,6 +34,56 @@ unsafe impl objc2::encode::Encode for UiEdgeInsets {
     );
 }
 
+/// Configure AVAudioSession for full-duplex game audio and voice chat.
+/// The microphone permission prompt is triggered by the first CoreAudio input stream
+/// after this category is active; NSMicrophoneUsageDescription is in Info.plist.
+pub fn prepare_voice_audio_session() -> Result<(), String> {
+    let Some(_mtm) = MainThreadMarker::new() else {
+        return Err("voice audio session must be configured on the iOS main thread".into());
+    };
+    let class = AnyClass::get("AVAudioSession")
+        .ok_or_else(|| "AVAudioSession is unavailable on this iOS device".to_string())?;
+
+    // SAFETY: AVAudioSession is a process-wide singleton. The retained object is
+    // used only for public AVFAudio methods on the main thread.
+    let session: Retained<AnyObject> = unsafe { msg_send_id![class, sharedInstance] };
+    let category = NSString::from_str("AVAudioSessionCategoryPlayAndRecord");
+    let mode = NSString::from_str("AVAudioSessionModeVoiceChat");
+    // AVAudioSessionCategoryOptionAllowBluetooth (1 << 2) and
+    // AVAudioSessionCategoryOptionDefaultToSpeaker (1 << 3).
+    let options = (1usize << 2) | (1usize << 3);
+
+    // SAFETY: These are public AVAudioSession selectors. The NSString values are
+    // retained for the duration of the call; a null NSError** intentionally
+    // declines the optional diagnostic object.
+    let category_set: bool = unsafe {
+        objc2::msg_send![
+            &*session,
+            setCategory: &*category,
+            mode: &*mode,
+            options: options,
+            error: std::ptr::null_mut::<*mut AnyObject>()
+        ]
+    };
+    if !category_set {
+        return Err("iOS rejected the PlayAndRecord / VoiceChat audio category".into());
+    }
+
+    // SAFETY: setActive:error: is a public AVAudioSession API. Activation happens
+    // on the main thread before CPAL creates its RemoteIO input stream.
+    let activated: bool = unsafe {
+        objc2::msg_send![
+            &*session,
+            setActive: true,
+            error: std::ptr::null_mut::<*mut AnyObject>()
+        ]
+    };
+    if !activated {
+        return Err("iOS could not activate the voice audio session".into());
+    }
+    Ok(())
+}
+
 /// Ask the active iOS window scene to rotate the game to landscape.
 /// This uses UIWindowScene's public geometry API (iOS 16+), not UIDevice KVC.
 pub fn force_game_landscape(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) {
