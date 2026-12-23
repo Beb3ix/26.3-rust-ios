@@ -32,3 +32,5 @@ jobs:
         run: cargo test --locked -p horizon-voice-protocol
       - name: Check protocol crate
         run: cargo check --locked -p horizon-voice-protocol
+      - name: Check Horizon client integration
+        run: cargo check --locked -p horizon-client
