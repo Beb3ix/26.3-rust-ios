@@ -808,6 +808,9 @@ impl Audio {
             traits::{DeviceTrait, HostTrait, StreamTrait},
         };
 
+        #[cfg(target_os = "ios")]
+        horizon_ios::prepare_voice_audio_session().map_err(anyhow::Error::msg)?;
+
         let host = cpal::default_host();
         let device = host
             .default_input_device()
