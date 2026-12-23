@@ -63,6 +63,8 @@ pub enum DecodeError {
     InvalidLength(usize),
     TrailingBytes(usize),
     SecretMismatch,
+    InvalidUtf,
+    InvalidPort(u32),
 }
 
 impl fmt::Display for DecodeError {
@@ -227,4 +229,147 @@ mod tests {
         };
         assert_eq!(packet.encode(), Err(DecodeError::InvalidLength(0)));
     }
+}
+
+
+/// Plasmo Voice's Minecraft custom-payload control channel.
+pub const CONTROL_CHANNEL: &str = "plasmo:voice/v2";
+
+/// Clientbound TCP control packet IDs in Plasmo Voice 2.2.1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ControlKind {
+    Connection = 1,
+    PlayerInfoRequest = 2,
+    Config = 3,
+    ConfigPlayerInfo = 4,
+    Language = 5,
+    PlayerList = 6,
+    PlayerInfoUpdate = 7,
+    PlayerDisconnect = 8,
+    DistanceVisualize = 9,
+    SourceInfo = 10,
+    SelfSourceInfo = 11,
+    SourceAudioEnd = 12,
+    ActivationRegister = 13,
+    ActivationUnregister = 14,
+    SourceLineRegister = 15,
+    SourceLineUnregister = 16,
+    SourceLinePlayerAdd = 17,
+    SourceLinePlayerRemove = 18,
+    SourceLinePlayersList = 19,
+    AnimatedActionBar = 20,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ControlPacket {
+    /// Server -> client. Establishes the UDP endpoint and per-session secret.
+    Connection { secret: [u8; 16], host: String, port: u32 },
+    /// Server -> client. Requests the client's player info response.
+    PlayerInfoRequest,
+    /// A packet type not yet modelled by this crate; payload excludes packet ID.
+    Unknown { id: u8, payload: Vec<u8> },
+}
+
+fn read_java_utf(input: &mut &[u8], max_bytes: usize) -> Result<String, DecodeError> {
+    let len = u16::from_be_bytes(take(input)?) as usize;
+    if len > max_bytes { return Err(DecodeError::InvalidLength(len)); }
+    if input.len() < len { return Err(DecodeError::Truncated); }
+    let (encoded, tail) = input.split_at(len);
+    *input = tail;
+    // Java DataInput.readUTF uses modified UTF-8. Hostnames/IP addresses
+    // are ASCII in the handshake; reject non-ASCII rather than misdecode it.
+    if !encoded.is_ascii() { return Err(DecodeError::InvalidUtf); }
+    Ok(String::from_utf8(encoded.to_vec()).expect("ASCII is UTF-8"))
+}
+
+fn write_java_utf(out: &mut Vec<u8>, value: &str) -> Result<(), DecodeError> {
+    if !value.is_ascii() || value.len() > u16::MAX as usize {
+        return Err(DecodeError::InvalidUtf);
+    }
+    out.extend_from_slice(&(value.len() as u16).to_be_bytes());
+    out.extend_from_slice(value.as_bytes());
+    Ok(())
+}
+
+impl ControlPacket {
+    /// Decode one upstream TCP custom-payload packet (the first byte is its packet ID).
+    pub fn decode_clientbound(input: &[u8]) -> Result<Self, DecodeError> {
+        let mut rest = input;
+        let id = take::<1>(&mut rest)?[0];
+        match id {
+            1 => {
+                let secret = take::<16>(&mut rest)?;
+                let host = read_java_utf(&mut rest, 255)?;
+                let port = u32::from_be_bytes(take(&mut rest)?);
+                if port == 0 || port > u16::MAX as u32 {
+                    return Err(DecodeError::InvalidPort(port));
+                }
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::Connection { secret, host, port })
+            }
+            2 => {
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::PlayerInfoRequest)
+            }
+            other => Ok(Self::Unknown { id: other, payload: rest.to_vec() }),
+        }
+    }
+
+    /// Encode the initial serverbound player-state packet. This is packet ID 3
+    /// in Plasmo Voice 2.2.1 and is sent after the client has received its config.
+    pub fn encode_player_state(voice_disabled: bool, microphone_muted: bool) -> Vec<u8> {
+        vec![3, u8::from(voice_disabled), u8::from(microphone_muted)]
+    }
+
+    /// Encode the serverbound player-info response (packet ID 2).
+    pub fn encode_player_info(
+        voice_disabled: bool,
+        microphone_muted: bool,
+        minecraft_version: &str,
+        mod_version: &str,
+        public_key: &[u8],
+    ) -> Result<Vec<u8>, DecodeError> {
+        if public_key.is_empty() || public_key.len() > 2048 {
+            return Err(DecodeError::InvalidLength(public_key.len()));
+        }
+        let mut out = vec![2, u8::from(voice_disabled), u8::from(microphone_muted)];
+        write_java_utf(&mut out, minecraft_version)?;
+        write_java_utf(&mut out, mod_version)?;
+        out.extend_from_slice(&(public_key.len() as u32).to_be_bytes());
+        out.extend_from_slice(public_key);
+        Ok(out)
+    }
+
+    #[test]
+    fn decodes_connection_control_packet() {
+        let mut bytes = vec![1];
+        bytes.extend_from_slice(&[0x44; 16]);
+        bytes.extend_from_slice(&5u16.to_be_bytes());
+        bytes.extend_from_slice(b"voice");
+        bytes.extend_from_slice(&25565u32.to_be_bytes());
+        assert_eq!(
+            ControlPacket::decode_clientbound(&bytes).unwrap(),
+            ControlPacket::Connection { secret: [0x44; 16], host: "voice".into(), port: 25565 }
+        );
+    }
+
+    #[test]
+    fn decodes_empty_player_info_request() {
+        assert_eq!(ControlPacket::decode_clientbound(&[2]).unwrap(), ControlPacket::PlayerInfoRequest);
+        assert_eq!(
+            ControlPacket::decode_clientbound(&[2, 0]),
+            Err(DecodeError::TrailingBytes(1))
+        );
+    }
+
+    #[test]
+    fn encodes_player_state_and_info() {
+        assert_eq!(ControlPacket::encode_player_state(false, true), vec![3, 0, 1]);
+        let encoded = ControlPacket::encode_player_info(false, false, "26.3", "2.2.1", &[1, 2]).unwrap();
+        assert_eq!(encoded[0..3], [2, 0, 0]);
+        assert_eq!(ControlPacket::decode_clientbound(&[99, 7, 8]).unwrap(),
+            ControlPacket::Unknown { id: 99, payload: vec![7, 8] });
+    }
+
 }
