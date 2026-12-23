@@ -91,18 +91,20 @@ fn voice_source_position(
             .level_players
             .iter()
             .find_map(|(entity_id, candidate)| (*candidate == profile).then_some(*entity_id))?;
-        remote.entities.get(&entity_id).map(|entity| entity.position)
+        remote
+            .entities
+            .get(&entity_id)
+            .map(|entity| entity.position)
     };
-    let to_f32 = |position: [f64; 3]| {
-        [position[0] as f32, position[1] as f32, position[2] as f32]
-    };
+    let to_f32 = |position: [f64; 3]| [position[0] as f32, position[1] as f32, position[2] as f32];
     match &source.extra {
         horizon_voice_protocol::VoiceSourceExtra::Player(player) => {
             player_position(player.uuid).map(to_f32)
         }
-        horizon_voice_protocol::VoiceSourceExtra::Entity { entity_id } => {
-            remote.entities.get(entity_id).map(|entity| to_f32(entity.position))
-        }
+        horizon_voice_protocol::VoiceSourceExtra::Entity { entity_id } => remote
+            .entities
+            .get(entity_id)
+            .map(|entity| to_f32(entity.position)),
         horizon_voice_protocol::VoiceSourceExtra::Static { position, .. } => {
             Some([position[0] as f32, position[1] as f32, position[2] as f32])
         }
@@ -114,7 +116,9 @@ fn voice_source_position(
             let base = if *camera_relative {
                 listener
             } else {
-                sender.as_ref().and_then(|profile| player_position(profile.uuid))
+                sender
+                    .as_ref()
+                    .and_then(|profile| player_position(profile.uuid))
             }?;
             let offset = relative_position.unwrap_or([0.0; 3]);
             Some([
@@ -166,10 +170,7 @@ struct VoiceUdpWorker {
 }
 
 impl VoiceUdpWorker {
-    fn spawn(
-        udp: &horizon_voice_protocol::UdpTransport,
-        key: Vec<u8>,
-    ) -> std::io::Result<Self> {
+    fn spawn(udp: &horizon_voice_protocol::UdpTransport, key: Vec<u8>) -> std::io::Result<Self> {
         let socket = udp.try_clone_with_timeout(Duration::from_millis(100))?;
         let stop = Arc::new(AtomicBool::new(false));
         let thread_stop = stop.clone();
@@ -186,7 +187,9 @@ impl VoiceUdpWorker {
                     // marked connected after a stale UDP path.
                     if connected && last_server_packet.elapsed() >= Duration::from_secs(10) {
                         connected = false;
-                        log::debug!("Horizon: Plasmo Voice UDP keepalive timed out; retrying handshake");
+                        log::debug!(
+                            "Horizon: Plasmo Voice UDP keepalive timed out; retrying handshake"
+                        );
                     }
                     if !connected && last_ping.elapsed() >= Duration::from_secs(1) {
                         if let Err(error) = socket.send_ping(true) {
@@ -203,7 +206,9 @@ impl VoiceUdpWorker {
                             ) {
                                 connected = true;
                                 if let Err(error) = socket.send_ping(false) {
-                                    log::debug!("Horizon: Plasmo Voice UDP ping reply failed: {error}");
+                                    log::debug!(
+                                        "Horizon: Plasmo Voice UDP ping reply failed: {error}"
+                                    );
                                 }
                             } else {
                                 match sender.try_send(packet) {
@@ -215,14 +220,16 @@ impl VoiceUdpWorker {
                                     Err(mpsc::TrySendError::Disconnected(_)) => break,
                                 }
                             }
-                        },
+                        }
                         Err(horizon_voice_protocol::TransportError::Io(error))
                             if matches!(
                                 error.kind(),
                                 std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
                             ) => {}
                         Err(error) => {
-                            log::debug!("Horizon: discarded invalid Plasmo Voice UDP packet: {error}");
+                            log::debug!(
+                                "Horizon: discarded invalid Plasmo Voice UDP packet: {error}"
+                            );
                         }
                     }
                 }
@@ -1031,7 +1038,8 @@ impl Game<'_> {
         if remote.voice_active_activation.is_none() {
             return Err(std::io::Error::other(
                 "Plasmo Voice server did not advertise an activation mode",
-            ).into());
+            )
+            .into());
         }
         let capture = self.audio.start_voice_capture()?;
         let output_channels = if remote.voice_active_stereo && capture.channels() == 2 {
@@ -1044,9 +1052,11 @@ impl Game<'_> {
             capture.channels(),
             output_channels,
         )
-        .map_err(|error| std::io::Error::other(format!(
-            "cannot initialize Opus microphone encoder: {error}"
-        )))?;
+        .map_err(|error| {
+            std::io::Error::other(format!(
+                "cannot initialize Opus microphone encoder: {error}"
+            ))
+        })?;
         remote.voice_active_stereo = output_channels == 2;
         remote.voice_capture = Some(capture);
         remote.voice_capture_encoder = Some(encoder);
@@ -1061,9 +1071,10 @@ impl Game<'_> {
 
     #[cfg(not(feature = "audio"))]
     pub fn set_voice_microphone_enabled(&mut self, _enabled: bool) -> Result<()> {
-        Err(std::io::Error::other(
-            "this Horizon build was compiled without audio input support",
-        ).into())
+        Err(
+            std::io::Error::other("this Horizon build was compiled without audio input support")
+                .into(),
+        )
     }
 
     /// Convert captured device chunks into Opus frames and send encrypted PlayerAudio packets.
@@ -1081,10 +1092,18 @@ impl Game<'_> {
             return;
         };
         let chunks = capture.drain(16);
-        let Some(secret) = remote.voice_secret else { return };
-        let Some(activation_id) = remote.voice_active_activation else { return };
-        let Some(key) = remote.voice_aes_key.clone() else { return };
-        let Some(udp) = remote.voice_udp.as_ref() else { return };
+        let Some(secret) = remote.voice_secret else {
+            return;
+        };
+        let Some(activation_id) = remote.voice_active_activation else {
+            return;
+        };
+        let Some(key) = remote.voice_aes_key.clone() else {
+            return;
+        };
+        let Some(udp) = remote.voice_udp.as_ref() else {
+            return;
+        };
 
         for chunk in chunks {
             let encoded_frames = match encoder.encode_ready_frames(&chunk) {
@@ -1163,7 +1182,7 @@ impl Game<'_> {
                     }
                     // SourceAudio.distance is the server-reported current distance,
                     // not the source's maximum audible radius. Do not feed it into
-                    // linear attenuation as max_distance (that would mute the source). 
+                    // linear attenuation as max_distance (that would mute the source).
                     let _server_distance = distance;
                     if let Some(jitter) = remote.voice_jitter.get_mut(&source_id) {
                         let _ = jitter.insert(frame.sequence, frame.data);
@@ -1270,7 +1289,11 @@ impl Game<'_> {
                         continue;
                     };
                     match horizon_voice_protocol::ControlPacket::decode_clientbound(&payload) {
-                        Ok(horizon_voice_protocol::ControlPacket::Connection { secret, host, port }) => {
+                        Ok(horizon_voice_protocol::ControlPacket::Connection {
+                            secret,
+                            host,
+                            port,
+                        }) => {
                             remote.voice_secret = Some(secret);
                             let host = if host == "0.0.0.0" {
                                 horizon_protocol::servers::parse_address(&remote.session.address)
@@ -1286,13 +1309,17 @@ impl Game<'_> {
                                 Duration::from_secs(2),
                             ) {
                                 Ok(udp) => {
-                                    log::info!("Horizon: Plasmo Voice UDP endpoint connected ({host}:{port})");
+                                    log::info!(
+                                        "Horizon: Plasmo Voice UDP endpoint connected ({host}:{port})"
+                                    );
                                     remote.voice_udp = Some(udp);
                                     remote.start_voice_udp_worker();
                                 }
                                 Err(error) => {
                                     remote.voice_udp = None;
-                                    log::warn!("Horizon: Plasmo Voice UDP connection failed: {error}");
+                                    log::warn!(
+                                        "Horizon: Plasmo Voice UDP connection failed: {error}"
+                                    );
                                 }
                             }
                         }
@@ -1302,7 +1329,9 @@ impl Game<'_> {
                             let key = match horizon_protocol::rsa::RsaPrivateKey::generate(2048) {
                                 Ok(key) => key,
                                 Err(error) => {
-                                    log::error!("Horizon: failed to generate Plasmo Voice RSA key: {error}");
+                                    log::error!(
+                                        "Horizon: failed to generate Plasmo Voice RSA key: {error}"
+                                    );
                                     continue;
                                 }
                             };
@@ -1323,12 +1352,20 @@ impl Game<'_> {
                                     log::info!("Horizon: sent Plasmo Voice player info (RSA-2048)");
                                 }
                                 Err(error) => {
-                                    log::error!("Horizon: failed to encode Plasmo Voice player info: {error}");
+                                    log::error!(
+                                        "Horizon: failed to encode Plasmo Voice player info: {error}"
+                                    );
                                 }
                             }
                         }
                         Ok(horizon_voice_protocol::ControlPacket::ConfigEnvelope {
-                            server_id, sample_rate, mtu_size, codec_info, encryption, activations, ..
+                            server_id,
+                            sample_rate,
+                            mtu_size,
+                            codec_info,
+                            encryption,
+                            activations,
+                            ..
                         }) => {
                             remote.voice_activations = activations
                                 .into_iter()
@@ -1339,26 +1376,35 @@ impl Game<'_> {
                                 .values()
                                 .find(|activation| activation.name == "proximity")
                                 .or_else(|| remote.voice_activations.values().next())
-                                .map(|activation| (
-                                    activation.id(),
-                                    i16::try_from(activation.default_distance).unwrap_or(0),
-                                    activation.stereo_supported,
-                                ));
+                                .map(|activation| {
+                                    (
+                                        activation.id(),
+                                        i16::try_from(activation.default_distance).unwrap_or(0),
+                                        activation.stereo_supported,
+                                    )
+                                });
                             if let Some((id, distance, stereo)) = selected_activation {
                                 remote.voice_active_activation = Some(id);
                                 remote.voice_active_distance = distance;
                                 remote.voice_active_stereo = stereo;
                             }
                             let Some(encryption) = encryption else {
-                                log::warn!("Horizon: Plasmo Voice server sent a config without encryption");
+                                log::warn!(
+                                    "Horizon: Plasmo Voice server sent a config without encryption"
+                                );
                                 continue;
                             };
                             if encryption.algorithm != "AES/CBC/PKCS5Padding" {
-                                log::warn!("Horizon: unsupported Plasmo Voice encryption algorithm {}", encryption.algorithm);
+                                log::warn!(
+                                    "Horizon: unsupported Plasmo Voice encryption algorithm {}",
+                                    encryption.algorithm
+                                );
                                 continue;
                             }
                             let Some(key) = remote.voice_rsa.as_ref() else {
-                                log::warn!("Horizon: Plasmo Voice config arrived without an RSA private key");
+                                log::warn!(
+                                    "Horizon: Plasmo Voice config arrived without an RSA private key"
+                                );
                                 continue;
                             };
                             match key.decrypt(&encryption.encrypted_key) {
@@ -1371,11 +1417,16 @@ impl Game<'_> {
                                     remote.start_voice_udp_worker();
                                 }
                                 Ok(aes_key) => {
-                                    log::warn!("Horizon: Plasmo Voice AES key has invalid length {}", aes_key.len());
+                                    log::warn!(
+                                        "Horizon: Plasmo Voice AES key has invalid length {}",
+                                        aes_key.len()
+                                    );
                                     remote.voice_aes_key = None;
                                 }
                                 Err(error) => {
-                                    log::warn!("Horizon: failed to decrypt Plasmo Voice AES key: {error}");
+                                    log::warn!(
+                                        "Horizon: failed to decrypt Plasmo Voice AES key: {error}"
+                                    );
                                     remote.voice_aes_key = None;
                                 }
                             }
@@ -1396,11 +1447,12 @@ impl Game<'_> {
                                 .iter()
                                 .filter_map(|(source_id, source)| {
                                     let belongs_to_player = match &source.extra {
-                                        horizon_voice_protocol::VoiceSourceExtra::Player(player) => {
-                                            player.uuid == player_id
-                                        }
+                                        horizon_voice_protocol::VoiceSourceExtra::Player(
+                                            player,
+                                        ) => player.uuid == player_id,
                                         horizon_voice_protocol::VoiceSourceExtra::Direct {
-                                            sender: Some(player), ..
+                                            sender: Some(player),
+                                            ..
                                         } => player.uuid == player_id,
                                         _ => false,
                                     };
@@ -1426,7 +1478,9 @@ impl Game<'_> {
                                         remote.voice_decoders.insert(source_id, decoder);
                                     }
                                     Err(error) => {
-                                        log::warn!("Horizon: cannot create Plasmo Voice decoder: {error}");
+                                        log::warn!(
+                                            "Horizon: cannot create Plasmo Voice decoder: {error}"
+                                        );
                                     }
                                 }
                             }
@@ -1446,26 +1500,35 @@ impl Game<'_> {
                             remote.voice_sources.insert(source_id, source_info);
                             remote.voice_jitter.entry(source_id).or_default();
                             if !remote.voice_decoders.contains_key(&source_id) {
-                                if let Ok(decoder) = horizon_voice_audio::VoiceDecoder::new(channels) {
+                                if let Ok(decoder) =
+                                    horizon_voice_audio::VoiceDecoder::new(channels)
+                                {
                                     remote.voice_decoders.insert(source_id, decoder);
                                 }
                             }
                         }
                         Ok(horizon_voice_protocol::ControlPacket::SourceAudioEnd {
-                            source_id, sequence,
+                            source_id,
+                            sequence,
                         }) => {
                             remote.voice_source_ends.insert(source_id, sequence);
                         }
-                        Ok(horizon_voice_protocol::ControlPacket::ActivationRegister(activation)) => {
+                        Ok(horizon_voice_protocol::ControlPacket::ActivationRegister(
+                            activation,
+                        )) => {
                             remote.voice_activations.insert(activation.id(), activation);
                         }
-                        Ok(horizon_voice_protocol::ControlPacket::ActivationUnregister(activation_id)) => {
+                        Ok(horizon_voice_protocol::ControlPacket::ActivationUnregister(
+                            activation_id,
+                        )) => {
                             remote.voice_activations.remove(&activation_id);
                         }
                         Ok(horizon_voice_protocol::ControlPacket::SourceLineRegister(line)) => {
                             remote.voice_source_lines.insert(line.id(), line);
                         }
-                        Ok(horizon_voice_protocol::ControlPacket::SourceLineUnregister(line_id)) => {
+                        Ok(horizon_voice_protocol::ControlPacket::SourceLineUnregister(
+                            line_id,
+                        )) => {
                             remote.voice_source_lines.remove(&line_id);
                             let removed = remote
                                 .voice_sources
@@ -1483,7 +1546,8 @@ impl Game<'_> {
                             }
                         }
                         Ok(horizon_voice_protocol::ControlPacket::SourceLinePlayerAdd {
-                            line_id, player,
+                            line_id,
+                            player,
                         }) => {
                             if let Some(line) = remote.voice_source_lines.get_mut(&line_id) {
                                 let players = line.players.get_or_insert_with(Vec::new);
@@ -1493,7 +1557,8 @@ impl Game<'_> {
                             }
                         }
                         Ok(horizon_voice_protocol::ControlPacket::SourceLinePlayerRemove {
-                            line_id, player_id,
+                            line_id,
+                            player_id,
                         }) => {
                             if let Some(line) = remote.voice_source_lines.get_mut(&line_id)
                                 && let Some(players) = line.players.as_mut()
@@ -1502,7 +1567,8 @@ impl Game<'_> {
                             }
                         }
                         Ok(horizon_voice_protocol::ControlPacket::SourceLinePlayersList {
-                            line_id, players,
+                            line_id,
+                            players,
                         }) => {
                             if let Some(line) = remote.voice_source_lines.get_mut(&line_id) {
                                 line.players = Some(players);
@@ -4245,13 +4311,10 @@ impl Game<'_> {
 
     /// Decode one 20 ms playout slot per active source and enqueue PCM into the game mixer.
     fn tick_voice_playback(&mut self) {
-        let listener = self.player.as_ref().map(|player| {
-            [
-                player.position.x,
-                player.position.y,
-                player.position.z,
-            ]
-        });
+        let listener = self
+            .player
+            .as_ref()
+            .map(|player| [player.position.x, player.position.y, player.position.z]);
         let mut output = Vec::new();
         let mut ended = Vec::new();
 
@@ -4280,12 +4343,10 @@ impl Game<'_> {
                     });
                 let pcm = match playout {
                     horizon_voice_audio::PlayoutFrame::Waiting => None,
-                    horizon_voice_audio::PlayoutFrame::Packet(encoded) => {
-                        remote
-                            .voice_decoders
-                            .get_mut(&source_id)
-                            .and_then(|decoder| decoder.decode_20ms(Some(&encoded)).ok())
-                    }
+                    horizon_voice_audio::PlayoutFrame::Packet(encoded) => remote
+                        .voice_decoders
+                        .get_mut(&source_id)
+                        .and_then(|decoder| decoder.decode_20ms(Some(&encoded)).ok()),
                     horizon_voice_audio::PlayoutFrame::Lost => remote
                         .voice_decoders
                         .get_mut(&source_id)
@@ -4295,8 +4356,7 @@ impl Game<'_> {
 
                 let finished = remote.voice_source_ends.get(&source_id).is_some_and(|end| {
                     remote.voice_jitter.get(&source_id).is_none_or(|jitter| {
-                        jitter.is_empty()
-                            && jitter.next_sequence().is_none_or(|next| next > *end)
+                        jitter.is_empty() && jitter.next_sequence().is_none_or(|next| next > *end)
                     })
                 });
                 if finished {
