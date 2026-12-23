@@ -202,6 +202,11 @@ impl JitterBuffer {
         self.next_sequence.is_some()
     }
 
+    /// Sequence number that the next playout slot will consume.
+    pub fn next_sequence(&self) -> Option<i64> {
+        self.next_sequence
+    }
+
     /// Insert an encoded frame. Old, duplicate and unbounded-future packets
     /// are discarded without allocating unbounded queue memory.
     pub fn insert(&mut self, sequence: i64, packet: Vec<u8>) -> InsertResult {
