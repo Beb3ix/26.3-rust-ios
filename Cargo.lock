@@ -1430,6 +1430,7 @@ dependencies = [
  "winit",
  "winresource",
  "zip",
+ "horizon-voice-protocol",
 ]
 
 [[package]]
