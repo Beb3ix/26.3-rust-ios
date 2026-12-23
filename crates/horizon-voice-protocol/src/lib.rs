@@ -1602,6 +1602,86 @@ mod control_event_tests {
     }
 
     #[test]
+    fn source_line_ids_match_java_name_uuid_from_bytes() {
+        let line = VoiceSourceLine {
+            name: "proximity".into(),
+            translation: "pv.line.proximity".into(),
+            icon: "voice".into(),
+            default_volume: 1.0,
+            weight: 0,
+            players: None,
+        };
+        assert_eq!(
+            line.id(),
+            [
+                0xd9, 0x39, 0x26, 0x47, 0xf6, 0xb2, 0x33, 0x2d,
+                0x9a, 0xdf, 0x30, 0xa6, 0x40, 0x08, 0x28, 0xd6,
+            ]
+        );
+    }
+
+    #[test]
+    fn decodes_dynamic_source_line_registration_and_player_membership() {
+        let mut register = vec![21];
+        push_utf(&mut register, "proximity");
+        push_utf(&mut register, "pv.line.proximity");
+        push_utf(&mut register, "voice");
+        register.extend_from_slice(&0.8f64.to_be_bytes());
+        register.extend_from_slice(&3i32.to_be_bytes());
+        register.push(0); // no player allow-list
+        assert!(matches!(
+            ControlPacket::decode_clientbound(&register).unwrap(),
+            ControlPacket::SourceLineRegister(VoiceSourceLine { name, default_volume, .. })
+                if name == "proximity" && default_volume == 0.8
+        ));
+
+        let mut unregister = vec![22];
+        unregister.extend_from_slice(&[0x91; 16]);
+        assert_eq!(
+            ControlPacket::decode_clientbound(&unregister).unwrap(),
+            ControlPacket::SourceLineUnregister([0x91; 16])
+        );
+
+        let mut add = vec![23];
+        add.extend_from_slice(&[0x92; 16]);
+        add.extend_from_slice(&[0x93; 16]);
+        push_utf(&mut add, "Alice");
+        add.extend_from_slice(&0i32.to_be_bytes()); // no profile properties
+        assert!(matches!(
+            ControlPacket::decode_clientbound(&add).unwrap(),
+            ControlPacket::SourceLinePlayerAdd {
+                line_id: [0x92; 16],
+                player: VoicePlayerProfile { uuid: [0x93; 16], name, .. }
+            } if name == "Alice"
+        ));
+
+        let mut remove = vec![24];
+        remove.extend_from_slice(&[0x92; 16]);
+        remove.extend_from_slice(&[0x93; 16]);
+        assert_eq!(
+            ControlPacket::decode_clientbound(&remove).unwrap(),
+            ControlPacket::SourceLinePlayerRemove {
+                line_id: [0x92; 16],
+                player_id: [0x93; 16],
+            }
+        );
+
+        let mut list = vec![25];
+        list.extend_from_slice(&[0x92; 16]);
+        list.extend_from_slice(&1i32.to_be_bytes());
+        list.extend_from_slice(&[0x93; 16]);
+        push_utf(&mut list, "Alice");
+        list.extend_from_slice(&0i32.to_be_bytes());
+        assert!(matches!(
+            ControlPacket::decode_clientbound(&list).unwrap(),
+            ControlPacket::SourceLinePlayersList {
+                line_id: [0x92; 16],
+                players,
+            } if players.len() == 1 && players[0].name == "Alice"
+        ));
+    }
+
+    #[test]
     fn decodes_self_source_info_activation_updates_and_source_end() {
         let mut self_source = vec![17];
         push_player_source_info(&mut self_source);
