@@ -235,30 +235,37 @@ mod tests {
 /// Plasmo Voice's Minecraft custom-payload control channel.
 pub const CONTROL_CHANNEL: &str = "plasmo:voice/v2";
 
-/// Clientbound TCP control packet IDs in Plasmo Voice 2.2.1.
+/// Packet IDs from Plasmo Voice 2.2.1's PacketTcpCodec registry.
+/// IDs are global across both directions; do not renumber by direction.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum ControlKind {
-    Connection = 1,
-    PlayerInfoRequest = 2,
-    Config = 3,
-    ConfigPlayerInfo = 4,
-    Language = 5,
-    PlayerList = 6,
-    PlayerInfoUpdate = 7,
-    PlayerDisconnect = 8,
-    DistanceVisualize = 9,
-    SourceInfo = 10,
-    SelfSourceInfo = 11,
-    SourceAudioEnd = 12,
-    ActivationRegister = 13,
-    ActivationUnregister = 14,
-    SourceLineRegister = 15,
-    SourceLineUnregister = 16,
-    SourceLinePlayerAdd = 17,
-    SourceLinePlayerRemove = 18,
-    SourceLinePlayersList = 19,
-    AnimatedActionBar = 20,
+    Connection = 1,              // clientbound
+    PlayerInfoRequest = 2,       // clientbound
+    Config = 3,                  // clientbound
+    ConfigPlayerInfo = 4,        // clientbound
+    LanguageRequest = 5,         // serverbound
+    Language = 6,                // clientbound
+    PlayerList = 7,              // clientbound
+    PlayerInfoUpdate = 8,        // clientbound
+    PlayerDisconnect = 9,        // clientbound
+    PlayerInfo = 10,             // serverbound
+    PlayerState = 11,            // serverbound
+    PlayerAudioEnd = 12,         // serverbound
+    PlayerActivationDistances = 13, // serverbound
+    DistanceVisualize = 14,     // clientbound
+    SourceInfoRequest = 15,      // serverbound
+    SourceInfo = 16,             // clientbound
+    SelfSourceInfo = 17,         // clientbound
+    SourceAudioEnd = 18,         // clientbound
+    ActivationRegister = 19,    // clientbound
+    ActivationUnregister = 20,  // clientbound
+    SourceLineRegister = 21,    // clientbound
+    SourceLineUnregister = 22,  // clientbound
+    SourceLinePlayerAdd = 23,   // clientbound
+    SourceLinePlayerRemove = 24,// clientbound
+    SourceLinePlayersList = 25, // clientbound
+    AnimatedActionBar = 26,     // clientbound
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
