@@ -216,16 +216,30 @@ impl PcmResampler {
 pub struct VoiceCaptureEncoder {
     resampler: PcmResampler,
     encoder: VoiceEncoder,
+    input_channels: usize,
     channels: usize,
     pending: Vec<i16>,
 }
 
 impl VoiceCaptureEncoder {
+    /// Preserve the input device's channel count in the encoded Opus stream.
     pub fn new(input_rate: u32, channels: u8) -> Result<Self, AudioError> {
-        let channels = validate_channels(channels)?;
+        Self::new_with_channels(input_rate, channels, channels)
+    }
+
+    /// Build a capture encoder that can downmix stereo devices to mono when the
+    /// server's selected activation does not support stereo transmission.
+    pub fn new_with_channels(
+        input_rate: u32,
+        input_channels: u8,
+        output_channels: u8,
+    ) -> Result<Self, AudioError> {
+        let input_channels = validate_channels(input_channels)?;
+        let channels = validate_channels(output_channels)?;
         Ok(Self {
-            resampler: PcmResampler::new(input_rate, channels as u8)?,
+            resampler: PcmResampler::new(input_rate, input_channels as u8)?,
             encoder: VoiceEncoder::new(channels as u8)?,
+            input_channels,
             channels,
             pending: Vec::new(),
         })
@@ -235,7 +249,18 @@ impl VoiceCaptureEncoder {
     /// encrypted-ready Opus payloads; packet encryption is applied by the UDP layer.
     pub fn encode_ready_frames(&mut self, input: &[f32]) -> Result<Vec<Vec<u8>>, AudioError> {
         let resampled = self.resampler.process(input)?;
-        self.pending.extend(resampled.into_iter().map(|sample| {
+        let adapted = match (self.input_channels, self.channels) {
+            (2, 1) => resampled
+                .chunks_exact(2)
+                .map(|pair| (pair[0] + pair[1]) * 0.5)
+                .collect::<Vec<_>>(),
+            (1, 2) => resampled
+                .into_iter()
+                .flat_map(|sample| [sample, sample])
+                .collect::<Vec<_>>(),
+            _ => resampled,
+        };
+        self.pending.extend(adapted.into_iter().map(|sample| {
             let sample = sample.clamp(-1.0, 1.0);
             if sample <= -1.0 {
                 i16::MIN
@@ -462,6 +487,36 @@ mod tests {
         assert!(output.len() >= 1_900);
         assert!(PcmResampler::new(4_000, 1).is_err());
         assert!(resampler.process(&[0.0]).is_err());
+    }
+
+    #[test]
+    fn capture_encoder_downmixes_when_server_activation_is_mono_only() {
+        let mut capture = VoiceCaptureEncoder::new_with_channels(48_000, 2, 1).unwrap();
+        let stereo = (0..FRAME_SAMPLES)
+            .flat_map(|_| [0.5f32, -0.5f32])
+            .collect::<Vec<_>>();
+        let packets = capture.encode_ready_frames(&stereo).unwrap();
+        assert_eq!(capture.channels(), 1);
+        assert_eq!(packets.len(), 1);
+        let mut decoder = VoiceDecoder::new(1).unwrap();
+        assert_eq!(
+            decoder.decode_20ms(Some(&packets[0])).unwrap().len(),
+            FRAME_SAMPLES
+        );
+    }
+
+    #[test]
+    fn capture_encoder_can_duplicate_mono_for_stereo_activation() {
+        let mut capture = VoiceCaptureEncoder::new_with_channels(48_000, 1, 2).unwrap();
+        let mono = vec![0.25f32; FRAME_SAMPLES];
+        let packets = capture.encode_ready_frames(&mono).unwrap();
+        assert_eq!(capture.channels(), 2);
+        assert_eq!(packets.len(), 1);
+        let mut decoder = VoiceDecoder::new(2).unwrap();
+        assert_eq!(
+            decoder.decode_20ms(Some(&packets[0])).unwrap().len(),
+            FRAME_SAMPLES * 2
+        );
     }
 
     #[test]
