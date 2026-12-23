@@ -85,20 +85,34 @@ impl fmt::Display for DecodeError {
 impl std::error::Error for DecodeError {}
 
 fn take<const N: usize>(input: &mut &[u8]) -> Result<[u8; N], DecodeError> {
-    if input.len() < N { return Err(DecodeError::Truncated); }
+    if input.len() < N {
+        return Err(DecodeError::Truncated);
+    }
     let (head, tail) = input.split_at(N);
     *input = tail;
     Ok(head.try_into().expect("length checked"))
 }
-fn read_i16(input: &mut &[u8]) -> Result<i16, DecodeError> { Ok(i16::from_be_bytes(take(input)?)) }
-fn read_i32(input: &mut &[u8]) -> Result<i32, DecodeError> { Ok(i32::from_be_bytes(take(input)?)) }
-fn read_i64(input: &mut &[u8]) -> Result<i64, DecodeError> { Ok(i64::from_be_bytes(take(input)?)) }
+fn read_i16(input: &mut &[u8]) -> Result<i16, DecodeError> {
+    Ok(i16::from_be_bytes(take(input)?))
+}
+fn read_i32(input: &mut &[u8]) -> Result<i32, DecodeError> {
+    Ok(i32::from_be_bytes(take(input)?))
+}
+fn read_i64(input: &mut &[u8]) -> Result<i64, DecodeError> {
+    Ok(i64::from_be_bytes(take(input)?))
+}
 
 impl Datagram {
     /// Encode a Plasmo Voice UDP audio datagram. The timestamp is supplied by the caller
     /// so tests and packet replay are deterministic.
     pub fn encode(&self) -> Result<Vec<u8>, DecodeError> {
-        if let VoicePacket::SelfAudioInfo { source_id, sequence, data, distance } = &self.packet {
+        if let VoicePacket::SelfAudioInfo {
+            source_id,
+            sequence,
+            data,
+            distance,
+        } = &self.packet
+        {
             let mut out = Vec::with_capacity(HEADER_LEN + 27 + data.as_ref().map_or(0, Vec::len));
             out.extend_from_slice(&MAGIC.to_be_bytes());
             out.push(PacketKind::SelfAudioInfo as u8);
@@ -119,7 +133,9 @@ impl Datagram {
         }
 
         if let VoicePacket::Ping { time_ms, server } = &self.packet {
-            let mut out = Vec::with_capacity(HEADER_LEN + 10 + server.as_ref().map_or(0, |(host, _)| host.len() + 4));
+            let mut out = Vec::with_capacity(
+                HEADER_LEN + 10 + server.as_ref().map_or(0, |(host, _)| host.len() + 4),
+            );
             out.extend_from_slice(&MAGIC.to_be_bytes());
             out.push(PacketKind::Ping as u8);
             out.extend_from_slice(&self.header.secret);
@@ -138,14 +154,24 @@ impl Datagram {
 
         let (kind, frame, tail): (u8, &AudioFrame, Vec<u8>) = match &self.packet {
             VoicePacket::Ping { .. } | VoicePacket::SelfAudioInfo { .. } => unreachable!(),
-            VoicePacket::PlayerAudio { frame, activation_id, distance, stereo } => {
+            VoicePacket::PlayerAudio {
+                frame,
+                activation_id,
+                distance,
+                stereo,
+            } => {
                 let mut tail = Vec::with_capacity(19);
                 tail.extend_from_slice(activation_id);
                 tail.extend_from_slice(&distance.to_be_bytes());
                 tail.push(u8::from(*stereo));
                 (PacketKind::PlayerAudio as u8, frame, tail)
             }
-            VoicePacket::SourceAudio { frame, source_id, source_state, distance } => {
+            VoicePacket::SourceAudio {
+                frame,
+                source_id,
+                source_state,
+                distance,
+            } => {
                 let mut tail = Vec::with_capacity(19);
                 tail.extend_from_slice(source_id);
                 tail.push(*source_state);
@@ -171,7 +197,9 @@ impl Datagram {
     /// Decode an incoming datagram and require the expected per-connection secret.
     pub fn decode(input: &[u8], expected_secret: &[u8; 16]) -> Result<Self, DecodeError> {
         let mut rest = input;
-        if u32::from_be_bytes(take(&mut rest)?) != MAGIC { return Err(DecodeError::BadMagic); }
+        if u32::from_be_bytes(take(&mut rest)?) != MAGIC {
+            return Err(DecodeError::BadMagic);
+        }
         let kind_byte = take::<1>(&mut rest)?[0];
         let kind = match kind_byte {
             1 => PacketKind::Ping,
@@ -181,7 +209,9 @@ impl Datagram {
             other => return Err(DecodeError::UnknownPacket(other)),
         };
         let secret = take::<16>(&mut rest)?;
-        if &secret != expected_secret { return Err(DecodeError::SecretMismatch); }
+        if &secret != expected_secret {
+            return Err(DecodeError::SecretMismatch);
+        }
         let timestamp_ms = read_i64(&mut rest)?;
         if kind == PacketKind::SelfAudioInfo {
             let source_id = take::<16>(&mut rest)?;
@@ -205,8 +235,17 @@ impl Datagram {
                 return Err(DecodeError::TrailingBytes(rest.len()));
             }
             return Ok(Self {
-                header: Header { kind, secret, timestamp_ms },
-                packet: VoicePacket::SelfAudioInfo { source_id, sequence, data, distance },
+                header: Header {
+                    kind,
+                    secret,
+                    timestamp_ms,
+                },
+                packet: VoicePacket::SelfAudioInfo {
+                    source_id,
+                    sequence,
+                    data,
+                    distance,
+                },
             });
         }
         if kind == PacketKind::Ping {
@@ -236,7 +275,11 @@ impl Datagram {
                 return Err(DecodeError::TrailingBytes(rest.len()));
             }
             return Ok(Self {
-                header: Header { kind, secret, timestamp_ms },
+                header: Header {
+                    kind,
+                    secret,
+                    timestamp_ms,
+                },
                 packet: VoicePacket::Ping { time_ms, server },
             });
         }
@@ -248,10 +291,15 @@ impl Datagram {
         if length <= 0 || length as usize > MAX_AUDIO_FRAME {
             return Err(DecodeError::InvalidLength(length.max(0) as usize));
         }
-        if rest.len() < length as usize { return Err(DecodeError::Truncated); }
+        if rest.len() < length as usize {
+            return Err(DecodeError::Truncated);
+        }
         let (audio, tail) = rest.split_at(length as usize);
         rest = tail;
-        let frame = AudioFrame { sequence, data: audio.to_vec() };
+        let frame = AudioFrame {
+            sequence,
+            data: audio.to_vec(),
+        };
         let packet = match kind {
             PacketKind::Ping => unreachable!(),
             PacketKind::PlayerAudio => {
@@ -262,18 +310,37 @@ impl Datagram {
                     1 => true,
                     value => return Err(DecodeError::InvalidBoolean(value)),
                 };
-                VoicePacket::PlayerAudio { frame, activation_id, distance, stereo }
+                VoicePacket::PlayerAudio {
+                    frame,
+                    activation_id,
+                    distance,
+                    stereo,
+                }
             }
             PacketKind::SourceAudio => {
                 let source_id = take::<16>(&mut rest)?;
                 let source_state = take::<1>(&mut rest)?[0];
                 let distance = read_i16(&mut rest)?;
-                VoicePacket::SourceAudio { frame, source_id, source_state, distance }
+                VoicePacket::SourceAudio {
+                    frame,
+                    source_id,
+                    source_state,
+                    distance,
+                }
             }
             _ => unreachable!(),
         };
-        if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
-        Ok(Self { header: Header { kind, secret, timestamp_ms }, packet })
+        if !rest.is_empty() {
+            return Err(DecodeError::TrailingBytes(rest.len()));
+        }
+        Ok(Self {
+            header: Header {
+                kind,
+                secret,
+                timestamp_ms,
+            },
+            packet,
+        })
     }
 }
 
@@ -281,7 +348,9 @@ impl Datagram {
 mod tests {
     use super::*;
 
-    fn secret() -> [u8; 16] { [0x11; 16] }
+    fn secret() -> [u8; 16] {
+        [0x11; 16]
+    }
 
     #[test]
     fn ping_packet_round_trips_with_and_without_peer_announcement() {
@@ -292,7 +361,10 @@ mod tests {
                     secret: secret(),
                     timestamp_ms: 1234,
                 },
-                packet: VoicePacket::Ping { time_ms: 5678, server: server.clone() },
+                packet: VoicePacket::Ping {
+                    time_ms: 5678,
+                    server: server.clone(),
+                },
             };
             let encoded = packet.encode().unwrap();
             assert_eq!(encoded[4], PacketKind::Ping as u8);
@@ -325,10 +397,19 @@ mod tests {
     #[test]
     fn player_audio_round_trip_and_header_layout() {
         let packet = Datagram {
-            header: Header { kind: PacketKind::PlayerAudio, secret: secret(), timestamp_ms: 0x0102_0304_0506_0708 },
+            header: Header {
+                kind: PacketKind::PlayerAudio,
+                secret: secret(),
+                timestamp_ms: 0x0102_0304_0506_0708,
+            },
             packet: VoicePacket::PlayerAudio {
-                frame: AudioFrame { sequence: 7, data: vec![0xaa, 0xbb] },
-                activation_id: [0x22; 16], distance: 48, stereo: false,
+                frame: AudioFrame {
+                    sequence: 7,
+                    data: vec![0xaa, 0xbb],
+                },
+                activation_id: [0x22; 16],
+                distance: 48,
+                stereo: false,
             },
         };
         let bytes = packet.encode().unwrap();
@@ -339,46 +420,84 @@ mod tests {
     #[test]
     fn source_audio_round_trip() {
         let packet = Datagram {
-            header: Header { kind: PacketKind::SourceAudio, secret: secret(), timestamp_ms: 123 },
+            header: Header {
+                kind: PacketKind::SourceAudio,
+                secret: secret(),
+                timestamp_ms: 123,
+            },
             packet: VoicePacket::SourceAudio {
-                frame: AudioFrame { sequence: 99, data: vec![1, 2, 3] },
-                source_id: [0x33; 16], source_state: 2, distance: 32,
+                frame: AudioFrame {
+                    sequence: 99,
+                    data: vec![1, 2, 3],
+                },
+                source_id: [0x33; 16],
+                source_state: 2,
+                distance: 32,
             },
         };
-        assert_eq!(Datagram::decode(&packet.encode().unwrap(), &secret()).unwrap(), packet);
+        assert_eq!(
+            Datagram::decode(&packet.encode().unwrap(), &secret()).unwrap(),
+            packet
+        );
     }
 
     #[test]
     fn rejects_wrong_secret_bad_magic_and_trailing_data() {
         let packet = Datagram {
-            header: Header { kind: PacketKind::PlayerAudio, secret: secret(), timestamp_ms: 1 },
+            header: Header {
+                kind: PacketKind::PlayerAudio,
+                secret: secret(),
+                timestamp_ms: 1,
+            },
             packet: VoicePacket::PlayerAudio {
-                frame: AudioFrame { sequence: 1, data: vec![9] },
-                activation_id: [0; 16], distance: 1, stereo: false,
+                frame: AudioFrame {
+                    sequence: 1,
+                    data: vec![9],
+                },
+                activation_id: [0; 16],
+                distance: 1,
+                stereo: false,
             },
         };
         let mut bytes = packet.encode().unwrap();
-        assert_eq!(Datagram::decode(&bytes, &[0; 16]), Err(DecodeError::SecretMismatch));
+        assert_eq!(
+            Datagram::decode(&bytes, &[0; 16]),
+            Err(DecodeError::SecretMismatch)
+        );
         bytes[0] ^= 0xff;
-        assert_eq!(Datagram::decode(&bytes, &secret()), Err(DecodeError::BadMagic));
+        assert_eq!(
+            Datagram::decode(&bytes, &secret()),
+            Err(DecodeError::BadMagic)
+        );
         let mut bytes = packet.encode().unwrap();
         bytes.push(0);
-        assert_eq!(Datagram::decode(&bytes, &secret()), Err(DecodeError::TrailingBytes(1)));
+        assert_eq!(
+            Datagram::decode(&bytes, &secret()),
+            Err(DecodeError::TrailingBytes(1))
+        );
     }
 
     #[test]
     fn rejects_empty_or_oversized_audio() {
         let packet = Datagram {
-            header: Header { kind: PacketKind::PlayerAudio, secret: secret(), timestamp_ms: 1 },
+            header: Header {
+                kind: PacketKind::PlayerAudio,
+                secret: secret(),
+                timestamp_ms: 1,
+            },
             packet: VoicePacket::PlayerAudio {
-                frame: AudioFrame { sequence: 1, data: vec![] },
-                activation_id: [0; 16], distance: 1, stereo: false,
+                frame: AudioFrame {
+                    sequence: 1,
+                    data: vec![],
+                },
+                activation_id: [0; 16],
+                distance: 1,
+                stereo: false,
             },
         };
         assert_eq!(packet.encode(), Err(DecodeError::InvalidLength(0)));
     }
 }
-
 
 /// Plasmo Voice's Minecraft custom-payload control channel.
 pub const CONTROL_CHANNEL: &str = "plasmo:voice/v2";
@@ -388,38 +507,42 @@ pub const CONTROL_CHANNEL: &str = "plasmo:voice/v2";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
 pub enum ControlKind {
-    Connection = 1,              // clientbound
-    PlayerInfoRequest = 2,       // clientbound
-    Config = 3,                  // clientbound
-    ConfigPlayerInfo = 4,        // clientbound
-    LanguageRequest = 5,         // serverbound
-    Language = 6,                // clientbound
-    PlayerList = 7,              // clientbound
-    PlayerInfoUpdate = 8,        // clientbound
-    PlayerDisconnect = 9,        // clientbound
-    PlayerInfo = 10,             // serverbound
-    PlayerState = 11,            // serverbound
-    PlayerAudioEnd = 12,         // serverbound
+    Connection = 1,                 // clientbound
+    PlayerInfoRequest = 2,          // clientbound
+    Config = 3,                     // clientbound
+    ConfigPlayerInfo = 4,           // clientbound
+    LanguageRequest = 5,            // serverbound
+    Language = 6,                   // clientbound
+    PlayerList = 7,                 // clientbound
+    PlayerInfoUpdate = 8,           // clientbound
+    PlayerDisconnect = 9,           // clientbound
+    PlayerInfo = 10,                // serverbound
+    PlayerState = 11,               // serverbound
+    PlayerAudioEnd = 12,            // serverbound
     PlayerActivationDistances = 13, // serverbound
-    DistanceVisualize = 14,     // clientbound
-    SourceInfoRequest = 15,      // serverbound
-    SourceInfo = 16,             // clientbound
-    SelfSourceInfo = 17,         // clientbound
-    SourceAudioEnd = 18,         // clientbound
-    ActivationRegister = 19,    // clientbound
-    ActivationUnregister = 20,  // clientbound
-    SourceLineRegister = 21,    // clientbound
-    SourceLineUnregister = 22,  // clientbound
-    SourceLinePlayerAdd = 23,   // clientbound
-    SourceLinePlayerRemove = 24,// clientbound
-    SourceLinePlayersList = 25, // clientbound
-    AnimatedActionBar = 26,     // clientbound
+    DistanceVisualize = 14,         // clientbound
+    SourceInfoRequest = 15,         // serverbound
+    SourceInfo = 16,                // clientbound
+    SelfSourceInfo = 17,            // clientbound
+    SourceAudioEnd = 18,            // clientbound
+    ActivationRegister = 19,        // clientbound
+    ActivationUnregister = 20,      // clientbound
+    SourceLineRegister = 21,        // clientbound
+    SourceLineUnregister = 22,      // clientbound
+    SourceLinePlayerAdd = 23,       // clientbound
+    SourceLinePlayerRemove = 24,    // clientbound
+    SourceLinePlayersList = 25,     // clientbound
+    AnimatedActionBar = 26,         // clientbound
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum ControlPacket {
     /// Server -> client. Establishes the UDP endpoint and per-session secret.
-    Connection { secret: [u8; 16], host: String, port: u32 },
+    Connection {
+        secret: [u8; 16],
+        host: String,
+        port: u32,
+    },
     /// Server -> client. Requests the client's player info response.
     PlayerInfoRequest,
     /// Complete Plasmo Voice 2.2.x ConfigPacket, including all bounded collections.
@@ -444,16 +567,31 @@ pub enum ControlPacket {
         activation_id: [u8; 16],
         sequence: i64,
     },
-    SourceAudioEnd { source_id: [u8; 16], sequence: i64 },
+    SourceAudioEnd {
+        source_id: [u8; 16],
+        sequence: i64,
+    },
     SourceLineRegister(VoiceSourceLine),
     SourceLineUnregister([u8; 16]),
-    SourceLinePlayerAdd { line_id: [u8; 16], player: VoicePlayerProfile },
-    SourceLinePlayerRemove { line_id: [u8; 16], player_id: [u8; 16] },
-    SourceLinePlayersList { line_id: [u8; 16], players: Vec<VoicePlayerProfile> },
+    SourceLinePlayerAdd {
+        line_id: [u8; 16],
+        player: VoicePlayerProfile,
+    },
+    SourceLinePlayerRemove {
+        line_id: [u8; 16],
+        player_id: [u8; 16],
+    },
+    SourceLinePlayersList {
+        line_id: [u8; 16],
+        players: Vec<VoicePlayerProfile>,
+    },
     ActivationRegister(VoiceActivation),
     ActivationUnregister([u8; 16]),
     /// A packet type not yet modelled by this crate; payload excludes packet ID.
-    Unknown { id: u8, payload: Vec<u8> },
+    Unknown {
+        id: u8,
+        payload: Vec<u8>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -484,8 +622,13 @@ pub struct VoicePlayerInfo {
 #[derive(Clone, Debug, PartialEq)]
 pub enum VoiceSourceExtra {
     Player(VoicePlayerInfo),
-    Entity { entity_id: i32 },
-    Static { position: [f64; 3], look_angle: [f64; 3] },
+    Entity {
+        entity_id: i32,
+    },
+    Static {
+        position: [f64; 3],
+        look_angle: [f64; 3],
+    },
     Direct {
         sender: Option<VoicePlayerProfile>,
         relative_position: Option<[f64; 3]>,
@@ -570,8 +713,12 @@ pub struct PlayerIconConfig {
 
 fn read_java_utf(input: &mut &[u8], max_bytes: usize) -> Result<String, DecodeError> {
     let len = u16::from_be_bytes(take(input)?) as usize;
-    if len > max_bytes { return Err(DecodeError::InvalidLength(len)); }
-    if input.len() < len { return Err(DecodeError::Truncated); }
+    if len > max_bytes {
+        return Err(DecodeError::InvalidLength(len));
+    }
+    if input.len() < len {
+        return Err(DecodeError::Truncated);
+    }
     let (encoded, tail) = input.split_at(len);
     *input = tail;
 
@@ -588,12 +735,18 @@ fn read_java_utf(input: &mut &[u8], max_bytes: usize) -> Result<String, DecodeEr
                 index += 1;
             }
             0xc0..=0xdf => {
-                if index + 1 >= encoded.len() { return Err(DecodeError::InvalidUtf); }
+                if index + 1 >= encoded.len() {
+                    return Err(DecodeError::InvalidUtf);
+                }
                 let second = encoded[index + 1];
-                if second & 0xc0 != 0x80 { return Err(DecodeError::InvalidUtf); }
+                if second & 0xc0 != 0x80 {
+                    return Err(DecodeError::InvalidUtf);
+                }
                 let value = (((first & 0x1f) as u16) << 6) | ((second & 0x3f) as u16);
                 if value == 0 {
-                    if first != 0xc0 || second != 0x80 { return Err(DecodeError::InvalidUtf); }
+                    if first != 0xc0 || second != 0x80 {
+                        return Err(DecodeError::InvalidUtf);
+                    }
                 } else if value < 0x80 {
                     return Err(DecodeError::InvalidUtf);
                 }
@@ -601,7 +754,9 @@ fn read_java_utf(input: &mut &[u8], max_bytes: usize) -> Result<String, DecodeEr
                 index += 2;
             }
             0xe0..=0xef => {
-                if index + 2 >= encoded.len() { return Err(DecodeError::InvalidUtf); }
+                if index + 2 >= encoded.len() {
+                    return Err(DecodeError::InvalidUtf);
+                }
                 let second = encoded[index + 1];
                 let third = encoded[index + 2];
                 if second & 0xc0 != 0x80 || third & 0xc0 != 0x80 {
@@ -610,7 +765,9 @@ fn read_java_utf(input: &mut &[u8], max_bytes: usize) -> Result<String, DecodeEr
                 let value = (((first & 0x0f) as u16) << 12)
                     | (((second & 0x3f) as u16) << 6)
                     | ((third & 0x3f) as u16);
-                if value < 0x800 { return Err(DecodeError::InvalidUtf); }
+                if value < 0x800 {
+                    return Err(DecodeError::InvalidUtf);
+                }
                 units.push(value);
                 index += 3;
             }
@@ -639,7 +796,9 @@ fn read_bounded_bytes(input: &mut &[u8], max: usize) -> Result<Vec<u8>, DecodeEr
 }
 
 fn take_slice<'a>(input: &mut &'a [u8], len: usize) -> Result<&'a [u8], DecodeError> {
-    if input.len() < len { return Err(DecodeError::Truncated); }
+    if input.len() < len {
+        return Err(DecodeError::Truncated);
+    }
     let (head, tail) = input.split_at(len);
     *input = tail;
     Ok(head)
@@ -717,7 +876,9 @@ fn read_source_info(input: &mut &[u8]) -> Result<VoiceSourceInfo, DecodeError> {
 
     let extra = match kind.as_str() {
         "PLAYER" => VoiceSourceExtra::Player(read_voice_player_info(input)?),
-        "ENTITY" => VoiceSourceExtra::Entity { entity_id: read_i32(input)? },
+        "ENTITY" => VoiceSourceExtra::Entity {
+            entity_id: read_i32(input)?,
+        },
         "STATIC" => VoiceSourceExtra::Static {
             position: read_position(input)?,
             look_angle: read_position(input)?,
@@ -734,14 +895,27 @@ fn read_source_info(input: &mut &[u8]) -> Result<VoiceSourceInfo, DecodeError> {
                 None
             };
             let camera_relative = read_bool(input)?;
-            VoiceSourceExtra::Direct { sender, relative_position, camera_relative }
+            VoiceSourceExtra::Direct {
+                sender,
+                relative_position,
+                camera_relative,
+            }
         }
         _ => return Err(DecodeError::InvalidUtf),
     };
 
     Ok(VoiceSourceInfo {
-        kind, addon_id, id, line_id, name, state, decoder_info,
-        stereo, icon_visible, angle, extra,
+        kind,
+        addon_id,
+        id,
+        line_id,
+        name,
+        state,
+        decoder_info,
+        stereo,
+        icon_visible,
+        angle,
+        extra,
     })
 }
 
@@ -757,7 +931,11 @@ fn read_player_profile(input: &mut &[u8]) -> Result<VoicePlayerProfile, DecodeEr
             signature: read_java_utf(input, 32_767)?,
         });
     }
-    Ok(VoicePlayerProfile { uuid, name, properties })
+    Ok(VoicePlayerProfile {
+        uuid,
+        name,
+        properties,
+    })
 }
 
 fn read_source_line(input: &mut &[u8]) -> Result<VoiceSourceLine, DecodeError> {
@@ -779,7 +957,14 @@ fn read_source_line(input: &mut &[u8]) -> Result<VoiceSourceLine, DecodeError> {
     } else {
         None
     };
-    Ok(VoiceSourceLine { name, translation, icon, default_volume, weight, players })
+    Ok(VoiceSourceLine {
+        name,
+        translation,
+        icon,
+        default_volume,
+        weight,
+        players,
+    })
 }
 
 fn read_activation(input: &mut &[u8]) -> Result<VoiceActivation, DecodeError> {
@@ -815,8 +1000,16 @@ fn read_activation(input: &mut &[u8]) -> Result<VoiceActivation, DecodeError> {
     };
     let weight = read_i32(input)?;
     Ok(VoiceActivation {
-        name, translation, icon, distances, default_distance,
-        proximity, transitive, stereo_supported, encoder_info, weight,
+        name,
+        translation,
+        icon,
+        distances,
+        default_distance,
+        proximity,
+        transitive,
+        stereo_supported,
+        encoder_info,
+        weight,
     })
 }
 
@@ -835,7 +1028,10 @@ fn read_config_envelope(input: &mut &[u8]) -> Result<ControlPacket, DecodeError>
     let encryption = if read_bool(input)? {
         let algorithm = read_java_utf(input, 128)?;
         let encrypted_key = read_bounded_bytes(input, 2048)?;
-        Some(EncryptionInfo { algorithm, encrypted_key })
+        Some(EncryptionInfo {
+            algorithm,
+            encrypted_key,
+        })
     } else {
         None
     };
@@ -895,8 +1091,15 @@ fn read_config_envelope(input: &mut &[u8]) -> Result<ControlPacket, DecodeError>
     }
 
     Ok(ControlPacket::ConfigEnvelope {
-        server_id, sample_rate, mtu_size, codec_info, encryption,
-        source_lines, activations, permissions, player_icon,
+        server_id,
+        sample_rate,
+        mtu_size,
+        codec_info,
+        encryption,
+        source_lines,
+        activations,
+        permissions,
+        player_icon,
     })
 }
 
@@ -922,11 +1125,15 @@ impl ControlPacket {
                 if port == 0 || port > u16::MAX as u32 {
                     return Err(DecodeError::InvalidPort(port));
                 }
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::Connection { secret, host, port })
             }
             2 => {
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::PlayerInfoRequest)
             }
             3 => read_config_envelope(&mut rest),
@@ -936,22 +1143,30 @@ impl ControlPacket {
                 for _ in 0..count {
                     players.push(read_voice_player_info(&mut rest)?);
                 }
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::PlayerList(players))
             }
             8 => {
                 let player = read_voice_player_info(&mut rest)?;
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::PlayerInfoUpdate(player))
             }
             9 => {
                 let player_id = take::<16>(&mut rest)?;
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::PlayerDisconnect(player_id))
             }
             16 => {
                 let source = read_source_info(&mut rest)?;
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::SourceInfo(source))
             }
             17 => {
@@ -959,45 +1174,69 @@ impl ControlPacket {
                 let player_id = take::<16>(&mut rest)?;
                 let activation_id = take::<16>(&mut rest)?;
                 let sequence = read_i64(&mut rest)?;
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
-                Ok(Self::SelfSourceInfo { source_info, player_id, activation_id, sequence })
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
+                Ok(Self::SelfSourceInfo {
+                    source_info,
+                    player_id,
+                    activation_id,
+                    sequence,
+                })
             }
             18 => {
                 let source_id = take::<16>(&mut rest)?;
                 let sequence = read_i64(&mut rest)?;
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
-                Ok(Self::SourceAudioEnd { source_id, sequence })
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
+                Ok(Self::SourceAudioEnd {
+                    source_id,
+                    sequence,
+                })
             }
             19 => {
                 let activation = read_activation(&mut rest)?;
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::ActivationRegister(activation))
             }
             20 => {
                 let activation_id = take::<16>(&mut rest)?;
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::ActivationUnregister(activation_id))
             }
             21 => {
                 let source_line = read_source_line(&mut rest)?;
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::SourceLineRegister(source_line))
             }
             22 => {
                 let line_id = take::<16>(&mut rest)?;
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::SourceLineUnregister(line_id))
             }
             23 => {
                 let line_id = take::<16>(&mut rest)?;
                 let player = read_player_profile(&mut rest)?;
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::SourceLinePlayerAdd { line_id, player })
             }
             24 => {
                 let line_id = take::<16>(&mut rest)?;
                 let player_id = take::<16>(&mut rest)?;
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::SourceLinePlayerRemove { line_id, player_id })
             }
             25 => {
@@ -1007,10 +1246,15 @@ impl ControlPacket {
                 for _ in 0..count {
                     players.push(read_player_profile(&mut rest)?);
                 }
-                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                if !rest.is_empty() {
+                    return Err(DecodeError::TrailingBytes(rest.len()));
+                }
                 Ok(Self::SourceLinePlayersList { line_id, players })
             }
-            other => Ok(Self::Unknown { id: other, payload: rest.to_vec() }),
+            other => Ok(Self::Unknown {
+                id: other,
+                payload: rest.to_vec(),
+            }),
         }
     }
 
@@ -1038,7 +1282,6 @@ impl ControlPacket {
         out.extend_from_slice(public_key);
         Ok(out)
     }
-
 }
 
 #[cfg(test)]
@@ -1067,7 +1310,11 @@ mod control_tests {
         bytes.extend_from_slice(&25565u32.to_be_bytes());
         assert_eq!(
             ControlPacket::decode_clientbound(&bytes).unwrap(),
-            ControlPacket::Connection { secret: [0x44; 16], host: "voice".into(), port: 25565 }
+            ControlPacket::Connection {
+                secret: [0x44; 16],
+                host: "voice".into(),
+                port: 25565
+            }
         );
     }
 
@@ -1215,7 +1462,12 @@ mod control_tests {
         }
 
         let decoded = ControlPacket::decode_clientbound(&bytes).unwrap();
-        let ControlPacket::ConfigEnvelope { source_lines, activations, .. } = decoded else {
+        let ControlPacket::ConfigEnvelope {
+            source_lines,
+            activations,
+            ..
+        } = decoded
+        else {
             panic!("expected ConfigPacket");
         };
         assert_eq!(
@@ -1270,7 +1522,10 @@ mod control_tests {
         let decoded = ControlPacket::decode_clientbound(&bytes).unwrap();
         assert!(matches!(
             decoded,
-            ControlPacket::ConfigEnvelope { player_icon: None, .. }
+            ControlPacket::ConfigEnvelope {
+                player_icon: None,
+                ..
+            }
         ));
     }
 
@@ -1291,7 +1546,10 @@ mod control_tests {
     #[test]
     fn rejects_invalid_modified_utf_and_config_collection_counts() {
         let mut invalid_utf = &[0, 2, 0xc1, 0x81][..];
-        assert_eq!(read_java_utf(&mut invalid_utf, 8), Err(DecodeError::InvalidUtf));
+        assert_eq!(
+            read_java_utf(&mut invalid_utf, 8),
+            Err(DecodeError::InvalidUtf)
+        );
 
         let mut bytes = vec![3];
         bytes.extend_from_slice(&[0x55; 16]);
@@ -1307,7 +1565,10 @@ mod control_tests {
 
     #[test]
     fn decodes_empty_player_info_request() {
-        assert_eq!(ControlPacket::decode_clientbound(&[2]).unwrap(), ControlPacket::PlayerInfoRequest);
+        assert_eq!(
+            ControlPacket::decode_clientbound(&[2]).unwrap(),
+            ControlPacket::PlayerInfoRequest
+        );
         assert_eq!(
             ControlPacket::decode_clientbound(&[2, 0]),
             Err(DecodeError::TrailingBytes(1))
@@ -1316,18 +1577,25 @@ mod control_tests {
 
     #[test]
     fn encodes_player_state_and_info() {
-        assert_eq!(ControlPacket::encode_player_state(false, true), vec![11, 0, 1]);
-        let encoded = ControlPacket::encode_player_info(false, false, "26.3", "2.2.1", &[1, 2]).unwrap();
+        assert_eq!(
+            ControlPacket::encode_player_state(false, true),
+            vec![11, 0, 1]
+        );
+        let encoded =
+            ControlPacket::encode_player_info(false, false, "26.3", "2.2.1", &[1, 2]).unwrap();
         assert_eq!(encoded[0..3], [10, 0, 0]);
-        assert_eq!(ControlPacket::decode_clientbound(&[99, 7, 8]).unwrap(),
-            ControlPacket::Unknown { id: 99, payload: vec![7, 8] });
+        assert_eq!(
+            ControlPacket::decode_clientbound(&[99, 7, 8]).unwrap(),
+            ControlPacket::Unknown {
+                id: 99,
+                payload: vec![7, 8]
+            }
+        );
     }
-
 }
 
-
 /// Connected native UDP transport for a Plasmo Voice session.
- /// The negotiated AES key is applied to the Opus byte array inside each
+/// The negotiated AES key is applied to the Opus byte array inside each
 /// audio packet; UDP headers and packet metadata remain unencrypted.
 pub struct UdpTransport {
     socket: std::net::UdpSocket,
@@ -1345,11 +1613,17 @@ impl UdpTransport {
         timeout: std::time::Duration,
     ) -> std::io::Result<Self> {
         use std::net::ToSocketAddrs;
-        let address = (host, port)
-            .to_socket_addrs()?
-            .next()
-            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::AddrNotAvailable, "voice host resolved to no addresses"))?;
-        let bind = if address.is_ipv6() { "[::]:0" } else { "0.0.0.0:0" };
+        let address = (host, port).to_socket_addrs()?.next().ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::AddrNotAvailable,
+                "voice host resolved to no addresses",
+            )
+        })?;
+        let bind = if address.is_ipv6() {
+            "[::]:0"
+        } else {
+            "0.0.0.0:0"
+        };
         let socket = std::net::UdpSocket::bind(bind)?;
         socket.connect(address)?;
         socket.set_read_timeout(Some(timeout))?;
@@ -1358,10 +1632,7 @@ impl UdpTransport {
 
     /// Duplicate the connected UDP handle for a dedicated receive worker.
     /// The cloned handle shares the connected socket and connection secret.
-    pub fn try_clone_with_timeout(
-        &self,
-        timeout: std::time::Duration,
-    ) -> std::io::Result<Self> {
+    pub fn try_clone_with_timeout(&self, timeout: std::time::Duration) -> std::io::Result<Self> {
         let socket = self.socket.try_clone()?;
         socket.set_read_timeout(Some(timeout))?;
         Ok(Self {
@@ -1394,7 +1665,10 @@ impl UdpTransport {
                 secret: self.secret,
                 timestamp_ms: now,
             },
-            packet: VoicePacket::Ping { time_ms: now, server },
+            packet: VoicePacket::Ping {
+                time_ms: now,
+                server,
+            },
         };
         let bytes = packet.encode().map_err(TransportError::Protocol)?;
         self.send_raw(&bytes).map_err(TransportError::Io)
@@ -1423,22 +1697,29 @@ impl UdpTransport {
     ) -> Result<usize, TransportError> {
         let mut encrypted_packet = packet.clone();
         if let VoicePacket::Ping { .. } = &encrypted_packet.packet {
-            let bytes = encrypted_packet.encode().map_err(TransportError::Protocol)?;
+            let bytes = encrypted_packet
+                .encode()
+                .map_err(TransportError::Protocol)?;
             return self.send_raw(&bytes).map_err(TransportError::Io);
         }
         let frame = match &mut encrypted_packet.packet {
             VoicePacket::Ping { .. } | VoicePacket::SelfAudioInfo { .. } => unreachable!(),
-            VoicePacket::PlayerAudio { frame, .. } | VoicePacket::SourceAudio { frame, .. } => frame,
+            VoicePacket::PlayerAudio { frame, .. } | VoicePacket::SourceAudio { frame, .. } => {
+                frame
+            }
         };
         frame.data = encrypt_payload(key, &frame.data).map_err(TransportError::Crypto)?;
-        let bytes = encrypted_packet.encode().map_err(TransportError::Protocol)?;
+        let bytes = encrypted_packet
+            .encode()
+            .map_err(TransportError::Protocol)?;
         self.send_raw(&bytes).map_err(TransportError::Io)
     }
 
     /// Decode the unencrypted UDP envelope, then decrypt the embedded Opus frame.
     pub fn recv_encrypted_datagram(&self, key: &[u8]) -> Result<Datagram, TransportError> {
         let bytes = self.recv_raw().map_err(TransportError::Io)?;
-        let mut packet = Datagram::decode(&bytes, &self.secret).map_err(TransportError::Protocol)?;
+        let mut packet =
+            Datagram::decode(&bytes, &self.secret).map_err(TransportError::Protocol)?;
         if matches!(
             &packet.packet,
             VoicePacket::Ping { .. } | VoicePacket::SelfAudioInfo { .. }
@@ -1447,7 +1728,9 @@ impl UdpTransport {
         }
         let frame = match &mut packet.packet {
             VoicePacket::Ping { .. } | VoicePacket::SelfAudioInfo { .. } => unreachable!(),
-            VoicePacket::PlayerAudio { frame, .. } | VoicePacket::SourceAudio { frame, .. } => frame,
+            VoicePacket::PlayerAudio { frame, .. } | VoicePacket::SourceAudio { frame, .. } => {
+                frame
+            }
         };
         frame.data = decrypt_payload(key, &frame.data).map_err(TransportError::Crypto)?;
         Ok(packet)
@@ -1482,7 +1765,6 @@ impl fmt::Display for TransportError {
     }
 }
 impl std::error::Error for TransportError {}
-
 
 /// Plasmo Voice 2.2.1's negotiated packet-encryption algorithm.
 pub const ENCRYPTION_AES_CBC_PKCS5: &str = "AES/CBC/PKCS5Padding";
@@ -1524,7 +1806,7 @@ pub fn encrypt_payload_with_iv(
     iv: &[u8; AES_BLOCK_LEN],
     plaintext: &[u8],
 ) -> Result<Vec<u8>, CryptoError> {
-    use aes::cipher::{block_padding::Pkcs7, BlockEncryptMut, KeyIvInit};
+    use aes::cipher::{BlockEncryptMut, KeyIvInit, block_padding::Pkcs7};
     use aes::{Aes128, Aes192, Aes256};
     use cbc::Encryptor;
 
@@ -1552,7 +1834,7 @@ pub fn encrypt_payload_with_iv(
 /// Decrypt a Plasmo Voice encrypted payload: the first 16 bytes are the IV,
 /// followed by AES-CBC ciphertext with PKCS#7 padding.
 pub fn decrypt_payload(key: &[u8], encrypted: &[u8]) -> Result<Vec<u8>, CryptoError> {
-    use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
+    use aes::cipher::{BlockDecryptMut, KeyIvInit, block_padding::Pkcs7};
     use aes::{Aes128, Aes192, Aes256};
     use cbc::Decryptor;
 
@@ -1562,8 +1844,7 @@ pub fn decrypt_payload(key: &[u8], encrypted: &[u8]) -> Result<Vec<u8>, CryptoEr
     if encrypted.len() > MAX_ENCRYPTED_AUDIO_FRAME {
         return Err(CryptoError::FrameTooLarge(encrypted.len()));
     }
-    if encrypted.len() < AES_BLOCK_LEN * 2
-        || (encrypted.len() - AES_BLOCK_LEN) % AES_BLOCK_LEN != 0
+    if encrypted.len() < AES_BLOCK_LEN * 2 || (encrypted.len() - AES_BLOCK_LEN) % AES_BLOCK_LEN != 0
     {
         return Err(CryptoError::MalformedCiphertext);
     }
@@ -1607,8 +1888,14 @@ mod crypto_tests {
         let first = encrypt_payload(&key, b"same voice payload").unwrap();
         let second = encrypt_payload(&key, b"same voice payload").unwrap();
         assert_ne!(&first[..AES_BLOCK_LEN], &second[..AES_BLOCK_LEN]);
-        assert_eq!(decrypt_payload(&key, &first).unwrap(), b"same voice payload");
-        assert_eq!(decrypt_payload(&key, &second).unwrap(), b"same voice payload");
+        assert_eq!(
+            decrypt_payload(&key, &first).unwrap(),
+            b"same voice payload"
+        );
+        assert_eq!(
+            decrypt_payload(&key, &second).unwrap(),
+            b"same voice payload"
+        );
     }
 
     #[test]
@@ -1655,12 +1942,13 @@ mod crypto_tests {
         let mut wire_packet = original.clone();
         let encrypted_frame = match &mut wire_packet.packet {
             VoicePacket::PlayerAudio { frame, .. } => {
-                let encrypted =
-                    encrypt_payload_with_iv(&key, &iv, &frame.data).unwrap();
+                let encrypted = encrypt_payload_with_iv(&key, &iv, &frame.data).unwrap();
                 frame.data = encrypted.clone();
                 encrypted
             }
-            VoicePacket::SourceAudio { .. } | VoicePacket::Ping { .. } | VoicePacket::SelfAudioInfo { .. } => unreachable!(),
+            VoicePacket::SourceAudio { .. }
+            | VoicePacket::Ping { .. }
+            | VoicePacket::SelfAudioInfo { .. } => unreachable!(),
         };
         let wire = wire_packet.encode().unwrap();
 
@@ -1672,7 +1960,12 @@ mod crypto_tests {
 
         let decoded = Datagram::decode(&wire, &[0x11; 16]).unwrap();
         match decoded.packet {
-            VoicePacket::PlayerAudio { frame, activation_id, distance, stereo } => {
+            VoicePacket::PlayerAudio {
+                frame,
+                activation_id,
+                distance,
+                stereo,
+            } => {
                 assert_eq!(decrypt_payload(&key, &frame.data).unwrap(), vec![0xa5; 80]);
                 assert_eq!(frame.sequence, 42);
                 assert_eq!(frame.data, encrypted_frame);
@@ -1680,14 +1973,14 @@ mod crypto_tests {
                 assert_eq!(distance, 48);
                 assert!(!stereo);
             }
-            VoicePacket::SourceAudio { .. } | VoicePacket::Ping { .. } | VoicePacket::SelfAudioInfo { .. } => {
+            VoicePacket::SourceAudio { .. }
+            | VoicePacket::Ping { .. }
+            | VoicePacket::SelfAudioInfo { .. } => {
                 panic!("unexpected non-player-audio packet")
             }
         }
     }
-
 }
-
 
 #[cfg(test)]
 mod control_event_tests {
@@ -1732,8 +2025,8 @@ mod control_event_tests {
         assert_eq!(
             activation.id(),
             [
-                0x4a, 0xec, 0x07, 0xba, 0xd1, 0x09, 0x33, 0x45,
-                0x9a, 0x0a, 0x92, 0x02, 0x2a, 0x11, 0x6c, 0xd0,
+                0x4a, 0xec, 0x07, 0xba, 0xd1, 0x09, 0x33, 0x45, 0x9a, 0x0a, 0x92, 0x02, 0x2a, 0x11,
+                0x6c, 0xd0,
             ]
         );
         assert_eq!(activation.id(), activation.id());
@@ -1814,8 +2107,8 @@ mod control_event_tests {
         assert_eq!(
             line.id(),
             [
-                0xd9, 0x39, 0x26, 0x47, 0xf6, 0xb2, 0x33, 0x2d,
-                0x9a, 0xdf, 0x30, 0xa6, 0x40, 0x08, 0x28, 0xd6,
+                0xd9, 0x39, 0x26, 0x47, 0xf6, 0xb2, 0x33, 0x2d, 0x9a, 0xdf, 0x30, 0xa6, 0x40, 0x08,
+                0x28, 0xd6,
             ]
         );
     }
@@ -1921,7 +2214,10 @@ mod control_event_tests {
         end.extend_from_slice(&567i64.to_be_bytes());
         assert_eq!(
             ControlPacket::decode_clientbound(&end).unwrap(),
-            ControlPacket::SourceAudioEnd { source_id: [0x88; 16], sequence: 567 }
+            ControlPacket::SourceAudioEnd {
+                source_id: [0x88; 16],
+                sequence: 567
+            }
         );
     }
 }
