@@ -301,6 +301,28 @@ mod tests {
     }
 
     #[test]
+    fn self_audio_info_round_trips_optional_data_and_sequence() {
+        for data in [None, Some(vec![0xaa, 0xbb, 0xcc])] {
+            let packet = Datagram {
+                header: Header {
+                    kind: PacketKind::SelfAudioInfo,
+                    secret: secret(),
+                    timestamp_ms: 123,
+                },
+                packet: VoicePacket::SelfAudioInfo {
+                    source_id: [0x44; 16],
+                    sequence: 987,
+                    data: data.clone(),
+                    distance: 64,
+                },
+            };
+            let encoded = packet.encode().unwrap();
+            assert_eq!(encoded[4], PacketKind::SelfAudioInfo as u8);
+            assert_eq!(Datagram::decode(&encoded, &secret()).unwrap(), packet);
+        }
+    }
+
+    #[test]
     fn player_audio_round_trip_and_header_layout() {
         let packet = Datagram {
             header: Header { kind: PacketKind::PlayerAudio, secret: secret(), timestamp_ms: 0x0102_0304_0506_0708 },
