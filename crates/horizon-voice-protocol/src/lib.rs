@@ -341,6 +341,12 @@ impl ControlPacket {
         Ok(out)
     }
 
+}
+
+#[cfg(test)]
+mod control_tests {
+    use super::*;
+
     #[test]
     fn decodes_connection_control_packet() {
         let mut bytes = vec![1];
