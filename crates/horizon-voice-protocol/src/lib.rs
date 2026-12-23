@@ -794,6 +794,92 @@ mod control_tests {
     }
 
     #[test]
+    fn decodes_source_player_profiles_and_activation_encoder_info() {
+        let mut bytes = vec![3];
+        bytes.extend_from_slice(&[0x66; 16]);
+        bytes.extend_from_slice(&48_000i32.to_be_bytes());
+        bytes.extend_from_slice(&1200i32.to_be_bytes());
+        bytes.extend_from_slice(&[0, 0]); // no capture codec or encryption
+
+        bytes.extend_from_slice(&1i32.to_be_bytes()); // one source line
+        push_utf(&mut bytes, "team");
+        push_utf(&mut bytes, "pv.line.team");
+        push_utf(&mut bytes, "group");
+        bytes.extend_from_slice(&0.75f64.to_be_bytes());
+        bytes.extend_from_slice(&5i32.to_be_bytes());
+        bytes.push(1); // player allow-list present
+        bytes.extend_from_slice(&1i32.to_be_bytes()); // one profile
+        bytes.extend_from_slice(&[0x77; 16]);
+        push_utf(&mut bytes, "Player");
+        bytes.extend_from_slice(&1i32.to_be_bytes()); // one profile property
+        push_utf(&mut bytes, "textures");
+        push_utf(&mut bytes, "base64-value");
+        push_utf(&mut bytes, "signature");
+
+        bytes.extend_from_slice(&1i32.to_be_bytes()); // one activation
+        push_utf(&mut bytes, "radio");
+        push_utf(&mut bytes, "pv.activation.radio");
+        push_utf(&mut bytes, "radio_icon");
+        bytes.extend_from_slice(&1i32.to_be_bytes());
+        bytes.extend_from_slice(&32i32.to_be_bytes());
+        bytes.extend_from_slice(&32i32.to_be_bytes()); // default distance
+        bytes.extend_from_slice(&[0, 1, 1, 1]); // flags and encoder present
+        push_utf(&mut bytes, "opus");
+        bytes.extend_from_slice(&1i32.to_be_bytes());
+        push_utf(&mut bytes, "bitrate");
+        push_utf(&mut bytes, "64000");
+        bytes.extend_from_slice(&9i32.to_be_bytes()); // weight
+
+        bytes.extend_from_slice(&0i32.to_be_bytes()); // no permissions
+        bytes.extend_from_slice(&0i32.to_be_bytes()); // empty PlayerIconConfig visibility
+        for value in [0.0f64, 0.0, 0.0] {
+            bytes.extend_from_slice(&value.to_be_bytes());
+        }
+
+        let decoded = ControlPacket::decode_clientbound(&bytes).unwrap();
+        let ControlPacket::ConfigEnvelope { source_lines, activations, .. } = decoded else {
+            panic!("expected ConfigPacket");
+        };
+        assert_eq!(
+            source_lines,
+            vec![VoiceSourceLine {
+                name: "team".into(),
+                translation: "pv.line.team".into(),
+                icon: "group".into(),
+                default_volume: 0.75,
+                weight: 5,
+                players: Some(vec![VoicePlayerProfile {
+                    uuid: [0x77; 16],
+                    name: "Player".into(),
+                    properties: vec![VoiceProfileProperty {
+                        name: "textures".into(),
+                        value: "base64-value".into(),
+                        signature: "signature".into(),
+                    }],
+                }]),
+            }]
+        );
+        assert_eq!(
+            activations,
+            vec![VoiceActivation {
+                name: "radio".into(),
+                translation: "pv.activation.radio".into(),
+                icon: "radio_icon".into(),
+                distances: vec![32],
+                default_distance: 32,
+                proximity: false,
+                transitive: true,
+                stereo_supported: true,
+                encoder_info: Some(CodecInfo {
+                    name: "opus".into(),
+                    params: [("bitrate".into(), "64000".into())].into(),
+                }),
+                weight: 9,
+            }]
+        );
+    }
+
+    #[test]
     fn accepts_legacy_config_without_player_icon_extension() {
         let mut bytes = vec![3];
         bytes.extend_from_slice(&[0x55; 16]);
