@@ -1166,6 +1166,68 @@ mod tests {
     }
 
     #[test]
+    fn voice_source_mixes_mono_pcm_and_is_removed_when_drained() {
+        let mut mixer = Mixer::default();
+        mixer.voice_channels.insert(
+            [0x11; 16],
+            VoicePlayback {
+                samples: VecDeque::from(vec![0.25, 0.5, 0.75, 1.0]),
+                channels: 1,
+                phase: 0.0,
+                at: None,
+                gain: 1.0,
+                max_distance: None,
+            },
+        );
+        let mut output = [0.0; 4];
+        mix(&mut mixer, &mut output, 2, 48_000);
+        assert_eq!(output, [0.25, 0.25, 0.5, 0.5]);
+        assert!(!mixer.voice_channels.contains_key(&[0x11; 16]));
+    }
+
+    #[test]
+    fn voice_source_is_spatially_attenuated_and_panned() {
+        let mut mixer = Mixer::default();
+        mixer.voice_channels.insert(
+            [0x22; 16],
+            VoicePlayback {
+                samples: VecDeque::from(vec![1.0; 8]),
+                channels: 1,
+                phase: 0.0,
+                at: Some([-8.0, 0.0, 0.0]),
+                gain: 1.0,
+                max_distance: Some(16.0),
+            },
+        );
+        let mut output = [0.0; 4];
+        mix(&mut mixer, &mut output, 2, 48_000);
+        // Halfway to the max distance gives 0.5 attenuation; west is left.
+        assert!((output[0] - 0.5).abs() < 1e-5);
+        assert!(output[1].abs() < 1e-5);
+    }
+
+    #[test]
+    fn voice_source_resamples_48khz_pcm_to_device_rate() {
+        let mut mixer = Mixer::default();
+        mixer.voice_channels.insert(
+            [0x33; 16],
+            VoicePlayback {
+                samples: VecDeque::from((0..96).map(|i| i as f32 / 96.0).collect::<Vec<_>>()),
+                channels: 1,
+                phase: 0.0,
+                at: None,
+                gain: 1.0,
+                max_distance: None,
+            },
+        );
+        let mut output = [0.0; 8];
+        mix(&mut mixer, &mut output, 2, 24_000);
+        assert!((output[0] - output[1]).abs() < 1e-6);
+        assert!(output[2] > output[0]);
+        assert!(mixer.voice_channels[&[0x33; 16]].samples.len() < 96);
+    }
+
+    #[test]
     fn limiter_leaves_quiet_audio_alone_and_recovers_across_callbacks() {
         let mut m = Mixer::default();
         m.channels
