@@ -71,31 +71,27 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 
 ## Implemented in the current feature branch
 
-- Added `horizon-voice-protocol` with bounded UDP audio packet encode/decode and initial TCP control packet primitives.
-- Added a connected native UDP socket transport with a read timeout and bounded receive buffer. It is raw transport only; negotiated packet encryption is not yet applied.
-- Routed the `plasmo:voice/v2` Minecraft custom payload through Horizon's network thread.
-- The remote game session recognizes the Plasmo Voice `ConnectionPacket` and opens the announced UDP endpoint. The socket is dropped with the remote session.
-- Added initial protocol unit tests and a dedicated GitHub Actions workflow. Run `51385883947` completed successfully: both the protocol crate tests and `cargo check` passed.
+- Added `horizon-voice-protocol` with bounded UDP audio packet codecs and initial TCP control packet primitives.
+- Added a connected native UDP socket transport with read timeout and bounded receive buffer.
+- Routed the `plasmo:voice/v2` Minecraft custom payload through Horizon's network event path.
+- The remote game session handles the server's `ConnectionPacket` and opens the announced UDP endpoint. The socket is dropped with the remote session.
+- Implemented the RSA-2048 `PlayerInfoRequest` response and decryption of the AES session key supplied in `ConfigPacket`.
+- Implemented AES-128/192/256-CBC with PKCS#7 padding (equivalent to Java's AES `PKCS5Padding`), a fresh random 16-byte IV per encrypted audio frame, and the upstream IV-prefixed representation.
+- Encrypted UDP helpers apply AES to the Opus byte array inside the audio packet. The UDP magic, connection secret, timestamp, sequence number and audio metadata remain unencrypted, matching the upstream packet layout.
+- Added tests for AES key sizes, random IV generation, malformed ciphertext/padding, and encryption placement inside UDP audio packets.
+- Added a dedicated GitHub Actions workflow for protocol tests and the Horizon client compile check.
 
 ## Current blockers
 
-- The client now answers `PlayerInfoRequest` with an ephemeral RSA-2048 key pair and an X.509 public key, matching the upstream 2.2.1 `PlayerInfoPacket` field order. The private key is retained in the remote session for config-key decryption.
-- `ConfigPacket` decoding and negotiated encryption are not implemented. Do not send or accept production voice frames through the raw UDP transport until encryption is integrated.
-- The existing `cpal` mixer is output-only in the inspected client; it is not an iOS microphone implementation.
-- Opus encode/decode, 20 ms frame scheduling, UDP keepalive, jitter buffering and spatial playback remain unimplemented.
-- iOS microphone permission and capture need an AVAudioSession/AVAudioEngine-backed native implementation with interruption and route-change handling.
-- The current sandboxed mod API cannot open sockets or access audio input; `.hmod` is not the implementation target.
+- The remote session retains the negotiated AES key, and the protocol crate exposes encrypted UDP send/receive methods. These methods are not yet called by an audio pipeline because Opus capture/playback is not implemented.
+- The ConfigPacket parser currently stops after the optional EncryptionInfo field. Source lines, activations, permissions and player icon configuration still need a complete parser.
+- Opus encode/decode, 20 ms frame scheduling, UDP keepalive, jitter buffering, source lifecycle and spatial playback remain unimplemented.
+- The existing `cpal` path is not an iOS microphone implementation. iOS capture needs AVAudioSession/AVAudioEngine integration, explicit permission handling, and interruption/route-change handling.
+- End-to-end interoperability against a real Paper + Plasmo Voice 2.2.1 server has not yet been demonstrated. Passing unit tests and compilation are not a substitute for that test.
+- The sandboxed mod API cannot open sockets or access audio input; `.hmod` remains the wrong integration layer.
 
 ## Latest progress
 
-- Implemented the server's `PlayerInfoRequest` response: generate a fresh RSA-2048 key pair, send the public key in the upstream-defined `PlayerInfoPacket` format, and retain the private key in the session for the subsequent encrypted config handshake.
-- This handshake step has been committed to `feat/plasmo-voice-native-port`; the dedicated protocol workflow's latest observed run passed. The new client-integration commit still needs a full Horizon compile before it can be considered verified.
-
-
-## Config handshake progress
-
-- Added a bounded ConfigPacket envelope decoder through the optional EncryptionInfo field. It reads the server UUID, capture sample rate/MTU, optional codec descriptor, encryption algorithm and bounded RSA ciphertext.
-- The Horizon client now RSA-decrypts the negotiated AES key using the retained session private key and rejects unsupported algorithms or invalid AES key lengths.
-- The decrypted key is retained only in the active remote session. It is not yet used to encrypt/decrypt UDP datagrams.
-- Remaining ConfigPacket collections (source lines, activations, permissions, player icon config) still need a complete parser. AES-CBC/PKCS5Padding IV-prefixed packet encryption/decryption, Opus, UDP keepalive and audio I/O remain unimplemented.
-- A focused protocol test covers the config encryption envelope. The latest client-integrated CI result has not yet been observed.
+- The protocol crate now implements AES-CBC/PKCS5Padding for the **audio frame bytes only**. Each encrypted frame carries a fresh random 16-byte IV prefix; the UDP packet header and source/activation metadata remain in plaintext.
+- Added encrypted UDP transport methods and unit tests that assert this precise wire placement. The raw/un­encrypted methods remain available for fixtures and isolated protocol tests only.
+- The latest CI run with the new AES dependency and transport code is still in progress; compilation and test status will be recorded after its result is available.
