@@ -247,7 +247,6 @@ pub(super) struct Remote {
     voice_jitter: HashMap<[u8; 16], horizon_voice_audio::JitterBuffer>,
     voice_decoders: HashMap<[u8; 16], horizon_voice_audio::VoiceDecoder>,
     voice_source_ends: HashMap<[u8; 16], i64>,
-    voice_source_distances: HashMap<[u8; 16], f32>,
     pub(super) builtin: Arc<Builtin>,
     lang: Arc<Language>,
     pub(super) registries: Arc<Dynamic>,
@@ -601,7 +600,6 @@ impl Game<'_> {
             voice_jitter: HashMap::new(),
             voice_decoders: HashMap::new(),
             voice_source_ends: HashMap::new(),
-            voice_source_distances: HashMap::new(),
             builtin: Arc::new(builtin),
             lang,
             registries: Arc::new(Dynamic::default()),
@@ -979,10 +977,10 @@ impl Game<'_> {
                     if !remote.voice_sources.contains_key(&source_id) {
                         continue;
                     }
-                    remote.voice_source_distances.insert(
-                        source_id,
-                        (distance > 0).then_some(f32::from(distance)).unwrap_or(0.0),
-                    );
+                    // SourceAudio.distance is the server-reported current distance,
+                    // not the source's maximum audible radius. Do not feed it into
+                    // linear attenuation as max_distance (that would mute the source). 
+                    let _server_distance = distance;
                     if let Some(jitter) = remote.voice_jitter.get_mut(&source_id) {
                         let _ = jitter.insert(frame.sequence, frame.data);
                     }
@@ -4056,11 +4054,10 @@ impl Game<'_> {
                     .voice_source_lines
                     .get(&source.line_id)
                     .map_or(1.0, |line| line.default_volume as f32);
-                let max_distance = remote
-                    .voice_source_distances
-                    .get(&source_id)
-                    .copied()
-                    .filter(|distance| *distance > 0.0);
+                // The wire's SourceAudio.distance is instantaneous distance, not
+                // max range. Until the source activation range is negotiated here,
+                // preserve the server's audible range and spatialize without a guessed cutoff.
+                let max_distance = None;
                 let channels = if source.stereo { 2 } else { 1 };
 
                 let playout = remote
@@ -4100,7 +4097,6 @@ impl Game<'_> {
                 remote.voice_jitter.remove(source_id);
                 remote.voice_decoders.remove(source_id);
                 remote.voice_source_ends.remove(source_id);
-                remote.voice_source_distances.remove(source_id);
             }
         }
 
