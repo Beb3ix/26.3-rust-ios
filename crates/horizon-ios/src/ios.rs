@@ -3,7 +3,7 @@
 use horizon_client_input::gamepad::{Button, GlyphStyle, PadState};
 use objc2::mutability::MainThreadOnly;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
+use objc2::runtime::{AnyClass, AnyObject, NSObject, NSObjectProtocol, ProtocolObject};
 use objc2::{ClassType, DeclaredClass, declare_class, msg_send_id};
 use objc2_foundation::{MainThreadMarker, NSArray, NSDictionary, NSString, NSURL};
 use objc2_game_controller::{
@@ -32,6 +32,56 @@ unsafe impl objc2::encode::Encode for UiEdgeInsets {
         "UIEdgeInsets",
         &[f64::ENCODING, f64::ENCODING, f64::ENCODING, f64::ENCODING],
     );
+}
+
+/// Ask the active iOS window scene to rotate the game to landscape.
+/// This uses UIWindowScene's public geometry API (iOS 16+), not UIDevice KVC.
+pub fn force_game_landscape(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) {
+    let (Some(_mtm), Some(view_controller)) = (MainThreadMarker::new(), view_controller) else {
+        eprintln!(
+            "Horizon: cannot request landscape orientation without the active UIKit view controller"
+        );
+        return;
+    };
+
+    // SAFETY: winit supplies the live root controller; all UIKit access is on the main thread.
+    let view_controller: &UIViewController = unsafe { view_controller.cast().as_ref() };
+    let Some(view) = view_controller.view() else {
+        eprintln!("Horizon: UIKit view controller has no view; landscape request skipped");
+        return;
+    };
+    // UIWindow and UIWindowScene are obtained from the active view, not guessed via a global scene.
+    let window: Option<Retained<AnyObject>> = unsafe { objc2::msg_send_id![&*view, window] };
+    let Some(window) = window else {
+        eprintln!("Horizon: active UIKit view is not attached to a window");
+        return;
+    };
+    let scene: Option<Retained<AnyObject>> = unsafe { objc2::msg_send_id![&*window, windowScene] };
+    let Some(scene) = scene else {
+        eprintln!("Horizon: active window has no UIWindowScene");
+        return;
+    };
+
+    // The geometry preferences API was introduced in iOS 16. Keep iOS 15 launchable.
+    let Some(preferences_class) = AnyClass::get("UIWindowSceneGeometryPreferencesIOS") else {
+        eprintln!("Horizon: landscape scene requests require iOS 16 or later");
+        return;
+    };
+    // UIInterfaceOrientationMaskLandscape = LandscapeLeft (1 << 3) | LandscapeRight (1 << 4).
+    let allocated: objc2::rc::Allocated<AnyObject> =
+        unsafe { objc2::msg_send_id![preferences_class, alloc] };
+    let preferences: Retained<AnyObject> =
+        unsafe { objc2::msg_send_id![allocated, initWithInterfaceOrientations: 24usize] };
+
+    // SAFETY: the active scene and a valid iOS geometry-preferences object are retained;
+    // nil errorHandler is explicitly supported by UIKit.
+    unsafe {
+        let _: () = objc2::msg_send![
+            &*scene,
+            requestGeometryUpdateWithPreferences: &*preferences,
+            errorHandler: None::<&block2::Block<dyn Fn(std::ptr::NonNull<AnyObject>)>>
+        ];
+    }
 }
 
 /// Read the root view's unobscured region. UIKit reports these values in points;

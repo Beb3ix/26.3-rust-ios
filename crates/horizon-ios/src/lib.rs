@@ -16,6 +16,14 @@ pub enum DocumentPickerResult {
 #[cfg(target_os = "ios")]
 mod ios;
 
+/// Ask the active iOS window scene to rotate the game interface to landscape.
+pub fn force_game_landscape(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) {
+    #[cfg(target_os = "ios")]
+    ios::force_game_landscape(view_controller);
+    #[cfg(not(target_os = "ios"))]
+    let _ = view_controller;
+}
+
 /// Open a link (https://, or `shareddocuments://` for a folder in the Files app). False when it
 /// couldn't be asked.
 pub fn open_url(url: &str) -> bool {
