@@ -590,3 +590,149 @@ impl fmt::Display for TransportError {
     }
 }
 impl std::error::Error for TransportError {}
+
+
+/// Plasmo Voice 2.2.1's negotiated packet-encryption algorithm.
+pub const ENCRYPTION_AES_CBC_PKCS5: &str = "AES/CBC/PKCS5Padding";
+const AES_BLOCK_LEN: usize = 16;
+const MAX_ENCRYPTED_DATAGRAM: usize = 65_507;
+
+/// Errors from the negotiated Plasmo Voice AES-CBC layer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CryptoError {
+    InvalidKeyLength(usize),
+    MalformedCiphertext,
+    InvalidPadding,
+    RandomUnavailable,
+}
+
+impl fmt::Display for CryptoError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+impl std::error::Error for CryptoError {}
+
+/// Encrypt a complete serialized voice UDP payload using AES-CBC with PKCS#7
+/// padding (the byte-for-byte padding scheme Java names PKCS5Padding for AES).
+///
+/// Plasmo Voice prefixes every encrypted payload with its fresh 16-byte IV.
+/// Call this once per UDP datagram; never reuse an IV with the same key.
+pub fn encrypt_payload(key: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    let mut iv = [0u8; AES_BLOCK_LEN];
+    getrandom::fill(&mut iv).map_err(|_| CryptoError::RandomUnavailable)?;
+    encrypt_payload_with_iv(key, &iv, plaintext)
+}
+
+/// Deterministic-IV variant for protocol tests and known-answer verification.
+/// Production code should call encrypt_payload to obtain a fresh random IV.
+pub fn encrypt_payload_with_iv(
+    key: &[u8],
+    iv: &[u8; AES_BLOCK_LEN],
+    plaintext: &[u8],
+) -> Result<Vec<u8>, CryptoError> {
+    use aes::cipher::{block_padding::Pkcs7, BlockEncryptMut, KeyIvInit};
+    use aes::{Aes128, Aes192, Aes256};
+    use cbc::Encryptor;
+
+    let mut ciphertext = match key.len() {
+        16 => Encryptor::<Aes128>::new_from_slices(key, iv)
+            .map_err(|_| CryptoError::InvalidKeyLength(key.len()))?
+            .encrypt_padded_vec_mut::<Pkcs7>(plaintext),
+        24 => Encryptor::<Aes192>::new_from_slices(key, iv)
+            .map_err(|_| CryptoError::InvalidKeyLength(key.len()))?
+            .encrypt_padded_vec_mut::<Pkcs7>(plaintext),
+        32 => Encryptor::<Aes256>::new_from_slices(key, iv)
+            .map_err(|_| CryptoError::InvalidKeyLength(key.len()))?
+            .encrypt_padded_vec_mut::<Pkcs7>(plaintext),
+        length => return Err(CryptoError::InvalidKeyLength(length)),
+    };
+    if ciphertext.len() + AES_BLOCK_LEN > MAX_ENCRYPTED_DATAGRAM {
+        return Err(CryptoError::MalformedCiphertext);
+    }
+    let mut output = Vec::with_capacity(AES_BLOCK_LEN + ciphertext.len());
+    output.extend_from_slice(iv);
+    output.append(&mut ciphertext);
+    Ok(output)
+}
+
+/// Decrypt a Plasmo Voice encrypted payload: the first 16 bytes are the IV,
+/// followed by AES-CBC ciphertext with PKCS#7 padding.
+pub fn decrypt_payload(key: &[u8], encrypted: &[u8]) -> Result<Vec<u8>, CryptoError> {
+    use aes::cipher::{block_padding::Pkcs7, BlockDecryptMut, KeyIvInit};
+    use aes::{Aes128, Aes192, Aes256};
+    use cbc::Decryptor;
+
+    if !matches!(key.len(), 16 | 24 | 32) {
+        return Err(CryptoError::InvalidKeyLength(key.len()));
+    }
+    if encrypted.len() < AES_BLOCK_LEN * 2
+        || encrypted.len() > MAX_ENCRYPTED_DATAGRAM
+        || (encrypted.len() - AES_BLOCK_LEN) % AES_BLOCK_LEN != 0
+    {
+        return Err(CryptoError::MalformedCiphertext);
+    }
+    let (iv, ciphertext) = encrypted.split_at(AES_BLOCK_LEN);
+    let ciphertext = ciphertext.to_vec();
+    match key.len() {
+        16 => Decryptor::<Aes128>::new_from_slices(key, iv)
+            .map_err(|_| CryptoError::InvalidKeyLength(key.len()))?
+            .decrypt_padded_vec_mut::<Pkcs7>(ciphertext)
+            .map_err(|_| CryptoError::InvalidPadding),
+        24 => Decryptor::<Aes192>::new_from_slices(key, iv)
+            .map_err(|_| CryptoError::InvalidKeyLength(key.len()))?
+            .decrypt_padded_vec_mut::<Pkcs7>(ciphertext)
+            .map_err(|_| CryptoError::InvalidPadding),
+        32 => Decryptor::<Aes256>::new_from_slices(key, iv)
+            .map_err(|_| CryptoError::InvalidKeyLength(key.len()))?
+            .decrypt_padded_vec_mut::<Pkcs7>(ciphertext)
+            .map_err(|_| CryptoError::InvalidPadding),
+        _ => unreachable!("key length validated above"),
+    }
+}
+
+#[cfg(test)]
+mod crypto_tests {
+    use super::*;
+
+    #[test]
+    fn aes_cbc_round_trips_all_supported_key_sizes_and_prefixes_iv() {
+        let plaintext = b"Plasmo Voice encrypted UDP payload";
+        let iv = [0x5a; AES_BLOCK_LEN];
+        for key in [&[0x11; 16][..], &[0x22; 24][..], &[0x33; 32][..]] {
+            let encrypted = encrypt_payload_with_iv(key, &iv, plaintext).unwrap();
+            assert_eq!(&encrypted[..AES_BLOCK_LEN], &iv);
+            assert_eq!(decrypt_payload(key, &encrypted).unwrap(), plaintext);
+        }
+    }
+
+    #[test]
+    fn random_iv_is_generated_for_each_packet() {
+        let key = [0x44; 16];
+        let first = encrypt_payload(&key, b"same voice payload").unwrap();
+        let second = encrypt_payload(&key, b"same voice payload").unwrap();
+        assert_ne!(&first[..AES_BLOCK_LEN], &second[..AES_BLOCK_LEN]);
+        assert_eq!(decrypt_payload(&key, &first).unwrap(), b"same voice payload");
+        assert_eq!(decrypt_payload(&key, &second).unwrap(), b"same voice payload");
+    }
+
+    #[test]
+    fn rejects_bad_key_ciphertext_and_padding() {
+        assert_eq!(
+            encrypt_payload_with_iv(&[1; 15], &[0; AES_BLOCK_LEN], b"voice"),
+            Err(CryptoError::InvalidKeyLength(15))
+        );
+        assert_eq!(
+            decrypt_payload(&[1; 16], &[0; 31]),
+            Err(CryptoError::MalformedCiphertext)
+        );
+        let mut encrypted =
+            encrypt_payload_with_iv(&[2; 16], &[3; AES_BLOCK_LEN], b"voice").unwrap();
+        let last = encrypted.len() - 1;
+        encrypted[last] ^= 0xff;
+        assert_eq!(
+            decrypt_payload(&[2; 16], &encrypted),
+            Err(CryptoError::InvalidPadding)
+        );
+    }
+}
