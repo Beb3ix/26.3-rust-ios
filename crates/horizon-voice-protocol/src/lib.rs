@@ -33,6 +33,10 @@ pub struct AudioFrame {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum VoicePacket {
+    Ping {
+        time_ms: i64,
+        server: Option<(String, u16)>,
+    },
     PlayerAudio {
         frame: AudioFrame,
         activation_id: [u8; 16],
@@ -88,7 +92,26 @@ impl Datagram {
     /// Encode a Plasmo Voice UDP audio datagram. The timestamp is supplied by the caller
     /// so tests and packet replay are deterministic.
     pub fn encode(&self) -> Result<Vec<u8>, DecodeError> {
+        if let VoicePacket::Ping { time_ms, server } = &self.packet {
+            let mut out = Vec::with_capacity(HEADER_LEN + 10 + server.as_ref().map_or(0, |(host, _)| host.len() + 4));
+            out.extend_from_slice(&MAGIC.to_be_bytes());
+            out.push(PacketKind::Ping as u8);
+            out.extend_from_slice(&self.header.secret);
+            out.extend_from_slice(&self.header.timestamp_ms.to_be_bytes());
+            out.extend_from_slice(&time_ms.to_be_bytes());
+            if let Some((host, port)) = server {
+                if host.len() > 255 || host.chars().any(|ch| !ch.is_ascii()) {
+                    return Err(DecodeError::InvalidUtf);
+                }
+                out.extend_from_slice(&(host.len() as u16).to_be_bytes());
+                out.extend_from_slice(host.as_bytes());
+                out.extend_from_slice(&port.to_be_bytes());
+            }
+            return Ok(out);
+        }
+
         let (kind, frame, tail): (u8, &AudioFrame, Vec<u8>) = match &self.packet {
+            VoicePacket::Ping { .. } => unreachable!(),
             VoicePacket::PlayerAudio { frame, activation_id, distance, stereo } => {
                 let mut tail = Vec::with_capacity(19);
                 tail.extend_from_slice(activation_id);
@@ -134,6 +157,37 @@ impl Datagram {
         let secret = take::<16>(&mut rest)?;
         if &secret != expected_secret { return Err(DecodeError::SecretMismatch); }
         let timestamp_ms = read_i64(&mut rest)?;
+        if kind == PacketKind::Ping {
+            let time_ms = read_i64(&mut rest)?;
+            let server = if rest.is_empty() {
+                None
+            } else {
+                let host_len = u16::from_be_bytes(take(&mut rest)?) as usize;
+                if host_len > 255 || rest.len() < host_len {
+                    return Err(DecodeError::Truncated);
+                }
+                let host_bytes = &rest[..host_len];
+                if !host_bytes.is_ascii() {
+                    return Err(DecodeError::InvalidUtf);
+                }
+                let host = std::str::from_utf8(host_bytes)
+                    .map_err(|_| DecodeError::InvalidUtf)?
+                    .to_owned();
+                rest = &rest[host_len..];
+                let port = u16::from_be_bytes(take(&mut rest)?);
+                if port == 0 {
+                    return Err(DecodeError::InvalidPort(0));
+                }
+                Some((host, port))
+            };
+            if !rest.is_empty() {
+                return Err(DecodeError::TrailingBytes(rest.len()));
+            }
+            return Ok(Self {
+                header: Header { kind, secret, timestamp_ms },
+                packet: VoicePacket::Ping { time_ms, server },
+            });
+        }
         if !matches!(kind, PacketKind::PlayerAudio | PacketKind::SourceAudio) {
             return Err(DecodeError::WrongDirection(kind));
         }
@@ -147,6 +201,7 @@ impl Datagram {
         rest = tail;
         let frame = AudioFrame { sequence, data: audio.to_vec() };
         let packet = match kind {
+            PacketKind::Ping => unreachable!(),
             PacketKind::PlayerAudio => {
                 let activation_id = take::<16>(&mut rest)?;
                 let distance = read_i16(&mut rest)?;
@@ -1250,7 +1305,12 @@ impl UdpTransport {
         key: &[u8],
     ) -> Result<usize, TransportError> {
         let mut encrypted_packet = packet.clone();
+        if let VoicePacket::Ping { .. } = &encrypted_packet.packet {
+            let bytes = encrypted_packet.encode().map_err(TransportError::Protocol)?;
+            return self.send_raw(&bytes).map_err(TransportError::Io);
+        }
         let frame = match &mut encrypted_packet.packet {
+            VoicePacket::Ping { .. } => unreachable!(),
             VoicePacket::PlayerAudio { frame, .. } | VoicePacket::SourceAudio { frame, .. } => frame,
         };
         frame.data = encrypt_payload(key, &frame.data).map_err(TransportError::Crypto)?;
@@ -1262,7 +1322,11 @@ impl UdpTransport {
     pub fn recv_encrypted_datagram(&self, key: &[u8]) -> Result<Datagram, TransportError> {
         let bytes = self.recv_raw().map_err(TransportError::Io)?;
         let mut packet = Datagram::decode(&bytes, &self.secret).map_err(TransportError::Protocol)?;
+        if let VoicePacket::Ping { .. } = &packet.packet {
+            return Ok(packet);
+        }
         let frame = match &mut packet.packet {
+            VoicePacket::Ping { .. } => unreachable!(),
             VoicePacket::PlayerAudio { frame, .. } | VoicePacket::SourceAudio { frame, .. } => frame,
         };
         frame.data = decrypt_payload(key, &frame.data).map_err(TransportError::Crypto)?;
