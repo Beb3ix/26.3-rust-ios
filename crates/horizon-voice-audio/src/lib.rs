@@ -445,7 +445,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let mut encoded = capture.encode_ready_frames(&tone(882)).unwrap();
-        assert!(encoded.is_empty() || encoded.len() == 0);
+        assert!(encoded.is_empty());
         encoded.extend(capture.encode_ready_frames(&tone(882)).unwrap());
         assert!(!encoded.is_empty());
         assert!(encoded.iter().all(|packet| !packet.is_empty() && packet.len() <= MAX_FRAME_BYTES));
@@ -454,7 +454,9 @@ mod tests {
     #[test]
     fn resamples_stereo_and_rejects_bad_input() {
         let mut resampler = PcmResampler::new(48_000, 2).unwrap();
-        let input = vec![0.25f32, -0.25; 961];
+        let input = (0..961)
+            .flat_map(|_| [0.25f32, -0.25])
+            .collect::<Vec<_>>();
         let output = resampler.process(&input).unwrap();
         assert_eq!(output.len() % 2, 0);
         assert!(output.len() >= 1_900);
