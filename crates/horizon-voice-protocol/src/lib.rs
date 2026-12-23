@@ -1438,3 +1438,164 @@ mod crypto_tests {
     }
 
 }
+
+
+#[cfg(test)]
+mod control_event_tests {
+    use super::*;
+
+    fn push_utf(out: &mut Vec<u8>, value: &str) {
+        out.extend_from_slice(&(value.len() as u16).to_be_bytes());
+        out.extend_from_slice(value.as_bytes());
+    }
+
+    fn push_player_source_info(out: &mut Vec<u8>) {
+        push_utf(out, "PLAYER");
+        push_utf(out, "plasmo");
+        out.extend_from_slice(&[0x33; 16]); // source id
+        out.push(1); // source name present
+        push_utf(out, "Alice");
+        out.push(1); // source state
+        out.push(0); // no decoder info
+        out.push(0); // mono source
+        out.extend_from_slice(&[0x44; 16]); // source line id
+        out.push(1); // source icon visible
+        out.extend_from_slice(&90i32.to_be_bytes()); // angle
+        out.extend_from_slice(&[0x55; 16]); // player UUID
+        push_utf(out, "Alice");
+        out.extend_from_slice(&[0, 0, 0]); // muted, voice-disabled, microphone-muted
+    }
+
+    #[test]
+    fn activation_id_matches_java_name_uuid_from_bytes() {
+        let activation = VoiceActivation {
+            name: "proximity".into(),
+            translation: "pv.activation.proximity".into(),
+            icon: "voice".into(),
+            distances: vec![-1, 64],
+            default_distance: 32,
+            proximity: true,
+            transitive: true,
+            stereo_supported: true,
+            encoder_info: None,
+            weight: 0,
+        };
+        assert_eq!(
+            activation.id(),
+            [
+                0x4a, 0xec, 0x07, 0xba, 0xd1, 0x09, 0x33, 0x45,
+                0x9a, 0x0a, 0x92, 0x02, 0x2a, 0x11, 0x6c, 0xd0,
+            ]
+        );
+        assert_eq!(activation.id(), activation.id());
+    }
+
+    #[test]
+    fn decodes_player_info_list_and_update_packets() {
+        let mut list = vec![7];
+        list.extend_from_slice(&1i32.to_be_bytes());
+        list.extend_from_slice(&[0x11; 16]);
+        push_utf(&mut list, "PlayerOne");
+        list.extend_from_slice(&[0, 0, 0]);
+        assert_eq!(
+            ControlPacket::decode_clientbound(&list).unwrap(),
+            ControlPacket::PlayerList(vec![VoicePlayerInfo {
+                uuid: [0x11; 16],
+                nickname: "PlayerOne".into(),
+                muted: false,
+                voice_disabled: false,
+                microphone_muted: false,
+            }])
+        );
+
+        let mut update = vec![8];
+        update.extend_from_slice(&[0x22; 16]);
+        push_utf(&mut update, "PlayerTwo");
+        update.extend_from_slice(&[1, 0, 1]);
+        assert_eq!(
+            ControlPacket::decode_clientbound(&update).unwrap(),
+            ControlPacket::PlayerInfoUpdate(VoicePlayerInfo {
+                uuid: [0x22; 16],
+                nickname: "PlayerTwo".into(),
+                muted: true,
+                voice_disabled: false,
+                microphone_muted: true,
+            })
+        );
+    }
+
+    #[test]
+    fn decodes_player_source_info_and_maps_source_to_player() {
+        let mut bytes = vec![16];
+        push_player_source_info(&mut bytes);
+        assert_eq!(
+            ControlPacket::decode_clientbound(&bytes).unwrap(),
+            ControlPacket::SourceInfo(VoiceSourceInfo {
+                kind: "PLAYER".into(),
+                addon_id: "plasmo".into(),
+                id: [0x33; 16],
+                line_id: [0x44; 16],
+                name: Some("Alice".into()),
+                state: 1,
+                decoder_info: None,
+                stereo: false,
+                icon_visible: true,
+                angle: 90,
+                extra: VoiceSourceExtra::Player(VoicePlayerInfo {
+                    uuid: [0x55; 16],
+                    nickname: "Alice".into(),
+                    muted: false,
+                    voice_disabled: false,
+                    microphone_muted: false,
+                }),
+            })
+        );
+    }
+
+    #[test]
+    fn decodes_self_source_info_activation_updates_and_source_end() {
+        let mut self_source = vec![17];
+        push_player_source_info(&mut self_source);
+        self_source.extend_from_slice(&[0x55; 16]); // local player
+        self_source.extend_from_slice(&[0x66; 16]); // active activation
+        self_source.extend_from_slice(&123i64.to_be_bytes());
+        assert!(matches!(
+            ControlPacket::decode_clientbound(&self_source).unwrap(),
+            ControlPacket::SelfSourceInfo {
+                player_id: [0x55; 16],
+                activation_id: [0x66; 16],
+                sequence: 123,
+                ..
+            }
+        ));
+
+        let mut register = vec![19];
+        push_utf(&mut register, "proximity");
+        push_utf(&mut register, "pv.activation.proximity");
+        push_utf(&mut register, "voice");
+        register.extend_from_slice(&2i32.to_be_bytes());
+        register.extend_from_slice(&(-1i32).to_be_bytes());
+        register.extend_from_slice(&64i32.to_be_bytes());
+        register.extend_from_slice(&32i32.to_be_bytes());
+        register.extend_from_slice(&[1, 1, 1, 0]);
+        register.extend_from_slice(&0i32.to_be_bytes());
+        assert!(matches!(
+            ControlPacket::decode_clientbound(&register).unwrap(),
+            ControlPacket::ActivationRegister(VoiceActivation { name, .. }) if name == "proximity"
+        ));
+
+        let mut unregister = vec![20];
+        unregister.extend_from_slice(&[0x77; 16]);
+        assert_eq!(
+            ControlPacket::decode_clientbound(&unregister).unwrap(),
+            ControlPacket::ActivationUnregister([0x77; 16])
+        );
+
+        let mut end = vec![18];
+        end.extend_from_slice(&[0x88; 16]);
+        assert_eq!(
+            ControlPacket::decode_clientbound(&end).unwrap(),
+            ControlPacket::SourceAudioEnd([0x88; 16])
+        );
+    }
+}
