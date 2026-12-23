@@ -44,7 +44,12 @@ use horizon_world::{
 };
 use std::{
     collections::{HashMap, VecDeque},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, TryRecvError},
+    },
+    thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
 use winit::{event::MouseButton, keyboard::KeyCode};
@@ -106,6 +111,74 @@ enum Received {
     Chunk(Arc<ChunkFormat>),
 }
 
+/// Dedicated non-blocking-to-the-game-loop receive worker for encrypted voice UDP.
+struct VoiceUdpWorker {
+    stop: Arc<AtomicBool>,
+    packets: Receiver<horizon_voice_protocol::Datagram>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl VoiceUdpWorker {
+    fn spawn(
+        udp: &horizon_voice_protocol::UdpTransport,
+        key: Vec<u8>,
+    ) -> std::io::Result<Self> {
+        let socket = udp.try_clone_with_timeout(Duration::from_millis(100))?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread_stop = stop.clone();
+        let (sender, packets) = mpsc::sync_channel(128);
+        let thread = thread::Builder::new()
+            .name("horizon-voice-udp".into())
+            .spawn(move || {
+                while !thread_stop.load(Ordering::Acquire) {
+                    match socket.recv_encrypted_datagram(&key) {
+                        Ok(packet) => match sender.try_send(packet) {
+                            Ok(()) => {}
+                            Err(mpsc::TrySendError::Full(_)) => {
+                                // Drop the newest packet rather than let voice
+                                // traffic consume unbounded memory or stall the socket.
+                            }
+                            Err(mpsc::TrySendError::Disconnected(_)) => break,
+                        },
+                        Err(horizon_voice_protocol::TransportError::Io(error))
+                            if matches!(
+                                error.kind(),
+                                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                            ) => {}
+                        Err(error) => {
+                            log::debug!("Horizon: discarded invalid Plasmo Voice UDP packet: {error}");
+                        }
+                    }
+                }
+            })?;
+        Ok(Self {
+            stop,
+            packets,
+            thread: Some(thread),
+        })
+    }
+
+    fn drain(&self, limit: usize) -> Vec<horizon_voice_protocol::Datagram> {
+        let mut drained = Vec::new();
+        for _ in 0..limit {
+            match self.packets.try_recv() {
+                Ok(packet) => drained.push(packet),
+                Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
+            }
+        }
+        drained
+    }
+}
+
+impl Drop for VoiceUdpWorker {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
 pub(super) struct Remote {
     pub session: Session,
     pub brand: String,
@@ -116,8 +189,17 @@ pub(super) struct Remote {
     pub(super) voice_udp: Option<horizon_voice_protocol::UdpTransport>,
     /// Ephemeral RSA-2048 key pair used to decrypt Plasmo Voice's negotiated config key.
     pub(super) voice_rsa: Option<horizon_protocol::rsa::RsaPrivateKey>,
-    /// Decrypted Plasmo Voice AES key; transport crypto exists but is not yet attached to the audio worker.
+    /// Decrypted AES key negotiated over the Plasmo Voice TCP control channel.
     pub(super) voice_aes_key: Option<Vec<u8>>,
+    /// Receives decrypted UDP packets off the render/game thread.
+    voice_udp_worker: Option<VoiceUdpWorker>,
+    voice_players: HashMap<[u8; 16], horizon_voice_protocol::VoicePlayerInfo>,
+    voice_sources: HashMap<[u8; 16], horizon_voice_protocol::VoiceSourceInfo>,
+    voice_source_lines: HashMap<[u8; 16], horizon_voice_protocol::VoiceSourceLine>,
+    voice_activations: HashMap<[u8; 16], horizon_voice_protocol::VoiceActivation>,
+    voice_jitter: HashMap<[u8; 16], horizon_voice_audio::JitterBuffer>,
+    voice_decoders: HashMap<[u8; 16], horizon_voice_audio::VoiceDecoder>,
+    voice_source_ends: HashMap<[u8; 16], i64>,
     pub(super) builtin: Arc<Builtin>,
     lang: Arc<Language>,
     pub(super) registries: Arc<Dynamic>,
@@ -463,6 +545,14 @@ impl Game<'_> {
             voice_udp: None,
             voice_rsa: None,
             voice_aes_key: None,
+            voice_udp_worker: None,
+            voice_players: HashMap::new(),
+            voice_sources: HashMap::new(),
+            voice_source_lines: HashMap::new(),
+            voice_activations: HashMap::new(),
+            voice_jitter: HashMap::new(),
+            voice_decoders: HashMap::new(),
+            voice_source_ends: HashMap::new(),
             builtin: Arc::new(builtin),
             lang,
             registries: Arc::new(Dynamic::default()),
