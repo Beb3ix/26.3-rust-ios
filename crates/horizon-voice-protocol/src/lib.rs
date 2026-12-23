@@ -452,6 +452,44 @@ mod control_tests {
     }
 
     #[test]
+    fn decodes_config_encryption_envelope() {
+        let mut bytes = vec![3];
+        bytes.extend_from_slice(&[0x55; 16]);
+        bytes.extend_from_slice(&48_000i32.to_be_bytes());
+        bytes.extend_from_slice(&1200i32.to_be_bytes());
+        bytes.push(1); // codec present
+        bytes.extend_from_slice(&4u16.to_be_bytes());
+        bytes.extend_from_slice(b"opus");
+        bytes.extend_from_slice(&1i32.to_be_bytes());
+        bytes.extend_from_slice(&4u16.to_be_bytes());
+        bytes.extend_from_slice(b"mode");
+        bytes.extend_from_slice(&6u16.to_be_bytes());
+        bytes.extend_from_slice(b"voice1");
+        bytes.push(1); // encryption present
+        let algorithm = "AES/CBC/PKCS5Padding";
+        bytes.extend_from_slice(&(algorithm.len() as u16).to_be_bytes());
+        bytes.extend_from_slice(algorithm.as_bytes());
+        bytes.extend_from_slice(&256i32.to_be_bytes());
+        bytes.extend_from_slice(&[0xabu8; 256]);
+        // ConfigPacket has more fields after EncryptionInfo; the envelope parser
+        // intentionally stops here and leaves those fields to the full parser.
+        bytes.extend_from_slice(&[0xde, 0xad]);
+        assert_eq!(
+            ControlPacket::decode_clientbound(&bytes).unwrap(),
+            ControlPacket::ConfigEnvelope {
+                server_id: [0x55; 16],
+                sample_rate: 48_000,
+                mtu_size: 1200,
+                codec_name: Some("opus".into()),
+                encryption: Some(EncryptionInfo {
+                    algorithm: algorithm.into(),
+                    encrypted_key: vec![0xab; 256],
+                }),
+            }
+        );
+    }
+
+    #[test]
     fn decodes_empty_player_info_request() {
         assert_eq!(ControlPacket::decode_clientbound(&[2]).unwrap(), ControlPacket::PlayerInfoRequest);
         assert_eq!(
