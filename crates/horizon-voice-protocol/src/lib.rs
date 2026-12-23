@@ -270,23 +270,76 @@ pub enum ControlKind {
     AnimatedActionBar = 26,     // clientbound
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum ControlPacket {
     /// Server -> client. Establishes the UDP endpoint and per-session secret.
     Connection { secret: [u8; 16], host: String, port: u32 },
     /// Server -> client. Requests the client's player info response.
     PlayerInfoRequest,
-    /// Initial, length-bounded fields of ConfigPacket, through optional EncryptionInfo.
-    /// The remaining config collections are intentionally left for the full parser.
+    /// Complete Plasmo Voice 2.2.x ConfigPacket, including all bounded collections.
     ConfigEnvelope {
         server_id: [u8; 16],
         sample_rate: i32,
         mtu_size: i32,
-        codec_name: Option<String>,
+        codec_info: Option<CodecInfo>,
         encryption: Option<EncryptionInfo>,
+        source_lines: Vec<VoiceSourceLine>,
+        activations: Vec<VoiceActivation>,
+        permissions: std::collections::BTreeMap<String, bool>,
+        player_icon: Option<PlayerIconConfig>,
     },
     /// A packet type not yet modelled by this crate; payload excludes packet ID.
     Unknown { id: u8, payload: Vec<u8> },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CodecInfo {
+    pub name: String,
+    pub params: std::collections::BTreeMap<String, String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VoiceSourceLine {
+    pub name: String,
+    pub translation: String,
+    pub icon: String,
+    pub default_volume: f64,
+    pub weight: i32,
+    pub players: Option<Vec<VoicePlayerProfile>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VoicePlayerProfile {
+    pub uuid: [u8; 16],
+    pub name: String,
+    pub properties: Vec<VoiceProfileProperty>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VoiceProfileProperty {
+    pub name: String,
+    pub value: String,
+    pub signature: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VoiceActivation {
+    pub name: String,
+    pub translation: String,
+    pub icon: String,
+    pub distances: Vec<i32>,
+    pub default_distance: i32,
+    pub proximity: bool,
+    pub transitive: bool,
+    pub stereo_supported: bool,
+    pub encoder_info: Option<CodecInfo>,
+    pub weight: i32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct PlayerIconConfig {
+    pub visibility: Vec<String>,
+    pub offset: [f64; 3],
 }
 
 fn read_java_utf(input: &mut &[u8], max_bytes: usize) -> Result<String, DecodeError> {
@@ -295,10 +348,50 @@ fn read_java_utf(input: &mut &[u8], max_bytes: usize) -> Result<String, DecodeEr
     if input.len() < len { return Err(DecodeError::Truncated); }
     let (encoded, tail) = input.split_at(len);
     *input = tail;
-    // Java DataInput.readUTF uses modified UTF-8. Hostnames/IP addresses
-    // are ASCII in the handshake; reject non-ASCII rather than misdecode it.
-    if !encoded.is_ascii() { return Err(DecodeError::InvalidUtf); }
-    Ok(String::from_utf8(encoded.to_vec()).expect("ASCII is UTF-8"))
+
+    // Java DataInput.readUTF uses Modified UTF-8 over UTF-16 code units:
+    // NUL is C0 80, surrogate pairs are encoded as two three-byte sequences,
+    // and four-byte UTF-8 sequences are not used.
+    let mut units = Vec::with_capacity(encoded.len());
+    let mut index = 0;
+    while index < encoded.len() {
+        let first = encoded[index];
+        match first {
+            0x01..=0x7f => {
+                units.push(first as u16);
+                index += 1;
+            }
+            0xc0..=0xdf => {
+                if index + 1 >= encoded.len() { return Err(DecodeError::InvalidUtf); }
+                let second = encoded[index + 1];
+                if second & 0xc0 != 0x80 { return Err(DecodeError::InvalidUtf); }
+                let value = (((first & 0x1f) as u16) << 6) | ((second & 0x3f) as u16);
+                if value == 0 {
+                    if first != 0xc0 || second != 0x80 { return Err(DecodeError::InvalidUtf); }
+                } else if value < 0x80 {
+                    return Err(DecodeError::InvalidUtf);
+                }
+                units.push(value);
+                index += 2;
+            }
+            0xe0..=0xef => {
+                if index + 2 >= encoded.len() { return Err(DecodeError::InvalidUtf); }
+                let second = encoded[index + 1];
+                let third = encoded[index + 2];
+                if second & 0xc0 != 0x80 || third & 0xc0 != 0x80 {
+                    return Err(DecodeError::InvalidUtf);
+                }
+                let value = (((first & 0x0f) as u16) << 12)
+                    | (((second & 0x3f) as u16) << 6)
+                    | ((third & 0x3f) as u16);
+                if value < 0x800 { return Err(DecodeError::InvalidUtf); }
+                units.push(value);
+                index += 3;
+            }
+            _ => return Err(DecodeError::InvalidUtf),
+        }
+    }
+    String::from_utf16(&units).map_err(|_| DecodeError::InvalidUtf)
 }
 
 fn read_i32_checked(input: &mut &[u8]) -> Result<i32, DecodeError> {
@@ -326,6 +419,96 @@ fn take_slice<'a>(input: &mut &'a [u8], len: usize) -> Result<&'a [u8], DecodeEr
     Ok(head)
 }
 
+fn read_bool(input: &mut &[u8]) -> Result<bool, DecodeError> {
+    match take::<1>(input)?[0] {
+        0 => Ok(false),
+        1 => Ok(true),
+        value => Err(DecodeError::InvalidBoolean(value)),
+    }
+}
+
+fn read_count(input: &mut &[u8], max: usize) -> Result<usize, DecodeError> {
+    let count = read_i32(input)?;
+    if count < 0 || count as usize > max {
+        return Err(DecodeError::InvalidLength(count.max(0) as usize));
+    }
+    Ok(count as usize)
+}
+
+fn read_codec_info(input: &mut &[u8]) -> Result<CodecInfo, DecodeError> {
+    let name = read_java_utf(input, 128)?;
+    let count = read_count(input, 128)?;
+    let mut params = std::collections::BTreeMap::new();
+    for _ in 0..count {
+        let key = read_java_utf(input, 128)?;
+        let value = read_java_utf(input, 1024)?;
+        params.insert(key, value);
+    }
+    Ok(CodecInfo { name, params })
+}
+
+fn read_player_profile(input: &mut &[u8]) -> Result<VoicePlayerProfile, DecodeError> {
+    let uuid = take::<16>(input)?;
+    let name = read_java_utf(input, 64)?;
+    let count = read_count(input, 100)?;
+    let mut properties = Vec::with_capacity(count);
+    for _ in 0..count {
+        properties.push(VoiceProfileProperty {
+            name: read_java_utf(input, 128)?,
+            value: read_java_utf(input, 32_767)?,
+            signature: read_java_utf(input, 32_767)?,
+        });
+    }
+    Ok(VoicePlayerProfile { uuid, name, properties })
+}
+
+fn read_source_line(input: &mut &[u8]) -> Result<VoiceSourceLine, DecodeError> {
+    let name = read_java_utf(input, 128)?;
+    let translation = read_java_utf(input, 1024)?;
+    let icon = read_java_utf(input, 128)?;
+    let default_volume = f64::from_bits(u64::from_be_bytes(take(input)?));
+    if !default_volume.is_finite() || !(0.0..=1.0).contains(&default_volume) {
+        return Err(DecodeError::InvalidLength(0));
+    }
+    let weight = read_i32(input)?;
+    let players = if read_bool(input)? {
+        let count = read_count(input, i16::MAX as usize)?;
+        let mut players = Vec::with_capacity(count);
+        for _ in 0..count {
+            players.push(read_player_profile(input)?);
+        }
+        Some(players)
+    } else {
+        None
+    };
+    Ok(VoiceSourceLine { name, translation, icon, default_volume, weight, players })
+}
+
+fn read_activation(input: &mut &[u8]) -> Result<VoiceActivation, DecodeError> {
+    let name = read_java_utf(input, 128)?;
+    let translation = read_java_utf(input, 1024)?;
+    let icon = read_java_utf(input, 128)?;
+    let distance_count = read_count(input, 64)?;
+    let mut distances = Vec::with_capacity(distance_count);
+    for _ in 0..distance_count {
+        distances.push(read_i32(input)?);
+    }
+    let default_distance = read_i32(input)?;
+    let proximity = read_bool(input)?;
+    let transitive = read_bool(input)?;
+    let stereo_supported = read_bool(input)?;
+    let encoder_info = if read_bool(input)? {
+        Some(read_codec_info(input)?)
+    } else {
+        None
+    };
+    let weight = read_i32(input)?;
+    Ok(VoiceActivation {
+        name, translation, icon, distances, default_distance,
+        proximity, transitive, stereo_supported, encoder_info, weight,
+    })
+}
+
 fn read_config_envelope(input: &mut &[u8]) -> Result<ControlPacket, DecodeError> {
     let server_id = take::<16>(input)?;
     let sample_rate = read_i32_checked(input)?;
@@ -333,32 +516,77 @@ fn read_config_envelope(input: &mut &[u8]) -> Result<ControlPacket, DecodeError>
     if sample_rate <= 0 || mtu_size <= 0 || mtu_size > 65_535 {
         return Err(DecodeError::InvalidLength(mtu_size.max(0) as usize));
     }
-    let has_codec = take::<1>(input)?[0];
-    let codec_name = match has_codec {
-        0 => None,
-        1 => {
-            let name = read_java_utf(input, 128)?;
-            let count = read_i32(input)?;
-            if !(0..=128).contains(&count) { return Err(DecodeError::InvalidLength(count.max(0) as usize)); }
-            for _ in 0..count {
-                let _key = read_java_utf(input, 128)?;
-                let _value = read_java_utf(input, 1024)?;
+    let codec_info = if read_bool(input)? {
+        Some(read_codec_info(input)?)
+    } else {
+        None
+    };
+    let encryption = if read_bool(input)? {
+        let algorithm = read_java_utf(input, 128)?;
+        let encrypted_key = read_bounded_bytes(input, 2048)?;
+        Some(EncryptionInfo { algorithm, encrypted_key })
+    } else {
+        None
+    };
+
+    let line_count = read_count(input, 127)?;
+    let mut source_lines = Vec::with_capacity(line_count);
+    for _ in 0..line_count {
+        source_lines.push(read_source_line(input)?);
+    }
+
+    let activation_count = read_count(input, 127)?;
+    let mut activations = Vec::with_capacity(activation_count);
+    for _ in 0..activation_count {
+        activations.push(read_activation(input)?);
+    }
+
+    let permission_count = read_count(input, 127)?;
+    let mut permissions = std::collections::BTreeMap::new();
+    for _ in 0..permission_count {
+        let permission = read_java_utf(input, 256)?;
+        permissions.insert(permission, read_bool(input)?);
+    }
+
+    // PlayerIconConfig was appended in Plasmo Voice 2.1.7. Servers on 2.1.6
+    // legitimately end ConfigPacket immediately after permissions.
+    let player_icon = if input.is_empty() {
+        None
+    } else {
+        let count = read_count(input, 5)?;
+        let mut visibility = Vec::with_capacity(count);
+        for _ in 0..count {
+            let value = read_java_utf(input, 64)?;
+            if !matches!(
+                value.as_str(),
+                "HIDE_NOT_INSTALLED"
+                    | "HIDE_VOICE_CHAT_DISABLED"
+                    | "HIDE_SERVER_MUTED"
+                    | "HIDE_CLIENT_MUTED"
+                    | "HIDE_SOURCE_ICON"
+            ) {
+                return Err(DecodeError::InvalidUtf);
             }
-            Some(name)
+            visibility.push(value);
         }
-        value => return Err(DecodeError::InvalidBoolean(value)),
-    };
-    let encrypted = take::<1>(input)?[0];
-    let encryption = match encrypted {
-        0 => None,
-        1 => {
-            let algorithm = read_java_utf(input, 128)?;
-            let encrypted_key = read_bounded_bytes(input, 2048)?;
-            Some(EncryptionInfo { algorithm, encrypted_key })
+        let offset = [
+            f64::from_bits(u64::from_be_bytes(take(input)?)),
+            f64::from_bits(u64::from_be_bytes(take(input)?)),
+            f64::from_bits(u64::from_be_bytes(take(input)?)),
+        ];
+        if offset.iter().any(|value| !value.is_finite()) {
+            return Err(DecodeError::InvalidLength(0));
         }
-        value => return Err(DecodeError::InvalidBoolean(value)),
+        Some(PlayerIconConfig { visibility, offset })
     };
-    Ok(ControlPacket::ConfigEnvelope { server_id, sample_rate, mtu_size, codec_name, encryption })
+    if !input.is_empty() {
+        return Err(DecodeError::TrailingBytes(input.len()));
+    }
+
+    Ok(ControlPacket::ConfigEnvelope {
+        server_id, sample_rate, mtu_size, codec_info, encryption,
+        source_lines, activations, permissions, player_icon,
+    })
 }
 
 fn write_java_utf(out: &mut Vec<u8>, value: &str) -> Result<(), DecodeError> {
