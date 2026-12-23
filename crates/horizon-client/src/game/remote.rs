@@ -177,15 +177,31 @@ impl VoiceUdpWorker {
         let thread = thread::Builder::new()
             .name("horizon-voice-udp".into())
             .spawn(move || {
+                let mut last_ping = Instant::now() - Duration::from_secs(2);
+                let mut connected = false;
                 while !thread_stop.load(Ordering::Acquire) {
+                    if !connected && last_ping.elapsed() >= Duration::from_secs(1) {
+                        if let Err(error) = socket.send_ping(true) {
+                            log::debug!("Horizon: Plasmo Voice UDP ping failed: {error}");
+                        }
+                        last_ping = Instant::now();
+                    }
                     match socket.recv_encrypted_datagram(&key) {
-                        Ok(packet) => match sender.try_send(packet) {
-                            Ok(()) => {}
-                            Err(mpsc::TrySendError::Full(_)) => {
-                                // Drop the newest packet rather than let voice
-                                // traffic consume unbounded memory or stall the socket.
+                        Ok(packet) => match packet.packet {
+                            horizon_voice_protocol::VoicePacket::Ping { .. } => {
+                                connected = true;
+                                if let Err(error) = socket.send_ping(false) {
+                                    log::debug!("Horizon: Plasmo Voice UDP ping reply failed: {error}");
+                                }
                             }
-                            Err(mpsc::TrySendError::Disconnected(_)) => break,
+                            _ => match sender.try_send(packet) {
+                                Ok(()) => {}
+                                Err(mpsc::TrySendError::Full(_)) => {
+                                    // Drop the newest packet rather than let voice
+                                    // traffic consume unbounded memory or stall the socket.
+                                }
+                                Err(mpsc::TrySendError::Disconnected(_)) => break,
+                            },
                         },
                         Err(horizon_voice_protocol::TransportError::Io(error))
                             if matches!(
