@@ -84,7 +84,7 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 ## Current blockers
 
 - The remote session retains the negotiated AES key, and the protocol crate exposes encrypted UDP send/receive methods. These methods are not yet called by an audio pipeline because Opus capture/playback is not implemented.
-- The ConfigPacket parser currently stops after the optional EncryptionInfo field. Source lines, activations, permissions and player icon configuration still need a complete parser.
+- The ConfigPacket parser now reads capture codec parameters, optional encryption metadata, source lines and player allow-lists, activation modes and distance sets, permissions, and the optional PlayerIconConfig extension. It accepts legacy packets that end after permissions (pre-2.1.7 servers). Java Modified UTF-8 is decoded, including NUL and surrogate pairs.
 - Opus encode/decode, 20 ms frame scheduling, UDP keepalive, jitter buffering, source lifecycle and spatial playback remain unimplemented.
 - The existing `cpal` path is not an iOS microphone implementation. iOS capture needs AVAudioSession/AVAudioEngine integration, explicit permission handling, and interruption/route-change handling.
 - End-to-end interoperability against a real Paper + Plasmo Voice 2.2.1 server has not yet been demonstrated. Passing unit tests and compilation are not a substitute for that test.
@@ -92,6 +92,7 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 
 ## Latest progress
 
-- The protocol crate now implements AES-CBC/PKCS5Padding for the **audio frame bytes only**. Each encrypted frame carries a fresh random 16-byte IV prefix; the UDP packet header and source/activation metadata remain in plaintext.
-- Added encrypted UDP transport methods and unit tests that assert this precise wire placement. The raw/un­encrypted methods remain available for fixtures and isolated protocol tests only.
-- The latest CI run with the new AES dependency and transport code is still in progress; compilation and test status will be recorded after its result is available.
+- The protocol crate implements AES-128/192/256-CBC with Java-compatible PKCS5 padding for the **audio frame bytes only**. Each encrypted frame carries a fresh random 16-byte IV prefix; the UDP packet header and source/activation metadata remain in plaintext.
+- Added encrypted UDP transport methods and tests for the IV prefix, random IV uniqueness, all supported key sizes, invalid ciphertext/padding, and exact wire placement.
+- Added full ConfigPacket decoding and tests for source lines, activation settings, permission maps, PlayerIconConfig and legacy configs without the icon extension.
+- The latest successful protocol test run had 15/16 tests passing; one Modified UTF test fixture used the wrong low-surrogate bytes and has been corrected in the branch. The current rerun is pending. A client-wide compile and real server interoperability test are still outstanding.
