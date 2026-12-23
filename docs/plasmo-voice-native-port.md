@@ -82,7 +82,9 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 - Added TCP control packet codecs for player lists and updates, disconnects, player/entity/static/direct source metadata, self-source metadata, source audio termination, activation registration/removal and dynamic source-line registration/membership changes.
 - Added deterministic Java-compatible UUID v3 derivation for activation and source-line names.
 - Added the pure-Rust `horizon-voice-audio` crate using `opus-rs`: 48 kHz mono/stereo 20 ms Opus encode/decode, packet-loss concealment and a bounded sequence-aware jitter buffer.
-- Added a dedicated UDP receive worker. It decrypts UDP audio frames off the game/render thread and transfers bounded packets to the game loop.
+- Added Plasmo Voice UDP ping packet encoding/decoding and an initial ping handshake. Ping packets remain unencrypted; only Opus frame bytes pass through AES-CBC, matching upstream 2.2.1.
+- Added a dedicated UDP receive worker. It performs the ping handshake, decrypts UDP audio frames off the game/render thread and transfers bounded packets to the game loop.
+- Added an opt-in CPAL microphone capture path for platforms where CPAL exposes input devices. It converts supported input sample formats to f32, uses a bounded non-blocking callback queue, resamples to 48 kHz and encodes 20 ms Opus frames; explicit enable/disable methods send PlayerState updates and encrypted PlayerAudio packets.
 - The game loop decodes one jitter-buffer playout slot per tick and sends PCM to Horizon's existing audio mixer. The mixer now queues, resamples, spatializes and plays remote voice sources alongside ordinary game audio.
 - Added the iOS `NSMicrophoneUsageDescription` privacy string. This does not yet enable microphone capture.
 - Added GitHub Actions checks for protocol, Opus audio and Horizon client compilation.
@@ -91,8 +93,8 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 
 - The receive path is wired through UDP decryption, Opus decoding, jitter buffering and the shared output mixer, but its runtime behaviour has not yet been tested against a real server. Packet timestamps and server keepalive/ping response handling are not implemented.
 - The ConfigPacket parser reads capture codec parameters, optional encryption metadata, source lines and player allow-lists, activation modes and distance sets, permissions, and optional PlayerIconConfig. It accepts legacy packets that end after permissions (pre-2.1.7 servers). Java Modified UTF-8 is decoded, including NUL and surrogate pairs.
-- Opus encoding exists as a tested crate API, but the client does not yet capture microphone audio or send PlayerAudio UDP frames. Push-to-talk, voice activation, mute/deafen controls and the UI are not wired.
-- iOS microphone capture still needs AVAudioSession/AVAudioEngine integration, explicit permission request, and interruption/route-change handling. The Info.plist usage string alone does not request permission or open the microphone.
+- The opt-in microphone transmit path is wired for CPAL-supported desktop input devices, but it has not been tested end-to-end against a real server. Push-to-talk, activation-key handling, mute/deafen controls and the UI are not wired.
+- iOS microphone capture is not yet implemented: the iOS build currently uses the no-audio feature configuration and needs a native AVAudioEngine/AVAudioSession bridge, explicit permission request, and interruption/route-change handling. The Info.plist usage string alone does not request permission or open the microphone.
 - End-to-end interoperability against a real Paper + Plasmo Voice 2.2.1 server has not yet been demonstrated. Passing unit tests and compilation are not a substitute for that test.
 - The sandboxed mod API cannot open sockets or access audio input; `.hmod` remains the wrong integration layer.
 
