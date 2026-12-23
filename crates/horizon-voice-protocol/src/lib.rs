@@ -288,6 +288,19 @@ pub enum ControlPacket {
         permissions: std::collections::BTreeMap<String, bool>,
         player_icon: Option<PlayerIconConfig>,
     },
+    PlayerList(Vec<VoicePlayerInfo>),
+    PlayerInfoUpdate(VoicePlayerInfo),
+    PlayerDisconnect([u8; 16]),
+    SourceInfo(VoiceSourceInfo),
+    SelfSourceInfo {
+        source_info: VoiceSourceInfo,
+        player_id: [u8; 16],
+        activation_id: [u8; 16],
+        sequence: i64,
+    },
+    SourceAudioEnd([u8; 16]),
+    ActivationRegister(VoiceActivation),
+    ActivationUnregister([u8; 16]),
     /// A packet type not yet modelled by this crate; payload excludes packet ID.
     Unknown { id: u8, payload: Vec<u8> },
 }
@@ -306,6 +319,42 @@ pub struct VoiceSourceLine {
     pub default_volume: f64,
     pub weight: i32,
     pub players: Option<Vec<VoicePlayerProfile>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct VoicePlayerInfo {
+    pub uuid: [u8; 16],
+    pub nickname: String,
+    pub muted: bool,
+    pub voice_disabled: bool,
+    pub microphone_muted: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum VoiceSourceExtra {
+    Player(VoicePlayerInfo),
+    Entity { entity_id: i32 },
+    Static { position: [f64; 3], look_angle: [f64; 3] },
+    Direct {
+        sender: Option<VoicePlayerProfile>,
+        relative_position: Option<[f64; 3]>,
+        camera_relative: bool,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct VoiceSourceInfo {
+    pub kind: String,
+    pub addon_id: String,
+    pub id: [u8; 16],
+    pub line_id: [u8; 16],
+    pub name: Option<String>,
+    pub state: u8,
+    pub decoder_info: Option<CodecInfo>,
+    pub stereo: bool,
+    pub icon_visible: bool,
+    pub angle: i32,
+    pub extra: VoiceSourceExtra,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -334,6 +383,21 @@ pub struct VoiceActivation {
     pub stereo_supported: bool,
     pub encoder_info: Option<CodecInfo>,
     pub weight: i32,
+}
+
+impl VoiceActivation {
+    /// Reproduce Java UUID.nameUUIDFromBytes(name + "_activation").
+    /// Plasmo Voice uses this stable UUID in PlayerAudioPacket.
+    pub fn id(&self) -> [u8; 16] {
+        use md5::{Digest, Md5};
+        let mut digest = Md5::new();
+        digest.update(self.name.as_bytes());
+        digest.update(b"_activation");
+        let mut id: [u8; 16] = digest.finalize().into();
+        id[6] = (id[6] & 0x0f) | 0x30;
+        id[8] = (id[8] & 0x3f) | 0x80;
+        id
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -445,6 +509,78 @@ fn read_codec_info(input: &mut &[u8]) -> Result<CodecInfo, DecodeError> {
         params.insert(key, value);
     }
     Ok(CodecInfo { name, params })
+}
+
+fn read_voice_player_info(input: &mut &[u8]) -> Result<VoicePlayerInfo, DecodeError> {
+    Ok(VoicePlayerInfo {
+        uuid: take::<16>(input)?,
+        nickname: read_java_utf(input, 64)?,
+        muted: read_bool(input)?,
+        voice_disabled: read_bool(input)?,
+        microphone_muted: read_bool(input)?,
+    })
+}
+
+fn read_position(input: &mut &[u8]) -> Result<[f64; 3], DecodeError> {
+    let position = [
+        f64::from_bits(u64::from_be_bytes(take(input)?)),
+        f64::from_bits(u64::from_be_bytes(take(input)?)),
+        f64::from_bits(u64::from_be_bytes(take(input)?)),
+    ];
+    if position.iter().any(|value| !value.is_finite()) {
+        return Err(DecodeError::InvalidLength(0));
+    }
+    Ok(position)
+}
+
+fn read_source_info(input: &mut &[u8]) -> Result<VoiceSourceInfo, DecodeError> {
+    let kind = read_java_utf(input, 32)?;
+    let addon_id = read_java_utf(input, 128)?;
+    let id = take::<16>(input)?;
+    let name = if read_bool(input)? {
+        Some(read_java_utf(input, 256)?)
+    } else {
+        None
+    };
+    let state = take::<1>(input)?[0];
+    let decoder_info = if read_bool(input)? {
+        Some(read_codec_info(input)?)
+    } else {
+        None
+    };
+    let stereo = read_bool(input)?;
+    let line_id = take::<16>(input)?;
+    let icon_visible = read_bool(input)?;
+    let angle = read_i32(input)?;
+
+    let extra = match kind.as_str() {
+        "PLAYER" => VoiceSourceExtra::Player(read_voice_player_info(input)?),
+        "ENTITY" => VoiceSourceExtra::Entity { entity_id: read_i32(input)? },
+        "STATIC" => VoiceSourceExtra::Static {
+            position: read_position(input)?,
+            look_angle: read_position(input)?,
+        },
+        "DIRECT" => {
+            let sender = if read_bool(input)? {
+                Some(read_player_profile(input)?)
+            } else {
+                None
+            };
+            let relative_position = if read_bool(input)? {
+                Some(read_position(input)?)
+            } else {
+                None
+            };
+            let camera_relative = read_bool(input)?;
+            VoiceSourceExtra::Direct { sender, relative_position, camera_relative }
+        }
+        _ => return Err(DecodeError::InvalidUtf),
+    };
+
+    Ok(VoiceSourceInfo {
+        kind, addon_id, id, line_id, name, state, decoder_info,
+        stereo, icon_visible, angle, extra,
+    })
 }
 
 fn read_player_profile(input: &mut &[u8]) -> Result<VoicePlayerProfile, DecodeError> {
@@ -632,6 +768,53 @@ impl ControlPacket {
                 Ok(Self::PlayerInfoRequest)
             }
             3 => read_config_envelope(&mut rest),
+            7 => {
+                let count = read_count(&mut rest, i16::MAX as usize)?;
+                let mut players = Vec::with_capacity(count);
+                for _ in 0..count {
+                    players.push(read_voice_player_info(&mut rest)?);
+                }
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::PlayerList(players))
+            }
+            8 => {
+                let player = read_voice_player_info(&mut rest)?;
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::PlayerInfoUpdate(player))
+            }
+            9 => {
+                let player_id = take::<16>(&mut rest)?;
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::PlayerDisconnect(player_id))
+            }
+            16 => {
+                let source = read_source_info(&mut rest)?;
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::SourceInfo(source))
+            }
+            17 => {
+                let source_info = read_source_info(&mut rest)?;
+                let player_id = take::<16>(&mut rest)?;
+                let activation_id = take::<16>(&mut rest)?;
+                let sequence = read_i64(&mut rest)?;
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::SelfSourceInfo { source_info, player_id, activation_id, sequence })
+            }
+            18 => {
+                let source_id = take::<16>(&mut rest)?;
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::SourceAudioEnd(source_id))
+            }
+            19 => {
+                let activation = read_activation(&mut rest)?;
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::ActivationRegister(activation))
+            }
+            20 => {
+                let activation_id = take::<16>(&mut rest)?;
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::ActivationUnregister(activation_id))
+            }
             other => Ok(Self::Unknown { id: other, payload: rest.to_vec() }),
         }
     }
