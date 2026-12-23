@@ -814,7 +814,10 @@ impl Audio {
         let sample_rate = supported.sample_rate().0;
         let channels = supported.channels();
         if !(1..=2).contains(&channels) {
-            anyhow::bail!("voice chat supports mono or stereo microphone input; device exposes {channels} channels");
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!("voice chat supports mono or stereo microphone input; device exposes {channels} channels"),
+            ).into());
         }
 
         let (sender, receiver) = std::sync::mpsc::sync_channel(16);
@@ -831,7 +834,10 @@ impl Audio {
             F::U32 => build_input_stream::<u32>(&device, &config, sender),
             F::U64 => build_input_stream::<u64>(&device, &config, sender),
             F::I24 => build_input_stream::<cpal::I24>(&device, &config, sender),
-            other => anyhow::bail!("unsupported microphone sample format: {other}"),
+            other => Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                format!("unsupported microphone sample format: {other}"),
+            ).into()),
         }?;
         stream.play()?;
         log::info!(
