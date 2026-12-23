@@ -1,0 +1,38 @@
+name: Plasmo Voice protocol
+
+on:
+  push:
+    branches:
+      - feat/plasmo-voice-native-port
+  pull_request:
+    paths:
+      - "crates/horizon-voice-protocol/**"
+      - "crates/horizon-client/src/net.rs"
+      - "crates/horizon-client/src/game/remote.rs"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/plasmo-voice-protocol.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plasmo-voice-protocol-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  protocol:
+    name: Test Plasmo Voice protocol
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Test protocol crate
+        run: cargo test --locked -p horizon-voice-protocol
+      - name: Check protocol crate
+        run: cargo check --locked -p horizon-voice-protocol
