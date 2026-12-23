@@ -16,6 +16,15 @@ pub enum DocumentPickerResult {
 #[cfg(target_os = "ios")]
 mod ios;
 
+/// Prepare iOS audio for simultaneous game playback and voice microphone capture.
+/// This is called only when the player explicitly enables voice chat.
+pub fn prepare_voice_audio_session() -> Result<(), String> {
+    #[cfg(target_os = "ios")]
+    return ios::prepare_voice_audio_session();
+    #[cfg(not(target_os = "ios"))]
+    Ok(())
+}
+
 /// Ask the active iOS window scene to rotate the game interface to landscape.
 pub fn force_game_landscape(view_controller: Option<std::ptr::NonNull<std::ffi::c_void>>) {
     #[cfg(target_os = "ios")]
