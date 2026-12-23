@@ -90,3 +90,12 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 
 - Implemented the server's `PlayerInfoRequest` response: generate a fresh RSA-2048 key pair, send the public key in the upstream-defined `PlayerInfoPacket` format, and retain the private key in the session for the subsequent encrypted config handshake.
 - This handshake step has been committed to `feat/plasmo-voice-native-port`; the dedicated protocol workflow's latest observed run passed. The new client-integration commit still needs a full Horizon compile before it can be considered verified.
+
+
+## Config handshake progress
+
+- Added a bounded ConfigPacket envelope decoder through the optional EncryptionInfo field. It reads the server UUID, capture sample rate/MTU, optional codec descriptor, encryption algorithm and bounded RSA ciphertext.
+- The Horizon client now RSA-decrypts the negotiated AES key using the retained session private key and rejects unsupported algorithms or invalid AES key lengths.
+- The decrypted key is retained only in the active remote session. It is not yet used to encrypt/decrypt UDP datagrams.
+- Remaining ConfigPacket collections (source lines, activations, permissions, player icon config) still need a complete parser. AES-CBC/PKCS5Padding IV-prefixed packet encryption/decryption, Opus, UDP keepalive and audio I/O remain unimplemented.
+- A focused protocol test covers the config encryption envelope. The latest client-integrated CI result has not yet been observed.
