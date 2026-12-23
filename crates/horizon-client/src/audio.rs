@@ -13,7 +13,7 @@ use crate::sound_events::{Sound, SoundRegistry};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use horizon_core::random::{LegacyRandom, RandomSource};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     fs,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -40,9 +40,23 @@ struct Channel {
     at: [f32; 3],
     relative: bool,
 }
+/// A decoded Plasmo Voice source waiting for the output callback.
+struct VoicePlayback {
+    /// Interleaved 48 kHz mono/stereo PCM samples.
+    samples: VecDeque<f32>,
+    channels: usize,
+    phase: f64,
+    /// None means listener-relative audio; otherwise world-space source position.
+    at: Option<[f32; 3]>,
+    gain: f32,
+    /// Maximum audible distance. None means no distance attenuation.
+    max_distance: Option<f32>,
+}
+
 #[derive(Default)]
 struct Mixer {
     channels: HashMap<ChannelId, Channel>,
+    voice_channels: HashMap<[u8; 16], VoicePlayback>,
     listener: [f64; 3],
     listener_yaw: f32,
     listener_pitch: f32,
@@ -460,6 +474,86 @@ fn mix(mixer: &mut Mixer, data: &mut [f32], channels: usize, rate: u32) {
             c.position += step;
         }
     }
+    // Mix decoded Plasmo Voice sources through the same spatial output path.
+    // The source clock is 48 kHz; linear interpolation adapts it to the device rate.
+    let mut drained = Vec::new();
+    for (source_id, voice) in &mut mixer.voice_channels {
+        let voice_frames = voice.samples.len() / voice.channels;
+        if voice_frames < 2 {
+            continue;
+        }
+
+        let relative = voice.at.is_none();
+        let delta = if let Some(at) = voice.at {
+            [
+                f64::from(at[0]) - listener[0],
+                f64::from(at[1]) - listener[1],
+                f64::from(at[2]) - listener[2],
+            ]
+        } else {
+            [0.0, 0.0, 1.0]
+        };
+        let distance = (delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]).sqrt() as f32;
+        let attenuation = if relative {
+            1.0
+        } else {
+            distance_gain(voice.max_distance, distance)
+        };
+        let gain = voice.gain.clamp(0.0, 1.0) * attenuation;
+        let [left_pan, right_pan] = if relative {
+            [1.0, 1.0]
+        } else {
+            let [left, right] = stereo_gains(
+                dot(delta, right),
+                dot(delta, up),
+                dot(delta, forward),
+            );
+            [left, right]
+        };
+        let step = f64::from(48_000u32) / f64::from(rate.max(1));
+        for output_frame in data.chunks_mut(channels) {
+            let index = voice.phase as usize;
+            if index + 1 >= voice_frames {
+                break;
+            }
+            let fraction = (voice.phase - index as f64) as f32;
+            let sample_at = |frame: usize, channel: usize| {
+                let frame_channel = if voice.channels == 1 { 0 } else { channel };
+                voice.samples[frame * voice.channels + frame_channel]
+            };
+            let first_left = sample_at(index, 0);
+            let next_left = sample_at(index + 1, 0);
+            let left = first_left * (1.0 - fraction) + next_left * fraction;
+            let right = if voice.channels == 2 {
+                let first_right = sample_at(index, 1);
+                let next_right = sample_at(index + 1, 1);
+                first_right * (1.0 - fraction) + next_right * fraction
+            } else {
+                left
+            };
+            if channels >= 2 {
+                output_frame[0] += left * gain * left_pan;
+                output_frame[1] += right * gain * right_pan;
+            } else {
+                output_frame[0] += (left + right) * 0.5 * gain;
+            }
+            voice.phase += step;
+        }
+
+        // Retire only complete source frames consumed by this callback.
+        let consumed = (voice.phase as usize).min(voice.samples.len() / voice.channels);
+        for _ in 0..consumed * voice.channels {
+            voice.samples.pop_front();
+        }
+        voice.phase -= consumed as f64;
+        if voice.samples.is_empty() {
+            drained.push(*source_id);
+        }
+    }
+    for source_id in drained {
+        mixer.voice_channels.remove(&source_id);
+    }
+
     // Limit the whole buffer together, preserving waveform and stereo balance
     // instead of flattening each overloaded sample; release over 200 ms
     // (OpenAL Soft's output limiter, `ALC_OUTPUT_LIMITER_SOFT`, releases
@@ -648,6 +742,89 @@ impl Audio {
             backend: &mut self.backend,
         }
     }
+    /// Append decoded 48 kHz voice PCM to a source's bounded playout queue.
+    /// Mono frames contain 960 samples; stereo frames contain 1,920 interleaved samples.
+    pub fn push_voice_pcm(
+        &mut self,
+        source_id: [u8; 16],
+        samples: &[f32],
+        channels: u8,
+    ) -> bool {
+        let channels = usize::from(channels);
+        if !(channels == 1 || channels == 2)
+            || samples.is_empty()
+            || samples.len() % channels != 0
+            || samples.iter().any(|sample| !sample.is_finite())
+        {
+            return false;
+        }
+        let Ok(mut mixer) = self.backend.mixer.lock() else {
+            return false;
+        };
+        let voice = mixer.voice_channels.entry(source_id).or_insert_with(|| VoicePlayback {
+            samples: VecDeque::new(),
+            channels,
+            phase: 0.0,
+            at: None,
+            gain: 1.0,
+            max_distance: None,
+        });
+        if voice.channels != channels {
+            voice.samples.clear();
+            voice.phase = 0.0;
+            voice.channels = channels;
+        }
+        const MAX_QUEUED_FRAMES: usize = 48_000; // one second per source
+        let incoming_frames = samples.len() / channels;
+        if incoming_frames >= MAX_QUEUED_FRAMES {
+            voice.samples.clear();
+            voice.samples.extend(samples[samples.len() - MAX_QUEUED_FRAMES * channels..].iter().copied());
+            voice.phase = 0.0;
+            return true;
+        }
+        let current_frames = voice.samples.len() / channels;
+        let excess = current_frames + incoming_frames;
+        if excess > MAX_QUEUED_FRAMES {
+            let drop_frames = excess - MAX_QUEUED_FRAMES;
+            for _ in 0..drop_frames * channels {
+                voice.samples.pop_front();
+            }
+            voice.phase = (voice.phase - drop_frames as f64).max(0.0);
+        }
+        voice.samples.extend(samples.iter().copied());
+        true
+    }
+
+    /// Update a decoded voice source's position and spatial attenuation.
+    pub fn set_voice_source(
+        &mut self,
+        source_id: [u8; 16],
+        position: Option<[f32; 3]>,
+        gain: f32,
+        max_distance: Option<f32>,
+    ) {
+        if let Ok(mut mixer) = self.backend.mixer.lock() {
+            let voice = mixer.voice_channels.entry(source_id).or_insert_with(|| VoicePlayback {
+                samples: VecDeque::new(),
+                channels: 1,
+                phase: 0.0,
+                at: None,
+                gain: 1.0,
+                max_distance: None,
+            });
+            voice.at = position;
+            voice.gain = if gain.is_finite() { gain.max(0.0) } else { 0.0 };
+            voice.max_distance = max_distance.filter(|distance| distance.is_finite() && *distance > 0.0);
+        }
+    }
+
+    /// Stop a voice source immediately (source end, player disconnect or session teardown).
+    pub fn remove_voice_source(&mut self, source_id: [u8; 16]) {
+        if let Ok(mut mixer) = self.backend.mixer.lock() {
+            mixer.voice_channels.remove(&source_id);
+        }
+    }
+
     /// `SoundManager.updateSource`: the camera position and rotation
     /// (`Listener.setTransform` takes its forward and up vectors).
     pub fn set_listener(&mut self, position: [f64; 3], yaw: f32, pitch: f32) {
