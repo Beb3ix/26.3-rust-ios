@@ -200,6 +200,7 @@ pub(super) struct Remote {
     voice_jitter: HashMap<[u8; 16], horizon_voice_audio::JitterBuffer>,
     voice_decoders: HashMap<[u8; 16], horizon_voice_audio::VoiceDecoder>,
     voice_source_ends: HashMap<[u8; 16], i64>,
+    voice_source_distances: HashMap<[u8; 16], f32>,
     pub(super) builtin: Arc<Builtin>,
     lang: Arc<Language>,
     pub(super) registries: Arc<Dynamic>,
@@ -553,6 +554,7 @@ impl Game<'_> {
             voice_jitter: HashMap::new(),
             voice_decoders: HashMap::new(),
             voice_source_ends: HashMap::new(),
+            voice_source_distances: HashMap::new(),
             builtin: Arc::new(builtin),
             lang,
             registries: Arc::new(Dynamic::default()),
@@ -909,7 +911,46 @@ impl Game<'_> {
     /// the next chunk packet on wait for the next frame, unless they have
     /// already waited `BACKLOG_LIMIT`. A chunk packet still decoding holds
     /// back what follows it.
+    fn poll_voice_udp(&mut self) {
+        let packets = self
+            .remote
+            .as_ref()
+            .map_or_else(Vec::new, Remote::drain_voice_udp);
+        let Some(remote) = self.remote.as_mut() else {
+            return;
+        };
+        for datagram in packets {
+            match datagram.packet {
+                horizon_voice_protocol::VoicePacket::SourceAudio {
+                    frame,
+                    source_id,
+                    source_state: _,
+                    distance,
+                } => {
+                    // TCP SourceInfo establishes the source's decoder parameters.
+                    // Ignore UDP frames until that control metadata has arrived.
+                    if !remote.voice_sources.contains_key(&source_id) {
+                        continue;
+                    }
+                    remote.voice_source_distances.insert(
+                        source_id,
+                        (distance > 0).then_some(f32::from(distance)).unwrap_or(0.0),
+                    );
+                    if let Some(jitter) = remote.voice_jitter.get_mut(&source_id) {
+                        let _ = jitter.insert(frame.sequence, frame.data);
+                    }
+                }
+                horizon_voice_protocol::VoicePacket::PlayerAudio { .. } => {
+                    // PlayerAudio is the client -> server direction. A server
+                    // should not send it back as a remote source packet.
+                    log::debug!("Horizon: ignored serverbound-direction Plasmo Voice UDP packet");
+                }
+            }
+        }
+    }
+
     pub(super) fn poll_remote(&mut self) -> Result<()> {
+        self.poll_voice_udp();
         let Some(r) = self.remote.as_mut() else {
             return Ok(());
         };
