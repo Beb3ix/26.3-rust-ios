@@ -65,6 +65,7 @@ pub enum DecodeError {
     SecretMismatch,
     InvalidUtf,
     InvalidPort(u32),
+    InvalidBoolean(u8),
 }
 
 impl fmt::Display for DecodeError {
@@ -274,6 +275,15 @@ pub enum ControlPacket {
     Connection { secret: [u8; 16], host: String, port: u32 },
     /// Server -> client. Requests the client's player info response.
     PlayerInfoRequest,
+    /// Initial, length-bounded fields of ConfigPacket, through optional EncryptionInfo.
+    /// The remaining config collections are intentionally left for the full parser.
+    ConfigEnvelope {
+        server_id: [u8; 16],
+        sample_rate: i32,
+        mtu_size: i32,
+        codec_name: Option<String>,
+        encryption: Option<EncryptionInfo>,
+    },
     /// A packet type not yet modelled by this crate; payload excludes packet ID.
     Unknown { id: u8, payload: Vec<u8> },
 }
@@ -288,6 +298,66 @@ fn read_java_utf(input: &mut &[u8], max_bytes: usize) -> Result<String, DecodeEr
     // are ASCII in the handshake; reject non-ASCII rather than misdecode it.
     if !encoded.is_ascii() { return Err(DecodeError::InvalidUtf); }
     Ok(String::from_utf8(encoded.to_vec()).expect("ASCII is UTF-8"))
+}
+
+fn read_i32_checked(input: &mut &[u8]) -> Result<i32, DecodeError> {
+    read_i32(input)
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EncryptionInfo {
+    pub algorithm: String,
+    pub encrypted_key: Vec<u8>,
+}
+
+fn read_bounded_bytes(input: &mut &[u8], max: usize) -> Result<Vec<u8>, DecodeError> {
+    let len = read_i32(input)?;
+    if len <= 0 || len as usize > max {
+        return Err(DecodeError::InvalidLength(len.max(0) as usize));
+    }
+    Ok(take_slice(input, len as usize)?.to_vec())
+}
+
+fn take_slice<'a>(input: &mut &'a [u8], len: usize) -> Result<&'a [u8], DecodeError> {
+    if input.len() < len { return Err(DecodeError::Truncated); }
+    let (head, tail) = input.split_at(len);
+    *input = tail;
+    Ok(head)
+}
+
+fn read_config_envelope(input: &mut &[u8]) -> Result<ControlPacket, DecodeError> {
+    let server_id = take::<16>(input)?;
+    let sample_rate = read_i32_checked(input)?;
+    let mtu_size = read_i32_checked(input)?;
+    if sample_rate <= 0 || mtu_size <= 0 || mtu_size > 65_535 {
+        return Err(DecodeError::InvalidLength(mtu_size.max(0) as usize));
+    }
+    let has_codec = take::<1>(input)?[0];
+    let codec_name = match has_codec {
+        0 => None,
+        1 => {
+            let name = read_java_utf(input, 128)?;
+            let count = read_i32(input)?;
+            if !(0..=128).contains(&count) { return Err(DecodeError::InvalidLength(count.max(0) as usize)); }
+            for _ in 0..count {
+                let _key = read_java_utf(input, 128)?;
+                let _value = read_java_utf(input, 1024)?;
+            }
+            Some(name)
+        }
+        value => return Err(DecodeError::InvalidBoolean(value)),
+    };
+    let encrypted = take::<1>(input)?[0];
+    let encryption = match encrypted {
+        0 => None,
+        1 => {
+            let algorithm = read_java_utf(input, 128)?;
+            let encrypted_key = read_bounded_bytes(input, 2048)?;
+            Some(EncryptionInfo { algorithm, encrypted_key })
+        }
+        value => return Err(DecodeError::InvalidBoolean(value)),
+    };
+    Ok(ControlPacket::ConfigEnvelope { server_id, sample_rate, mtu_size, codec_name, encryption })
 }
 
 fn write_java_utf(out: &mut Vec<u8>, value: &str) -> Result<(), DecodeError> {
@@ -319,6 +389,7 @@ impl ControlPacket {
                 if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
                 Ok(Self::PlayerInfoRequest)
             }
+            3 => read_config_envelope(&mut rest),
             other => Ok(Self::Unknown { id: other, payload: rest.to_vec() }),
         }
     }
