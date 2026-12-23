@@ -265,7 +265,7 @@ pub(super) struct Remote {
     voice_active_distance: i16,
     voice_active_stereo: bool,
     #[cfg(feature = "audio")]
-    voice_capture: Option<crate::audio::VoiceCapture>,
+    voice_capture: Option<horizon_client::audio::VoiceCapture>,
     #[cfg(feature = "audio")]
     voice_capture_encoder: Option<horizon_voice_audio::VoiceCaptureEncoder>,
     /// Receives decrypted UDP packets off the render/game thread.
