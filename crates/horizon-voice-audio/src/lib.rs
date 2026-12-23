@@ -471,9 +471,9 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let mut encoded = capture.encode_ready_frames(&tone(882)).unwrap();
-        assert!(encoded.is_empty());
+        assert_eq!(encoded.len(), 1);
         encoded.extend(capture.encode_ready_frames(&tone(882)).unwrap());
-        assert!(!encoded.is_empty());
+        assert_eq!(encoded.len(), 2);
         assert!(encoded.iter().all(|packet| !packet.is_empty() && packet.len() <= MAX_FRAME_BYTES));
     }
 
