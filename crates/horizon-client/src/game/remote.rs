@@ -116,6 +116,8 @@ pub(super) struct Remote {
     pub(super) voice_udp: Option<horizon_voice_protocol::UdpTransport>,
     /// Ephemeral RSA-2048 key pair used to decrypt Plasmo Voice's negotiated config key.
     pub(super) voice_rsa: Option<horizon_protocol::rsa::RsaPrivateKey>,
+    /// Decrypted Plasmo Voice AES key; packet encryption is not wired until the AES layer lands.
+    pub(super) voice_aes_key: Option<Vec<u8>>,
     pub(super) builtin: Arc<Builtin>,
     lang: Arc<Language>,
     pub(super) registries: Arc<Dynamic>,
@@ -460,6 +462,7 @@ impl Game<'_> {
             quiet_commands: false,
             voice_udp: None,
             voice_rsa: None,
+            voice_aes_key: None,
             builtin: Arc::new(builtin),
             lang,
             registries: Arc::new(Dynamic::default()),
@@ -959,6 +962,37 @@ impl Game<'_> {
                                 }
                                 Err(error) => {
                                     log::error!("Horizon: failed to encode Plasmo Voice player info: {error}");
+                                }
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::ConfigEnvelope { server_id, sample_rate, mtu_size, codec_name, encryption }) => {
+                            let Some(encryption) = encryption else {
+                                log::warn!("Horizon: Plasmo Voice server sent a config without encryption");
+                                continue;
+                            };
+                            if encryption.algorithm != "AES/CBC/PKCS5Padding" {
+                                log::warn!("Horizon: unsupported Plasmo Voice encryption algorithm {}", encryption.algorithm);
+                                continue;
+                            }
+                            let Some(key) = remote.voice_rsa.as_ref() else {
+                                log::warn!("Horizon: Plasmo Voice config arrived without an RSA private key");
+                                continue;
+                            };
+                            match key.decrypt(&encryption.encrypted_key) {
+                                Ok(aes_key) if matches!(aes_key.len(), 16 | 24 | 32) => {
+                                    log::info!(
+                                        "Horizon: decrypted Plasmo Voice AES key (server {server_id:02x?}, {sample_rate} Hz, MTU {mtu_size}, codec {:?})",
+                                        codec_name
+                                    );
+                                    remote.voice_aes_key = Some(aes_key);
+                                }
+                                Ok(aes_key) => {
+                                    log::warn!("Horizon: Plasmo Voice AES key has invalid length {}", aes_key.len());
+                                    remote.voice_aes_key = None;
+                                }
+                                Err(error) => {
+                                    log::warn!("Horizon: failed to decrypt Plasmo Voice AES key: {error}");
+                                    remote.voice_aes_key = None;
                                 }
                             }
                         }
