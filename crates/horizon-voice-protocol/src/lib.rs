@@ -1405,7 +1405,7 @@ impl UdpTransport {
             return self.send_raw(&bytes).map_err(TransportError::Io);
         }
         let frame = match &mut encrypted_packet.packet {
-            VoicePacket::Ping { .. } => unreachable!(),
+            VoicePacket::Ping { .. } | VoicePacket::SelfAudioInfo { .. } => unreachable!(),
             VoicePacket::PlayerAudio { frame, .. } | VoicePacket::SourceAudio { frame, .. } => frame,
         };
         frame.data = encrypt_payload(key, &frame.data).map_err(TransportError::Crypto)?;
@@ -1417,11 +1417,14 @@ impl UdpTransport {
     pub fn recv_encrypted_datagram(&self, key: &[u8]) -> Result<Datagram, TransportError> {
         let bytes = self.recv_raw().map_err(TransportError::Io)?;
         let mut packet = Datagram::decode(&bytes, &self.secret).map_err(TransportError::Protocol)?;
-        if let VoicePacket::Ping { .. } = &packet.packet {
+        if matches!(
+            &packet.packet,
+            VoicePacket::Ping { .. } | VoicePacket::SelfAudioInfo { .. }
+        ) {
             return Ok(packet);
         }
         let frame = match &mut packet.packet {
-            VoicePacket::Ping { .. } => unreachable!(),
+            VoicePacket::Ping { .. } | VoicePacket::SelfAudioInfo { .. } => unreachable!(),
             VoicePacket::PlayerAudio { frame, .. } | VoicePacket::SourceAudio { frame, .. } => frame,
         };
         frame.data = decrypt_payload(key, &frame.data).map_err(TransportError::Crypto)?;
