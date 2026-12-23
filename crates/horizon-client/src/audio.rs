@@ -479,7 +479,8 @@ fn mix(mixer: &mut Mixer, data: &mut [f32], channels: usize, rate: u32) {
     let mut drained = Vec::new();
     for (source_id, voice) in &mut mixer.voice_channels {
         let voice_frames = voice.samples.len() / voice.channels;
-        if voice_frames < 2 {
+        if voice_frames == 0 {
+            drained.push(*source_id);
             continue;
         }
 
@@ -513,20 +514,21 @@ fn mix(mixer: &mut Mixer, data: &mut [f32], channels: usize, rate: u32) {
         let step = f64::from(48_000u32) / f64::from(rate.max(1));
         for output_frame in data.chunks_mut(channels) {
             let index = voice.phase as usize;
-            if index + 1 >= voice_frames {
+            if index >= voice_frames {
                 break;
             }
+            let next_index = (index + 1).min(voice_frames - 1);
             let fraction = (voice.phase - index as f64) as f32;
             let sample_at = |frame: usize, channel: usize| {
                 let frame_channel = if voice.channels == 1 { 0 } else { channel };
                 voice.samples[frame * voice.channels + frame_channel]
             };
             let first_left = sample_at(index, 0);
-            let next_left = sample_at(index + 1, 0);
+            let next_left = sample_at(next_index, 0);
             let left = first_left * (1.0 - fraction) + next_left * fraction;
             let right = if voice.channels == 2 {
                 let first_right = sample_at(index, 1);
-                let next_right = sample_at(index + 1, 1);
+                let next_right = sample_at(next_index, 1);
                 first_right * (1.0 - fraction) + next_right * fraction
             } else {
                 left
@@ -1179,9 +1181,9 @@ mod tests {
                 max_distance: None,
             },
         );
-        let mut output = [0.0; 4];
+        let mut output = [0.0; 8];
         mix(&mut mixer, &mut output, 2, 48_000);
-        assert_eq!(output, [0.25, 0.25, 0.5, 0.5]);
+        assert_eq!(output, [0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0]);
         assert!(!mixer.voice_channels.contains_key(&[0x11; 16]));
     }
 
