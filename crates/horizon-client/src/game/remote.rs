@@ -965,7 +965,7 @@ impl Game<'_> {
                                 }
                             }
                         }
-                        Ok(horizon_voice_protocol::ControlPacket::ConfigEnvelope { server_id, sample_rate, mtu_size, codec_name, encryption }) => {
+                        Ok(horizon_voice_protocol::ControlPacket::ConfigEnvelope { server_id, sample_rate, mtu_size, codec_info, encryption, .. }) => {
                             let Some(encryption) = encryption else {
                                 log::warn!("Horizon: Plasmo Voice server sent a config without encryption");
                                 continue;
@@ -982,7 +982,7 @@ impl Game<'_> {
                                 Ok(aes_key) if matches!(aes_key.len(), 16 | 24 | 32) => {
                                     log::info!(
                                         "Horizon: decrypted Plasmo Voice AES key (server {server_id:02x?}, {sample_rate} Hz, MTU {mtu_size}, codec {:?})",
-                                        codec_name
+                                        codec_info.as_ref().map(|codec| codec.name.as_str())
                                     );
                                     remote.voice_aes_key = Some(aes_key);
                                 }
