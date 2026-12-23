@@ -316,13 +316,13 @@ impl ControlPacket {
         }
     }
 
-    /// Encode the initial serverbound player-state packet. This is packet ID 3
+    /// Encode the serverbound player-state packet. This is packet ID 11
     /// in Plasmo Voice 2.2.1 and is sent after the client has received its config.
     pub fn encode_player_state(voice_disabled: bool, microphone_muted: bool) -> Vec<u8> {
         vec![11, u8::from(voice_disabled), u8::from(microphone_muted)]
     }
 
-    /// Encode the serverbound player-info response (packet ID 2).
+    /// Encode the serverbound player-info response (packet ID 10).
     pub fn encode_player_info(
         voice_disabled: bool,
         microphone_muted: bool,
@@ -379,3 +379,83 @@ mod control_tests {
     }
 
 }
+
+
+/// Connected native UDP transport. Encryption is deliberately left to the
+/// negotiated Plasmo Voice session layer; callers must encrypt/decrypt packet
+/// payloads exactly as the server configuration requires before using this
+/// raw transport.
+pub struct UdpTransport {
+    socket: std::net::UdpSocket,
+    secret: [u8; 16],
+}
+
+impl UdpTransport {
+    /// Resolve and connect a UDP socket to the endpoint announced by the
+    /// Plasmo Voice ConnectionPacket. The OS filters incoming datagrams to
+    /// this peer; the protocol decoder additionally checks the session secret.
+    pub fn connect(
+        host: &str,
+        port: u16,
+        secret: [u8; 16],
+        timeout: std::time::Duration,
+    ) -> std::io::Result<Self> {
+        use std::net::ToSocketAddrs;
+        let address = (host, port)
+            .to_socket_addrs()?
+            .next()
+            .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::AddrNotAvailable, "voice host resolved to no addresses"))?;
+        let bind = if address.is_ipv6() { "[::]:0" } else { "0.0.0.0:0" };
+        let socket = std::net::UdpSocket::bind(bind)?;
+        socket.connect(address)?;
+        socket.set_read_timeout(Some(timeout))?;
+        Ok(Self { socket, secret })
+    }
+
+    pub fn local_addr(&self) -> std::io::Result<std::net::SocketAddr> {
+        self.socket.local_addr()
+    }
+
+    /// Send an already encoded/encrypted UDP datagram.
+    pub fn send_raw(&self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.socket.send(bytes)
+    }
+
+    /// Receive one raw UDP datagram. The buffer is bounded to the protocol's
+    /// maximum audio frame plus header and packet metadata.
+    pub fn recv_raw(&self) -> std::io::Result<Vec<u8>> {
+        let mut buffer = [0u8; HEADER_LEN + 12 + MAX_AUDIO_FRAME + 19];
+        let size = self.socket.recv(&mut buffer)?;
+        Ok(buffer[..size].to_vec())
+    }
+
+    /// Encode and send one unencrypted protocol datagram. A negotiated
+    /// encryption layer must wrap the encoded bytes before send_raw.
+    pub fn send_datagram(&self, packet: &Datagram) -> Result<usize, TransportError> {
+        let bytes = packet.encode().map_err(TransportError::Protocol)?;
+        self.send_raw(&bytes).map_err(TransportError::Io)
+    }
+
+    /// Receive and decode one unencrypted protocol datagram, checking the
+    /// connection secret. A negotiated encryption layer must unwrap bytes
+    /// before calling Datagram::decode.
+    pub fn recv_datagram(&self) -> Result<Datagram, TransportError> {
+        let bytes = self.recv_raw().map_err(TransportError::Io)?;
+        Datagram::decode(&bytes, &self.secret).map_err(TransportError::Protocol)
+    }
+}
+
+#[derive(Debug)]
+pub enum TransportError {
+    Io(std::io::Error),
+    Protocol(DecodeError),
+}
+impl fmt::Display for TransportError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(error) => write!(f, "UDP transport: {error}"),
+            Self::Protocol(error) => write!(f, "voice protocol: {error}"),
+        }
+    }
+}
+impl std::error::Error for TransportError {}
