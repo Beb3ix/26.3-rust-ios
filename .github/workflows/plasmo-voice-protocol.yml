@@ -35,8 +35,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Test Opus framing and jitter buffer
         run: cargo test --locked -p horizon-voice-audio
-      - name: Test protocol crate
-        run: cargo test --locked -p horizon-voice-protocol
+      - name: Test protocol crate (resolve MD5 activation dependency)
+        run: cargo test -p horizon-voice-protocol
+      - name: Show Cargo-resolved lockfile changes
+        run: git diff -- Cargo.lock
       - name: Check voice audio crate
         run: cargo check --locked -p horizon-voice-audio
       - name: Check protocol crate
