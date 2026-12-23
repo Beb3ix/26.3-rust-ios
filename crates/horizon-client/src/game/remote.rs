@@ -1004,8 +1004,7 @@ impl Game<'_> {
         if !enabled {
             remote.voice_capture = None;
             remote.voice_capture_encoder = None;
-            if let Some(secret) = remote.voice_secret {
-                let _ = secret;
+            if remote.voice_secret.is_some() {
                 remote.session.send_custom_payload(
                     horizon_voice_protocol::CONTROL_CHANNEL,
                     horizon_voice_protocol::ControlPacket::encode_player_state(false, true),
@@ -1024,11 +1023,18 @@ impl Game<'_> {
             anyhow::bail!("Plasmo Voice server did not advertise an activation mode");
         }
         let capture = self.audio.start_voice_capture()?;
-        let encoder = horizon_voice_audio::VoiceCaptureEncoder::new(
+        let output_channels = if remote.voice_active_stereo && capture.channels() == 2 {
+            2
+        } else {
+            1
+        };
+        let encoder = horizon_voice_audio::VoiceCaptureEncoder::new_with_channels(
             capture.sample_rate(),
             capture.channels(),
+            output_channels,
         )
         .map_err(|error| anyhow::anyhow!("cannot initialize Opus microphone encoder: {error}"))?;
+        remote.voice_active_stereo = output_channels == 2;
         remote.voice_capture = Some(capture);
         remote.voice_capture_encoder = Some(encoder);
         remote.voice_tx_sequence = 0;
