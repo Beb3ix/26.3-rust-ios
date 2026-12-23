@@ -187,21 +187,25 @@ impl VoiceUdpWorker {
                         last_ping = Instant::now();
                     }
                     match socket.recv_encrypted_datagram(&key) {
-                        Ok(packet) => match packet.packet {
-                            horizon_voice_protocol::VoicePacket::Ping { .. } => {
+                        Ok(packet) => {
+                            if matches!(
+                                &packet.packet,
+                                horizon_voice_protocol::VoicePacket::Ping { .. }
+                            ) {
                                 connected = true;
                                 if let Err(error) = socket.send_ping(false) {
                                     log::debug!("Horizon: Plasmo Voice UDP ping reply failed: {error}");
                                 }
-                            }
-                            _ => match sender.try_send(packet) {
-                                Ok(()) => {}
-                                Err(mpsc::TrySendError::Full(_)) => {
-                                    // Drop the newest packet rather than let voice
-                                    // traffic consume unbounded memory or stall the socket.
+                            } else {
+                                match sender.try_send(packet) {
+                                    Ok(()) => {}
+                                    Err(mpsc::TrySendError::Full(_)) => {
+                                        // Drop the newest packet rather than let voice
+                                        // traffic consume unbounded memory or stall the socket.
+                                    }
+                                    Err(mpsc::TrySendError::Disconnected(_)) => break,
                                 }
-                                Err(mpsc::TrySendError::Disconnected(_)) => break,
-                            },
+                            }
                         },
                         Err(horizon_voice_protocol::TransportError::Io(error))
                             if matches!(
