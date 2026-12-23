@@ -555,21 +555,37 @@ impl UdpTransport {
     /// Receive one raw UDP datagram. The buffer is bounded to the protocol's
     /// maximum audio frame plus header and packet metadata.
     pub fn recv_raw(&self) -> std::io::Result<Vec<u8>> {
-        let mut buffer = [0u8; HEADER_LEN + 12 + MAX_AUDIO_FRAME + 19];
+        // AES-CBC adds a 16-byte IV and between 1 and 16 bytes of PKCS padding.
+        let mut buffer = [0u8; HEADER_LEN + 12 + MAX_AUDIO_FRAME + 19 + AES_BLOCK_LEN * 2];
         let size = self.socket.recv(&mut buffer)?;
         Ok(buffer[..size].to_vec())
     }
 
-    /// Encode and send one unencrypted protocol datagram. A negotiated
-    /// encryption layer must wrap the encoded bytes before send_raw.
+    /// Encode, encrypt and send one protocol datagram using the negotiated AES key.
+    pub fn send_encrypted_datagram(
+        &self,
+        packet: &Datagram,
+        key: &[u8],
+    ) -> Result<usize, TransportError> {
+        let plaintext = packet.encode().map_err(TransportError::Protocol)?;
+        let encrypted = encrypt_payload(key, &plaintext).map_err(TransportError::Crypto)?;
+        self.send_raw(&encrypted).map_err(TransportError::Io)
+    }
+
+    /// Receive, decrypt and decode one datagram, then verify its session secret.
+    pub fn recv_encrypted_datagram(&self, key: &[u8]) -> Result<Datagram, TransportError> {
+        let encrypted = self.recv_raw().map_err(TransportError::Io)?;
+        let plaintext = decrypt_payload(key, &encrypted).map_err(TransportError::Crypto)?;
+        Datagram::decode(&plaintext, &self.secret).map_err(TransportError::Protocol)
+    }
+
+    /// Unencrypted helpers are retained for protocol fixtures and isolated tests.
+    /// Do not use them against a server that negotiated EncryptionInfo.
     pub fn send_datagram(&self, packet: &Datagram) -> Result<usize, TransportError> {
         let bytes = packet.encode().map_err(TransportError::Protocol)?;
         self.send_raw(&bytes).map_err(TransportError::Io)
     }
 
-    /// Receive and decode one unencrypted protocol datagram, checking the
-    /// connection secret. A negotiated encryption layer must unwrap bytes
-    /// before calling Datagram::decode.
     pub fn recv_datagram(&self) -> Result<Datagram, TransportError> {
         let bytes = self.recv_raw().map_err(TransportError::Io)?;
         Datagram::decode(&bytes, &self.secret).map_err(TransportError::Protocol)
@@ -580,12 +596,14 @@ impl UdpTransport {
 pub enum TransportError {
     Io(std::io::Error),
     Protocol(DecodeError),
+    Crypto(CryptoError),
 }
 impl fmt::Display for TransportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(error) => write!(f, "UDP transport: {error}"),
             Self::Protocol(error) => write!(f, "voice protocol: {error}"),
+            Self::Crypto(error) => write!(f, "voice encryption: {error}"),
         }
     }
 }
