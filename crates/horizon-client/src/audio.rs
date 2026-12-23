@@ -198,6 +198,7 @@ where
     T: cpal::SizedSample + cpal::Sample,
     f32: cpal::FromSample<T>,
 {
+    use cpal::Sample;
     let stream = device.build_input_stream(
         config,
         move |data: &[T], _| {
