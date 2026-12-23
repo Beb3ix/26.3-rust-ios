@@ -99,7 +99,7 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 - The game loop decodes one jitter-buffer playout slot per tick and sends PCM to Horizon's existing audio mixer. The mixer now queues, resamples, spatializes and plays remote voice sources alongside ordinary game audio.
 - Added the iOS `NSMicrophoneUsageDescription` privacy string. This does not yet enable microphone capture.
 - Added GitHub Actions checks for protocol, Opus audio and Horizon client compilation.
-- The client announces `plasmo:voice/v2` through the `minecraft:register` play payload after login and after a play-phase reconfiguration. Paper's Plasmo Voice plugin checks the registered channel before sending its initial PlayerInfo request.
+- The client announces `plasmo:voice/v2` through the `minecraft:register` play payload after login and after a play-phase reconfiguration. Paper checks registered channels when the voice plugin starts while players are already online; newly joined players are also covered by Plasmo Voice's independent PlayerInfo request scheduler.
 
 ## Current blockers
 
