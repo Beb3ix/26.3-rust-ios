@@ -1088,6 +1088,128 @@ impl Game<'_> {
                                 }
                             }
                         }
+                        Ok(horizon_voice_protocol::ControlPacket::PlayerList(players)) => {
+                            remote.voice_players = players
+                                .into_iter()
+                                .map(|player| (player.uuid, player))
+                                .collect();
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::PlayerInfoUpdate(player)) => {
+                            remote.voice_players.insert(player.uuid, player);
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::PlayerDisconnect(player_id)) => {
+                            remote.voice_players.remove(&player_id);
+                            let removed = remote
+                                .voice_sources
+                                .iter()
+                                .filter_map(|(source_id, source)| {
+                                    let belongs_to_player = match &source.extra {
+                                        horizon_voice_protocol::VoiceSourceExtra::Player(player) => {
+                                            player.uuid == player_id
+                                        }
+                                        horizon_voice_protocol::VoiceSourceExtra::Direct {
+                                            sender: Some(player), ..
+                                        } => player.uuid == player_id,
+                                        _ => false,
+                                    };
+                                    belongs_to_player.then_some(*source_id)
+                                })
+                                .collect::<Vec<_>>();
+                            for source_id in removed {
+                                remote.voice_sources.remove(&source_id);
+                                remote.voice_jitter.remove(&source_id);
+                                remote.voice_decoders.remove(&source_id);
+                                remote.voice_source_ends.remove(&source_id);
+                                self.audio.remove_voice_source(source_id);
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceInfo(source)) => {
+                            let source_id = source.id;
+                            let channels = if source.stereo { 2 } else { 1 };
+                            remote.voice_sources.insert(source_id, source);
+                            remote.voice_jitter.entry(source_id).or_default();
+                            if !remote.voice_decoders.contains_key(&source_id) {
+                                match horizon_voice_audio::VoiceDecoder::new(channels) {
+                                    Ok(decoder) => {
+                                        remote.voice_decoders.insert(source_id, decoder);
+                                    }
+                                    Err(error) => {
+                                        log::warn!("Horizon: cannot create Plasmo Voice decoder: {error}");
+                                    }
+                                }
+                            }
+                            remote.voice_source_ends.remove(&source_id);
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SelfSourceInfo {
+                            source_info, ..
+                        }) => {
+                            let source_id = source_info.id;
+                            let channels = if source_info.stereo { 2 } else { 1 };
+                            remote.voice_sources.insert(source_id, source_info);
+                            remote.voice_jitter.entry(source_id).or_default();
+                            if !remote.voice_decoders.contains_key(&source_id) {
+                                if let Ok(decoder) = horizon_voice_audio::VoiceDecoder::new(channels) {
+                                    remote.voice_decoders.insert(source_id, decoder);
+                                }
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceAudioEnd {
+                            source_id, sequence,
+                        }) => {
+                            remote.voice_source_ends.insert(source_id, sequence);
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::ActivationRegister(activation)) => {
+                            remote.voice_activations.insert(activation.id(), activation);
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::ActivationUnregister(activation_id)) => {
+                            remote.voice_activations.remove(&activation_id);
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceLineRegister(line)) => {
+                            remote.voice_source_lines.insert(line.id(), line);
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceLineUnregister(line_id)) => {
+                            remote.voice_source_lines.remove(&line_id);
+                            let removed = remote
+                                .voice_sources
+                                .iter()
+                                .filter_map(|(source_id, source)| {
+                                    (source.line_id == line_id).then_some(*source_id)
+                                })
+                                .collect::<Vec<_>>();
+                            for source_id in removed {
+                                remote.voice_sources.remove(&source_id);
+                                remote.voice_jitter.remove(&source_id);
+                                remote.voice_decoders.remove(&source_id);
+                                remote.voice_source_ends.remove(&source_id);
+                                self.audio.remove_voice_source(source_id);
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceLinePlayerAdd {
+                            line_id, player,
+                        }) => {
+                            if let Some(line) = remote.voice_source_lines.get_mut(&line_id) {
+                                let players = line.players.get_or_insert_with(Vec::new);
+                                if !players.iter().any(|entry| entry.uuid == player.uuid) {
+                                    players.push(player);
+                                }
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceLinePlayerRemove {
+                            line_id, player_id,
+                        }) => {
+                            if let Some(line) = remote.voice_source_lines.get_mut(&line_id)
+                                && let Some(players) = line.players.as_mut()
+                            {
+                                players.retain(|player| player.uuid != player_id);
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceLinePlayersList {
+                            line_id, players,
+                        }) => {
+                            if let Some(line) = remote.voice_source_lines.get_mut(&line_id) {
+                                line.players = Some(players);
+                            }
+                        }
                         Ok(horizon_voice_protocol::ControlPacket::Unknown { id, .. }) => {
                             log::debug!("Horizon: unhandled Plasmo Voice TCP packet {id}");
                         }
