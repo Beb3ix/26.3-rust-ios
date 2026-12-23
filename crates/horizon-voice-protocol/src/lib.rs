@@ -319,7 +319,7 @@ impl ControlPacket {
     /// Encode the initial serverbound player-state packet. This is packet ID 3
     /// in Plasmo Voice 2.2.1 and is sent after the client has received its config.
     pub fn encode_player_state(voice_disabled: bool, microphone_muted: bool) -> Vec<u8> {
-        vec![3, u8::from(voice_disabled), u8::from(microphone_muted)]
+        vec![11, u8::from(voice_disabled), u8::from(microphone_muted)]
     }
 
     /// Encode the serverbound player-info response (packet ID 2).
@@ -333,7 +333,7 @@ impl ControlPacket {
         if public_key.is_empty() || public_key.len() > 2048 {
             return Err(DecodeError::InvalidLength(public_key.len()));
         }
-        let mut out = vec![2, u8::from(voice_disabled), u8::from(microphone_muted)];
+        let mut out = vec![10, u8::from(voice_disabled), u8::from(microphone_muted)];
         write_java_utf(&mut out, minecraft_version)?;
         write_java_utf(&mut out, mod_version)?;
         out.extend_from_slice(&(public_key.len() as u32).to_be_bytes());
@@ -365,9 +365,9 @@ impl ControlPacket {
 
     #[test]
     fn encodes_player_state_and_info() {
-        assert_eq!(ControlPacket::encode_player_state(false, true), vec![3, 0, 1]);
+        assert_eq!(ControlPacket::encode_player_state(false, true), vec![11, 0, 1]);
         let encoded = ControlPacket::encode_player_info(false, false, "26.3", "2.2.1", &[1, 2]).unwrap();
-        assert_eq!(encoded[0..3], [2, 0, 0]);
+        assert_eq!(encoded[0..3], [10, 0, 0]);
         assert_eq!(ControlPacket::decode_clientbound(&[99, 7, 8]).unwrap(),
             ControlPacket::Unknown { id: 99, payload: vec![7, 8] });
     }
