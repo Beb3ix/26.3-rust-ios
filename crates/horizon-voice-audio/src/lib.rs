@@ -183,12 +183,13 @@ impl PcmResampler {
         let step = f64::from(self.input_rate) / f64::from(SAMPLE_RATE);
         let estimated = ((frames as f64 - self.phase) / step).ceil() as usize;
         let mut output = Vec::with_capacity(estimated * self.channels);
-        while self.phase + 1.0 < frames as f64 {
+        while self.phase < frames as f64 {
             let index = self.phase.floor() as usize;
+            let next_index = (index + 1).min(frames - 1);
             let fraction = (self.phase - index as f64) as f32;
             for channel in 0..self.channels {
                 let first = self.pending[index * self.channels + channel];
-                let next = self.pending[(index + 1) * self.channels + channel];
+                let next = self.pending[next_index * self.channels + channel];
                 output.push(first * (1.0 - fraction) + next * fraction);
             }
             self.phase += step;
