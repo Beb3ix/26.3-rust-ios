@@ -1660,7 +1660,7 @@ mod crypto_tests {
                 frame.data = encrypted.clone();
                 encrypted
             }
-            VoicePacket::SourceAudio { .. } | VoicePacket::Ping { .. } => unreachable!(),
+            VoicePacket::SourceAudio { .. } | VoicePacket::Ping { .. } | VoicePacket::SelfAudioInfo { .. } => unreachable!(),
         };
         let wire = wire_packet.encode().unwrap();
 
@@ -1680,7 +1680,7 @@ mod crypto_tests {
                 assert_eq!(distance, 48);
                 assert!(!stereo);
             }
-            VoicePacket::SourceAudio { .. } | VoicePacket::Ping { .. } => {
+            VoicePacket::SourceAudio { .. } | VoicePacket::Ping { .. } | VoicePacket::SelfAudioInfo { .. } => {
                 panic!("unexpected non-player-audio packet")
             }
         }
