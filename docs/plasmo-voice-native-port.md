@@ -1,6 +1,6 @@
 # Plasmo Voice native port for Horizon
 
-Status: design and protocol reconnaissance. This document does not claim that voice chat is implemented.
+Status: early native protocol and network integration. This document does not claim that voice chat is implemented.
 
 ## Goal
 
@@ -69,9 +69,19 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 - Settings, status indicator, player mute/volume, diagnostics and iOS route/interruption handling.
 - End-to-end test on a physical iPhone against Paper + Plasmo Voice 2.2.1.
 
-## Current blockers to resolve before coding audio
+## Implemented in the current feature branch
 
-- Horizon's existing `cpal` audio path is output-only in the inspected client mixer; it is not an iOS microphone implementation.
-- The current sandboxed mod API cannot open sockets or access audio input.
-- The repository's native-mod registry kind (`.hnmod`) describes source-only native mixin bundles compiled into an isolated game build; it is not a general runtime plugin loader suitable for shipping this voice feature.
-- iOS networking and microphone permission must be integrated into the app's native lifecycle rather than bypassing platform privacy controls.
+- Added `horizon-voice-protocol` with bounded UDP audio packet encode/decode and initial TCP control packet primitives.
+- Added a connected native UDP socket transport with a read timeout and bounded receive buffer. It is raw transport only; negotiated packet encryption is not yet applied.
+- Routed the `plasmo:voice/v2` Minecraft custom payload through Horizon's network thread.
+- The remote game session recognizes the Plasmo Voice `ConnectionPacket` and opens the announced UDP endpoint. The socket is dropped with the remote session.
+- Added initial protocol unit tests and a dedicated GitHub Actions workflow.
+
+## Current blockers
+
+- `PlayerInfoRequest` is recognized but not answered: RSA-2048 key-pair generation and the complete TCP control handshake remain unimplemented.
+- `ConfigPacket` decoding and negotiated AES encryption are not implemented. Do not send or accept production voice frames through the raw UDP transport until encryption is integrated.
+- The existing `cpal` mixer is output-only in the inspected client; it is not an iOS microphone implementation.
+- Opus encode/decode, 20 ms frame scheduling, UDP keepalive, jitter buffering and spatial playback remain unimplemented.
+- iOS microphone permission and capture need an AVAudioSession/AVAudioEngine-backed native implementation with interruption and route-change handling.
+- The current sandboxed mod API cannot open sockets or access audio input; `.hmod` is not the implementation target.
