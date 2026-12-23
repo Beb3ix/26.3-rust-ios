@@ -196,7 +196,7 @@ impl Datagram {
                 if length <= 0 || length as usize > MAX_AUDIO_FRAME {
                     return Err(DecodeError::InvalidLength(length.max(0) as usize));
                 }
-                Some(take_vec(&mut rest, length as usize)?)
+                Some(take_slice(&mut rest, length as usize)?.to_vec())
             } else {
                 None
             };
