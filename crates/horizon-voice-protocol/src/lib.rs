@@ -1649,10 +1649,10 @@ mod control_event_tests {
         add.extend_from_slice(&0i32.to_be_bytes()); // no profile properties
         assert!(matches!(
             ControlPacket::decode_clientbound(&add).unwrap(),
-            ControlPacket::SourceLinePlayerAdd {
-                line_id: [0x92; 16],
-                player: VoicePlayerProfile { uuid: [0x93; 16], name, .. }
-            } if name == "Alice"
+            ControlPacket::SourceLinePlayerAdd { line_id, player }
+                if line_id == [0x92; 16]
+                    && player.uuid == [0x93; 16]
+                    && player.name == "Alice"
         ));
 
         let mut remove = vec![24];
@@ -1674,10 +1674,10 @@ mod control_event_tests {
         list.extend_from_slice(&0i32.to_be_bytes());
         assert!(matches!(
             ControlPacket::decode_clientbound(&list).unwrap(),
-            ControlPacket::SourceLinePlayersList {
-                line_id: [0x92; 16],
-                players,
-            } if players.len() == 1 && players[0].name == "Alice"
+            ControlPacket::SourceLinePlayersList { line_id, players }
+                if line_id == [0x92; 16]
+                    && players.len() == 1
+                    && players[0].name == "Alice"
         ));
     }
 
@@ -1690,12 +1690,8 @@ mod control_event_tests {
         self_source.extend_from_slice(&123i64.to_be_bytes());
         assert!(matches!(
             ControlPacket::decode_clientbound(&self_source).unwrap(),
-            ControlPacket::SelfSourceInfo {
-                player_id: [0x55; 16],
-                activation_id: [0x66; 16],
-                sequence: 123,
-                ..
-            }
+            ControlPacket::SelfSourceInfo { player_id, activation_id, sequence: 123, .. }
+                if player_id == [0x55; 16] && activation_id == [0x66; 16]
         ));
 
         let mut register = vec![19];
