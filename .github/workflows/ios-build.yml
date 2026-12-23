@@ -8,7 +8,6 @@ on:
       - main
       - fix/ios-offline-name-dialog
       - fix/ios-game-landscape-tad-readme
-      - feat/plasmo-voice-native-port
   workflow_dispatch:
     inputs:
       release_version:
