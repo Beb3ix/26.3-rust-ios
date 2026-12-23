@@ -1695,6 +1695,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "horizon-voice-protocol"
+version = "0.1.0"
+
+[[package]]
 name = "horizon-world"
 version = "0.1.0"
 dependencies = [
