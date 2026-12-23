@@ -1210,6 +1210,20 @@ impl UdpTransport {
         Ok(Self { socket, secret })
     }
 
+    /// Duplicate the connected UDP handle for a dedicated receive worker.
+    /// The cloned handle shares the connected socket and connection secret.
+    pub fn try_clone_with_timeout(
+        &self,
+        timeout: std::time::Duration,
+    ) -> std::io::Result<Self> {
+        let socket = self.socket.try_clone()?;
+        socket.set_read_timeout(Some(timeout))?;
+        Ok(Self {
+            socket,
+            secret: self.secret,
+        })
+    }
+
     pub fn local_addr(&self) -> std::io::Result<std::net::SocketAddr> {
         self.socket.local_addr()
     }
