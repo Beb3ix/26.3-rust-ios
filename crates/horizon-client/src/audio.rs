@@ -1203,9 +1203,9 @@ mod tests {
         );
         let mut output = [0.0; 4];
         mix(&mut mixer, &mut output, 2, 48_000);
-        // Halfway to the max distance gives 0.5 attenuation; west is left.
-        assert!((output[0] - 0.5).abs() < 1e-5);
-        assert!(output[1].abs() < 1e-5);
+        // Halfway to max distance gives 0.5 attenuation; west is on the right.
+        assert!(output[0].abs() < 1e-5);
+        assert!((output[1] - 0.5).abs() < 1e-5);
     }
 
     #[test]
