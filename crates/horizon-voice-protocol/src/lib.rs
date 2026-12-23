@@ -763,4 +763,58 @@ mod crypto_tests {
             Err(CryptoError::InvalidPadding)
         );
     }
+
+    #[test]
+    fn encrypted_udp_frame_keeps_packet_header_and_metadata_unencrypted() {
+        let key = [0x51; 16];
+        let iv = [0x27; AES_BLOCK_LEN];
+        let original = Datagram {
+            header: Header {
+                kind: PacketKind::PlayerAudio,
+                secret: [0x11; 16],
+                timestamp_ms: 1234,
+            },
+            packet: VoicePacket::PlayerAudio {
+                frame: AudioFrame {
+                    sequence: 42,
+                    data: vec![0xa5; 80],
+                },
+                activation_id: [0x22; 16],
+                distance: 48,
+                stereo: false,
+            },
+        };
+
+        let mut wire_packet = original.clone();
+        let encrypted_frame = match &mut wire_packet.packet {
+            VoicePacket::PlayerAudio { frame, .. } => {
+                let encrypted =
+                    encrypt_payload_with_iv(&key, &iv, &frame.data).unwrap();
+                frame.data = encrypted.clone();
+                encrypted
+            }
+            VoicePacket::SourceAudio { .. } => unreachable!(),
+        };
+        let wire = wire_packet.encode().unwrap();
+
+        // The UDP magic, type, session secret and timestamp remain in the clear.
+        assert_eq!(&wire[..4], &MAGIC.to_be_bytes());
+        assert_eq!(wire[4], PacketKind::PlayerAudio as u8);
+        assert_eq!(&wire[5..21], &[0x11; 16]);
+        assert_eq!(&wire[21..29], &1234i64.to_be_bytes());
+
+        let decoded = Datagram::decode(&wire, &[0x11; 16]).unwrap();
+        match decoded.packet {
+            VoicePacket::PlayerAudio { frame, activation_id, distance, stereo } => {
+                assert_eq!(decrypt_payload(&key, &frame.data).unwrap(), vec![0xa5; 80]);
+                assert_eq!(frame.sequence, 42);
+                assert_eq!(frame.data, encrypted_frame);
+                assert_eq!(activation_id, [0x22; 16]);
+                assert_eq!(distance, 48);
+                assert!(!stereo);
+            }
+            VoicePacket::SourceAudio { .. } => panic!("unexpected source packet"),
+        }
+    }
+
 }
