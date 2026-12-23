@@ -232,6 +232,23 @@ mod tests {
     fn secret() -> [u8; 16] { [0x11; 16] }
 
     #[test]
+    fn ping_packet_round_trips_with_and_without_peer_announcement() {
+        for server in [None, Some(("127.0.0.1".to_owned(), 25565))] {
+            let packet = Datagram {
+                header: Header {
+                    kind: PacketKind::Ping,
+                    secret: secret(),
+                    timestamp_ms: 1234,
+                },
+                packet: VoicePacket::Ping { time_ms: 5678, server: server.clone() },
+            };
+            let encoded = packet.encode().unwrap();
+            assert_eq!(encoded[4], PacketKind::Ping as u8);
+            assert_eq!(Datagram::decode(&encoded, &secret()).unwrap(), packet);
+        }
+    }
+
+    #[test]
     fn player_audio_round_trip_and_header_layout() {
         let packet = Datagram {
             header: Header { kind: PacketKind::PlayerAudio, secret: secret(), timestamp_ms: 0x0102_0304_0506_0708 },
@@ -1281,6 +1298,32 @@ impl UdpTransport {
 
     pub fn local_addr(&self) -> std::io::Result<std::net::SocketAddr> {
         self.socket.local_addr()
+    }
+
+    /// Send a Plasmo Voice keepalive ping. Include the peer address while
+    /// establishing the UDP session; ping replies omit the address.
+    pub fn send_ping(&self, announce_peer: bool) -> Result<usize, TransportError> {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis()
+            .min(i64::MAX as u128) as i64;
+        let server = if announce_peer {
+            let peer = self.socket.peer_addr().map_err(TransportError::Io)?;
+            Some((peer.ip().to_string(), peer.port()))
+        } else {
+            None
+        };
+        let packet = Datagram {
+            header: Header {
+                kind: PacketKind::Ping,
+                secret: self.secret,
+                timestamp_ms: now,
+            },
+            packet: VoicePacket::Ping { time_ms: now, server },
+        };
+        let bytes = packet.encode().map_err(TransportError::Protocol)?;
+        self.send_raw(&bytes).map_err(TransportError::Io)
     }
 
     /// Send an already encoded/encrypted UDP datagram.
