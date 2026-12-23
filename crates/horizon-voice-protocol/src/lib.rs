@@ -705,15 +705,15 @@ pub fn decrypt_payload(key: &[u8], encrypted: &[u8]) -> Result<Vec<u8>, CryptoEr
     match key.len() {
         16 => Decryptor::<Aes128>::new_from_slices(key, iv)
             .map_err(|_| CryptoError::InvalidKeyLength(key.len()))?
-            .decrypt_padded_vec_mut::<Pkcs7>(ciphertext)
+            .decrypt_padded_vec_mut::<Pkcs7>(&ciphertext)
             .map_err(|_| CryptoError::InvalidPadding),
         24 => Decryptor::<Aes192>::new_from_slices(key, iv)
             .map_err(|_| CryptoError::InvalidKeyLength(key.len()))?
-            .decrypt_padded_vec_mut::<Pkcs7>(ciphertext)
+            .decrypt_padded_vec_mut::<Pkcs7>(&ciphertext)
             .map_err(|_| CryptoError::InvalidPadding),
         32 => Decryptor::<Aes256>::new_from_slices(key, iv)
             .map_err(|_| CryptoError::InvalidKeyLength(key.len()))?
-            .decrypt_padded_vec_mut::<Pkcs7>(ciphertext)
+            .decrypt_padded_vec_mut::<Pkcs7>(&ciphertext)
             .map_err(|_| CryptoError::InvalidPadding),
         _ => unreachable!("key length validated above"),
     }
