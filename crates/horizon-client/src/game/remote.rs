@@ -178,8 +178,16 @@ impl VoiceUdpWorker {
             .name("horizon-voice-udp".into())
             .spawn(move || {
                 let mut last_ping = Instant::now() - Duration::from_secs(2);
+                let mut last_server_packet = Instant::now();
                 let mut connected = false;
                 while !thread_stop.load(Ordering::Acquire) {
+                    // A quiet voice channel still receives server keepalives. If those stop,
+                    // resume the initial ping handshake instead of remaining permanently
+                    // marked connected after a stale UDP path.
+                    if connected && last_server_packet.elapsed() >= Duration::from_secs(10) {
+                        connected = false;
+                        log::debug!("Horizon: Plasmo Voice UDP keepalive timed out; retrying handshake");
+                    }
                     if !connected && last_ping.elapsed() >= Duration::from_secs(1) {
                         if let Err(error) = socket.send_ping(true) {
                             log::debug!("Horizon: Plasmo Voice UDP ping failed: {error}");
@@ -188,6 +196,7 @@ impl VoiceUdpWorker {
                     }
                     match socket.recv_encrypted_datagram(&key) {
                         Ok(packet) => {
+                            last_server_packet = Instant::now();
                             if matches!(
                                 &packet.packet,
                                 horizon_voice_protocol::VoicePacket::Ping { .. }
