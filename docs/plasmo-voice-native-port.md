@@ -75,13 +75,18 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 - Added a connected native UDP socket transport with a read timeout and bounded receive buffer. It is raw transport only; negotiated packet encryption is not yet applied.
 - Routed the `plasmo:voice/v2` Minecraft custom payload through Horizon's network thread.
 - The remote game session recognizes the Plasmo Voice `ConnectionPacket` and opens the announced UDP endpoint. The socket is dropped with the remote session.
-- Added initial protocol unit tests and a dedicated GitHub Actions workflow.
+- Added initial protocol unit tests and a dedicated GitHub Actions workflow. Run `51385883947` completed successfully: both the protocol crate tests and `cargo check` passed.
 
 ## Current blockers
 
-- `PlayerInfoRequest` is recognized but not answered: RSA-2048 key-pair generation and the complete TCP control handshake remain unimplemented.
-- `ConfigPacket` decoding and negotiated AES encryption are not implemented. Do not send or accept production voice frames through the raw UDP transport until encryption is integrated.
+- The client now answers `PlayerInfoRequest` with an ephemeral RSA-2048 key pair and an X.509 public key, matching the upstream 2.2.1 `PlayerInfoPacket` field order. The private key is retained in the remote session for config-key decryption.
+- `ConfigPacket` decoding and negotiated encryption are not implemented. Do not send or accept production voice frames through the raw UDP transport until encryption is integrated.
 - The existing `cpal` mixer is output-only in the inspected client; it is not an iOS microphone implementation.
 - Opus encode/decode, 20 ms frame scheduling, UDP keepalive, jitter buffering and spatial playback remain unimplemented.
 - iOS microphone permission and capture need an AVAudioSession/AVAudioEngine-backed native implementation with interruption and route-change handling.
 - The current sandboxed mod API cannot open sockets or access audio input; `.hmod` is not the implementation target.
+
+## Latest progress
+
+- Implemented the server's `PlayerInfoRequest` response: generate a fresh RSA-2048 key pair, send the public key in the upstream-defined `PlayerInfoPacket` format, and retain the private key in the session for the subsequent encrypted config handshake.
+- This handshake step has been committed to `feat/plasmo-voice-native-port`; the dedicated protocol workflow's latest observed run passed. The new client-integration commit still needs a full Horizon compile before it can be considered verified.
