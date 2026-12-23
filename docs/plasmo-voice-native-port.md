@@ -8,9 +8,21 @@ Provide a native Rust client implementation that can join ordinary Paper servers
 
 Target game: Minecraft Java 26.3 on Horizon iOS.
 
-## Why this is not an `.hmod`
+## HMOD feasibility and Voxil compatibility
 
-Horizon code mods run as WebAssembly components without file, socket, process, or clock access. The current mod API has no microphone or network capability. Plasmo Voice needs both a TCP custom-payload control channel and a UDP audio channel, plus real-time audio capture and playback. Therefore the implementation belongs in the native Horizon client and iOS platform layer, not in the sandboxed `.hmod` runtime.
+A .hmod can contain content, WebAssembly, or native Rust code. The two user-provided examples (momawds_optimization.hmod and appleskin_plus.hmod) are WASM packages, not native packages: each has a top-level mod.wasm and a [wasm] manifest section. They are pinned to different Horizon SDK commits:
+- Momawd's Optimization: f037744a79f9982c47876f49c5a3067279f88706 (2026-11-21).
+- AppleSkin Plus: c666da0ce8ba97d5542e9d321d40f9df10455e29.
+
+The November 21 SDK commit predates Horizon's client UDP socket API. The current Horizon main source (checked 2026-12-23) has a native-only [native] udp_socket = true permission and ClientHost::open_udp_socket(), with bounded non-blocking datagram polling and sending. It also has native audio output streams.
+
+However, there are two independent blockers for a client that must interoperate with an unmodified Plasmo Voice server:
+1. Microphone capture is not implemented by Horizon yet. The current native_local_sounds.rs implementation reports MicrophonePermission::Denied and refuses open_microphone_capture; the manifest's microphone = true declaration does not create an OS backend.
+2. Arbitrary client plugin-channel transport is not yet available to a client mod in the needed form. Horizon's typed payload transport negotiates declared channels with a Horizon-aware peer. Plasmo Voice servers do not perform that Horizon negotiation. A proposed native helper for arbitrary custom payloads appears in issue #6774, but an issue/proposal is not an available API. The current client packet hooks can observe packets; observation alone does not provide the required outbound Plasmo Voice handshake.
+
+The samples' pinned SDK commits also do not prove that Voxil's current build uses today's Horizon main. Voxil is closed-source and its exact engine/SDK pin cannot be verified from these packages. A native HMOD built against a newer SDK may be refused or incompatible with Voxil's pinned game build.
+
+Therefore the correct target is still a Native HMOD, not a WASM HMOD or a renamed JAR, but a working Plasmo Voice client is blocked until Voxil/Horizon exposes (or the user confirms a build that contains) all three contracts: native UDP, arbitrary Minecraft custom-payload send/receive compatible with ordinary servers, and an iOS microphone-capture backend. Native HMOD code runs with application privileges; it does not automatically bypass missing host APIs or iOS permissions.
 
 ## Protocol facts confirmed from Plasmo Voice source
 
