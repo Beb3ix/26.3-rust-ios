@@ -114,6 +114,8 @@ pub(super) struct Remote {
     /// Native UDP socket announced by the Plasmo Voice control channel.
     /// Dropping the remote session closes the socket on disconnect.
     pub(super) voice_udp: Option<horizon_voice_protocol::UdpTransport>,
+    /// Ephemeral RSA-2048 key pair used to decrypt Plasmo Voice's negotiated config key.
+    pub(super) voice_rsa: Option<horizon_protocol::rsa::RsaPrivateKey>,
     pub(super) builtin: Arc<Builtin>,
     lang: Arc<Language>,
     pub(super) registries: Arc<Dynamic>,
@@ -457,6 +459,7 @@ impl Game<'_> {
             brand: "unknown".into(),
             quiet_commands: false,
             voice_udp: None,
+            voice_rsa: None,
             builtin: Arc::new(builtin),
             lang,
             registries: Arc::new(Dynamic::default()),
@@ -929,7 +932,35 @@ impl Game<'_> {
                             }
                         }
                         Ok(horizon_voice_protocol::ControlPacket::PlayerInfoRequest) => {
-                            log::debug!("Horizon: Plasmo Voice requested player info; RSA handshake is not implemented yet");
+                            // Plasmo Voice 2.2.1 requires the client's X.509 RSA-2048 public key
+                            // in PlayerInfo before it will send the configuration packet.
+                            let key = match horizon_protocol::rsa::RsaPrivateKey::generate(2048) {
+                                Ok(key) => key,
+                                Err(error) => {
+                                    log::error!("Horizon: failed to generate Plasmo Voice RSA key: {error}");
+                                    continue;
+                                }
+                            };
+                            let public_key = key.public_der();
+                            match horizon_voice_protocol::ControlPacket::encode_player_info(
+                                false,
+                                false,
+                                horizon_core::VANILLA_VERSION,
+                                "2.2.1",
+                                &public_key,
+                            ) {
+                                Ok(response) => {
+                                    remote.session.send_custom_payload(
+                                        horizon_voice_protocol::CONTROL_CHANNEL,
+                                        response,
+                                    );
+                                    remote.voice_rsa = Some(key);
+                                    log::info!("Horizon: sent Plasmo Voice player info (RSA-2048)");
+                                }
+                                Err(error) => {
+                                    log::error!("Horizon: failed to encode Plasmo Voice player info: {error}");
+                                }
+                            }
                         }
                         Ok(horizon_voice_protocol::ControlPacket::Unknown { id, .. }) => {
                             log::debug!("Horizon: unhandled Plasmo Voice TCP packet {id}");
