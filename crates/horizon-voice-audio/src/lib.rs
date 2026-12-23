@@ -66,13 +66,10 @@ impl VoiceEncoder {
         let channels = validate_channels(channels)?;
         let mut encoder = OpusEncoder::new(SAMPLE_RATE as i32, channels, Application::Voip)
             .map_err(|error| AudioError::Codec(error.to_owned()))?;
-        // A moderate VOIP bitrate; servers may negotiate a codec profile later.
-        encoder
-            .set_bitrate(if channels == 1 { 32_000 } else { 64_000 })
-            .map_err(|error| AudioError::Codec(error.to_owned()))?;
-        encoder
-            .set_complexity(5)
-            .map_err(|error| AudioError::Codec(error.to_owned()))?;
+        // opus-rs mirrors libopus control values as public fields.
+        // A moderate VOIP bitrate; the negotiated codec profile can refine it later.
+        encoder.bitrate_bps = if channels == 1 { 32_000 } else { 64_000 };
+        encoder.complexity = 5;
         Ok(Self { encoder, channels })
     }
 
@@ -232,15 +229,18 @@ impl JitterBuffer {
 
     /// Pop one 20 ms playout slot.
     pub fn pop_next(&mut self) -> PlayoutFrame {
-        let Some(mut next) = self.next_sequence else {
-            if self.frames.len() < self.prebuffer_frames {
-                return PlayoutFrame::Waiting;
+        let next = match self.next_sequence {
+            Some(next) => next,
+            None => {
+                if self.frames.len() < self.prebuffer_frames {
+                    return PlayoutFrame::Waiting;
+                }
+                let Some(first) = self.frames.keys().next().copied() else {
+                    return PlayoutFrame::Waiting;
+                };
+                self.next_sequence = Some(first);
+                first
             }
-            let Some(first) = self.frames.keys().next().copied() else {
-                return PlayoutFrame::Waiting;
-            };
-            self.next_sequence = Some(first);
-            next = first;
         };
 
         self.next_sequence = Some(next.saturating_add(1));
