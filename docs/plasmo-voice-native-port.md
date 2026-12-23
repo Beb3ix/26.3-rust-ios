@@ -99,10 +99,11 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 - The game loop decodes one jitter-buffer playout slot per tick and sends PCM to Horizon's existing audio mixer. The mixer now queues, resamples, spatializes and plays remote voice sources alongside ordinary game audio.
 - Added the iOS `NSMicrophoneUsageDescription` privacy string. This does not yet enable microphone capture.
 - Added GitHub Actions checks for protocol, Opus audio and Horizon client compilation.
+- The client announces `plasmo:voice/v2` through the `minecraft:register` play payload after login and after a play-phase reconfiguration. Paper's Plasmo Voice plugin checks the registered channel before sending its initial PlayerInfo request.
 
 ## Current blockers
 
-- The receive path is wired through UDP ping negotiation, AES frame decryption, Opus decoding, jitter buffering and the shared output mixer, but it has not yet been tested against a real server. Timer-driven liveness deadlines, reconnect/resynchronization and timestamp-aware jitter correction remain outstanding.
+- The receive path is wired through UDP ping negotiation, AES frame decryption, Opus decoding, jitter buffering and the shared output mixer, but it has not yet been tested against a real server. A 10-second no-valid-datagram deadline now restarts the UDP ping handshake; full reconnect/resynchronization and timestamp-aware jitter correction remain outstanding.
 - The ConfigPacket parser reads capture codec parameters, optional encryption metadata, source lines and player allow-lists, activation modes and distance sets, permissions, and optional PlayerIconConfig. It accepts legacy packets that end after permissions (pre-2.1.7 servers). Java Modified UTF-8 is decoded, including NUL and surrogate pairs.
 - The opt-in microphone transmit path is wired for CPAL-supported desktop input devices, but it has not been tested end-to-end against a real server. Push-to-talk, activation-key handling, mute/deafen controls and the UI are not wired.
 - The iOS workflow builds `horizon-client` with the `audio` feature, and the CPAL input-stream API is implemented. iOS input capture, AVAudioSession category/activation, microphone permission prompting, interruptions and route changes have not been verified on a physical iPhone. The Info.plist usage string alone does not grant permission.
