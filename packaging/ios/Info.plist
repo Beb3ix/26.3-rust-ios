@@ -91,6 +91,8 @@
 	<!-- LAN worlds and Play with Friends: iOS asks before the local network is used. -->
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Horizon iOS joins and hosts worlds on your local network (LAN and Play with Friends).</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Horizon uses the microphone for voice chat on servers that support Plasmo Voice.</string>
 	<!-- Controllers: their buttons drive the game, not the system. -->
 	<key>GCSupportsControllerUserInteraction</key>
 	<true/>
