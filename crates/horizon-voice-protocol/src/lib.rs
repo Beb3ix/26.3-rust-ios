@@ -298,7 +298,12 @@ pub enum ControlPacket {
         activation_id: [u8; 16],
         sequence: i64,
     },
-    SourceAudioEnd([u8; 16]),
+    SourceAudioEnd { source_id: [u8; 16], sequence: i64 },
+    SourceLineRegister(VoiceSourceLine),
+    SourceLineUnregister([u8; 16]),
+    SourceLinePlayerAdd { line_id: [u8; 16], player: VoicePlayerProfile },
+    SourceLinePlayerRemove { line_id: [u8; 16], player_id: [u8; 16] },
+    SourceLinePlayersList { line_id: [u8; 16], players: Vec<VoicePlayerProfile> },
     ActivationRegister(VoiceActivation),
     ActivationUnregister([u8; 16]),
     /// A packet type not yet modelled by this crate; payload excludes packet ID.
@@ -385,18 +390,29 @@ pub struct VoiceActivation {
     pub weight: i32,
 }
 
+impl VoiceSourceLine {
+    /// Reproduce Java UUID.nameUUIDFromBytes(name + "_line").
+    pub fn id(&self) -> [u8; 16] {
+        java_name_uuid(&self.name, "_line")
+    }
+}
+
+fn java_name_uuid(name: &str, suffix: &str) -> [u8; 16] {
+    use md5::{Digest, Md5};
+    let mut digest = Md5::new();
+    digest.update(name.as_bytes());
+    digest.update(suffix.as_bytes());
+    let mut id: [u8; 16] = digest.finalize().into();
+    id[6] = (id[6] & 0x0f) | 0x30;
+    id[8] = (id[8] & 0x3f) | 0x80;
+    id
+}
+
 impl VoiceActivation {
     /// Reproduce Java UUID.nameUUIDFromBytes(name + "_activation").
     /// Plasmo Voice uses this stable UUID in PlayerAudioPacket.
     pub fn id(&self) -> [u8; 16] {
-        use md5::{Digest, Md5};
-        let mut digest = Md5::new();
-        digest.update(self.name.as_bytes());
-        digest.update(b"_activation");
-        let mut id: [u8; 16] = digest.finalize().into();
-        id[6] = (id[6] & 0x0f) | 0x30;
-        id[8] = (id[8] & 0x3f) | 0x80;
-        id
+        java_name_uuid(&self.name, "_activation")
     }
 }
 
@@ -802,8 +818,9 @@ impl ControlPacket {
             }
             18 => {
                 let source_id = take::<16>(&mut rest)?;
+                let sequence = read_i64(&mut rest)?;
                 if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
-                Ok(Self::SourceAudioEnd(source_id))
+                Ok(Self::SourceAudioEnd { source_id, sequence })
             }
             19 => {
                 let activation = read_activation(&mut rest)?;
@@ -814,6 +831,38 @@ impl ControlPacket {
                 let activation_id = take::<16>(&mut rest)?;
                 if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
                 Ok(Self::ActivationUnregister(activation_id))
+            }
+            21 => {
+                let source_line = read_source_line(&mut rest)?;
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::SourceLineRegister(source_line))
+            }
+            22 => {
+                let line_id = take::<16>(&mut rest)?;
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::SourceLineUnregister(line_id))
+            }
+            23 => {
+                let line_id = take::<16>(&mut rest)?;
+                let player = read_player_profile(&mut rest)?;
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::SourceLinePlayerAdd { line_id, player })
+            }
+            24 => {
+                let line_id = take::<16>(&mut rest)?;
+                let player_id = take::<16>(&mut rest)?;
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::SourceLinePlayerRemove { line_id, player_id })
+            }
+            25 => {
+                let line_id = take::<16>(&mut rest)?;
+                let count = read_count(&mut rest, i16::MAX as usize)?;
+                let mut players = Vec::with_capacity(count);
+                for _ in 0..count {
+                    players.push(read_player_profile(&mut rest)?);
+                }
+                if !rest.is_empty() { return Err(DecodeError::TrailingBytes(rest.len())); }
+                Ok(Self::SourceLinePlayersList { line_id, players })
             }
             other => Ok(Self::Unknown { id: other, payload: rest.to_vec() }),
         }
@@ -1593,9 +1642,10 @@ mod control_event_tests {
 
         let mut end = vec![18];
         end.extend_from_slice(&[0x88; 16]);
+        end.extend_from_slice(&567i64.to_be_bytes());
         assert_eq!(
             ControlPacket::decode_clientbound(&end).unwrap(),
-            ControlPacket::SourceAudioEnd([0x88; 16])
+            ControlPacket::SourceAudioEnd { source_id: [0x88; 16], sequence: 567 }
         );
     }
 }
