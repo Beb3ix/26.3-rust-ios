@@ -238,6 +238,16 @@ pub(super) struct Remote {
     pub(super) voice_rsa: Option<horizon_protocol::rsa::RsaPrivateKey>,
     /// Decrypted AES key negotiated over the Plasmo Voice TCP control channel.
     pub(super) voice_aes_key: Option<Vec<u8>>,
+    /// UDP connection secret announced by the server.
+    voice_secret: Option<[u8; 16]>,
+    voice_tx_sequence: i64,
+    voice_active_activation: Option<[u8; 16]>,
+    voice_active_distance: i16,
+    voice_active_stereo: bool,
+    #[cfg(feature = "audio")]
+    voice_capture: Option<crate::audio::VoiceCapture>,
+    #[cfg(feature = "audio")]
+    voice_capture_encoder: Option<horizon_voice_audio::VoiceCaptureEncoder>,
     /// Receives decrypted UDP packets off the render/game thread.
     voice_udp_worker: Option<VoiceUdpWorker>,
     voice_players: HashMap<[u8; 16], horizon_voice_protocol::VoicePlayerInfo>,
@@ -592,6 +602,15 @@ impl Game<'_> {
             voice_udp: None,
             voice_rsa: None,
             voice_aes_key: None,
+            voice_secret: None,
+            voice_tx_sequence: 0,
+            voice_active_activation: None,
+            voice_active_distance: 0,
+            voice_active_stereo: false,
+            #[cfg(feature = "audio")]
+            voice_capture: None,
+            #[cfg(feature = "audio")]
+            voice_capture_encoder: None,
             voice_udp_worker: None,
             voice_players: HashMap::new(),
             voice_sources: HashMap::new(),
@@ -955,6 +974,113 @@ impl Game<'_> {
         Ok(())
     }
 
+    /// Explicitly enable or disable microphone transmission.
+    /// This does not auto-enable on server join: the caller must request it.
+    #[cfg(feature = "audio")]
+    pub fn set_voice_microphone_enabled(&mut self, enabled: bool) -> Result<()> {
+        let Some(remote) = self.remote.as_mut() else {
+            anyhow::bail!("not connected to a Minecraft server");
+        };
+        if !enabled {
+            remote.voice_capture = None;
+            remote.voice_capture_encoder = None;
+            if let Some(secret) = remote.voice_secret {
+                let _ = secret;
+                remote.session.send_custom_payload(
+                    horizon_voice_protocol::CONTROL_CHANNEL,
+                    horizon_voice_protocol::ControlPacket::encode_player_state(false, true),
+                );
+            }
+            return Ok(());
+        }
+
+        if remote.voice_capture.is_some() {
+            return Ok(());
+        }
+        if remote.voice_udp.is_none() || remote.voice_aes_key.is_none() {
+            anyhow::bail!("Plasmo Voice handshake is not ready yet");
+        }
+        if remote.voice_active_activation.is_none() {
+            anyhow::bail!("Plasmo Voice server did not advertise an activation mode");
+        }
+        let capture = self.audio.start_voice_capture()?;
+        let encoder = horizon_voice_audio::VoiceCaptureEncoder::new(
+            capture.sample_rate(),
+            capture.channels(),
+        )
+        .map_err(|error| anyhow::anyhow!("cannot initialize Opus microphone encoder: {error}"))?;
+        remote.voice_capture = Some(capture);
+        remote.voice_capture_encoder = Some(encoder);
+        remote.voice_tx_sequence = 0;
+        remote.session.send_custom_payload(
+            horizon_voice_protocol::CONTROL_CHANNEL,
+            horizon_voice_protocol::ControlPacket::encode_player_state(false, false),
+        );
+        log::info!("Horizon: Plasmo Voice microphone enabled");
+        Ok(())
+    }
+
+    #[cfg(not(feature = "audio"))]
+    pub fn set_voice_microphone_enabled(&mut self, _enabled: bool) -> Result<()> {
+        anyhow::bail!("this Horizon build was compiled without audio input support");
+    }
+
+    /// Convert captured device chunks into Opus frames and send encrypted PlayerAudio packets.
+    #[cfg(feature = "audio")]
+    fn poll_voice_capture(&mut self) {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let Some(remote) = self.remote.as_mut() else {
+            return;
+        };
+        let (Some(capture), Some(encoder)) = (
+            remote.voice_capture.as_ref(),
+            remote.voice_capture_encoder.as_mut(),
+        ) else {
+            return;
+        };
+        let chunks = capture.drain(16);
+        let Some(secret) = remote.voice_secret else { return };
+        let Some(activation_id) = remote.voice_active_activation else { return };
+        let Some(key) = remote.voice_aes_key.clone() else { return };
+        let Some(udp) = remote.voice_udp.as_ref() else { return };
+
+        for chunk in chunks {
+            let encoded_frames = match encoder.encode_ready_frames(&chunk) {
+                Ok(frames) => frames,
+                Err(error) => {
+                    log::warn!("Horizon: microphone Opus encoding failed: {error}");
+                    continue;
+                }
+            };
+            for data in encoded_frames {
+                let sequence = remote.voice_tx_sequence;
+                remote.voice_tx_sequence = remote.voice_tx_sequence.saturating_add(1);
+                let timestamp_ms = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|duration| duration.as_millis().min(i64::MAX as u128) as i64)
+                    .unwrap_or_default();
+                let datagram = horizon_voice_protocol::Datagram {
+                    header: horizon_voice_protocol::Header {
+                        kind: horizon_voice_protocol::PacketKind::PlayerAudio,
+                        secret,
+                        timestamp_ms,
+                    },
+                    packet: horizon_voice_protocol::VoicePacket::PlayerAudio {
+                        frame: horizon_voice_protocol::AudioFrame { sequence, data },
+                        activation_id,
+                        distance: remote.voice_active_distance,
+                        stereo: remote.voice_active_stereo,
+                    },
+                };
+                if let Err(error) = udp.send_encrypted_datagram(&datagram, &key) {
+                    log::warn!("Horizon: failed to send Plasmo Voice microphone frame: {error}");
+                    break;
+                }
+            }
+        }
+    }
+
     /// Process what the network thread received (once per frame, like the
     /// client's packet processor), in order. Chunk packets get
     /// `CHUNK_PACKETS_PER_FRAME`: once a frame has spent it, the events from
@@ -1092,6 +1218,7 @@ impl Game<'_> {
                     };
                     match horizon_voice_protocol::ControlPacket::decode_clientbound(&payload) {
                         Ok(horizon_voice_protocol::ControlPacket::Connection { secret, host, port }) => {
+                            remote.voice_secret = Some(secret);
                             let host = if host == "0.0.0.0" {
                                 horizon_protocol::servers::parse_address(&remote.session.address)
                                     .map(|(host, _)| host)
@@ -1147,7 +1274,28 @@ impl Game<'_> {
                                 }
                             }
                         }
-                        Ok(horizon_voice_protocol::ControlPacket::ConfigEnvelope { server_id, sample_rate, mtu_size, codec_info, encryption, .. }) => {
+                        Ok(horizon_voice_protocol::ControlPacket::ConfigEnvelope {
+                            server_id, sample_rate, mtu_size, codec_info, encryption, activations, ..
+                        }) => {
+                            remote.voice_activations = activations
+                                .into_iter()
+                                .map(|activation| (activation.id(), activation))
+                                .collect();
+                            let selected_activation = remote
+                                .voice_activations
+                                .values()
+                                .find(|activation| activation.name == "proximity")
+                                .or_else(|| remote.voice_activations.values().next())
+                                .map(|activation| (
+                                    activation.id(),
+                                    i16::try_from(activation.default_distance).unwrap_or(0),
+                                    activation.stereo_supported,
+                                ));
+                            if let Some((id, distance, stereo)) = selected_activation {
+                                remote.voice_active_activation = Some(id);
+                                remote.voice_active_distance = distance;
+                                remote.voice_active_stereo = stereo;
+                            }
                             let Some(encryption) = encryption else {
                                 log::warn!("Horizon: Plasmo Voice server sent a config without encryption");
                                 continue;
@@ -4120,6 +4268,8 @@ impl Game<'_> {
     /// One client tick while connected (Minecraft.tick with a ClientLevel).
     pub(super) fn tick_remote(&mut self) -> Result<()> {
         self.tick_remote_level()?;
+        #[cfg(feature = "audio")]
+        self.poll_voice_capture();
         self.tick_voice_playback();
         // Client mods tick on any server, single player's own included.
         self.tick_mods();
