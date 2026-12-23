@@ -1,8 +1,7 @@
 //! Byte-level Plasmo Voice 2.2.x UDP framing.
 //!
-//! This crate intentionally contains no sockets, audio devices, or cryptography.
-//! It implements the wire format only; transport and negotiated encryption live
-//! in the native Horizon client.
+//! Plasmo Voice 2.2.x wire format, UDP transport and negotiated audio encryption.
+//! Audio capture, Opus encoding/decoding and playback remain in the native client.
 use std::fmt;
 
 pub const MAGIC: u32 = 0x4e90_04e9;
@@ -512,10 +511,9 @@ mod control_tests {
 }
 
 
-/// Connected native UDP transport. Encryption is deliberately left to the
-/// negotiated Plasmo Voice session layer; callers must encrypt/decrypt packet
-/// payloads exactly as the server configuration requires before using this
-/// raw transport.
+/// Connected native UDP transport for a Plasmo Voice session.
+ /// The negotiated AES key is applied to the Opus byte array inside each
+/// audio packet; UDP headers and packet metadata remain unencrypted.
 pub struct UdpTransport {
     socket: std::net::UdpSocket,
     secret: [u8; 16],
@@ -561,22 +559,31 @@ impl UdpTransport {
         Ok(buffer[..size].to_vec())
     }
 
-    /// Encode, encrypt and send one protocol datagram using the negotiated AES key.
+    /// Encrypt only the Opus frame bytes, encode the UDP packet and send it.
+    /// Plasmo Voice leaves the UDP header and packet metadata in plaintext.
     pub fn send_encrypted_datagram(
         &self,
         packet: &Datagram,
         key: &[u8],
     ) -> Result<usize, TransportError> {
-        let plaintext = packet.encode().map_err(TransportError::Protocol)?;
-        let encrypted = encrypt_payload(key, &plaintext).map_err(TransportError::Crypto)?;
-        self.send_raw(&encrypted).map_err(TransportError::Io)
+        let mut encrypted_packet = packet.clone();
+        let frame = match &mut encrypted_packet.packet {
+            VoicePacket::PlayerAudio { frame, .. } | VoicePacket::SourceAudio { frame, .. } => frame,
+        };
+        frame.data = encrypt_payload(key, &frame.data).map_err(TransportError::Crypto)?;
+        let bytes = encrypted_packet.encode().map_err(TransportError::Protocol)?;
+        self.send_raw(&bytes).map_err(TransportError::Io)
     }
 
-    /// Receive, decrypt and decode one datagram, then verify its session secret.
+    /// Decode the unencrypted UDP envelope, then decrypt the embedded Opus frame.
     pub fn recv_encrypted_datagram(&self, key: &[u8]) -> Result<Datagram, TransportError> {
-        let encrypted = self.recv_raw().map_err(TransportError::Io)?;
-        let plaintext = decrypt_payload(key, &encrypted).map_err(TransportError::Crypto)?;
-        Datagram::decode(&plaintext, &self.secret).map_err(TransportError::Protocol)
+        let bytes = self.recv_raw().map_err(TransportError::Io)?;
+        let mut packet = Datagram::decode(&bytes, &self.secret).map_err(TransportError::Protocol)?;
+        let frame = match &mut packet.packet {
+            VoicePacket::PlayerAudio { frame, .. } | VoicePacket::SourceAudio { frame, .. } => frame,
+        };
+        frame.data = decrypt_payload(key, &frame.data).map_err(TransportError::Crypto)?;
+        Ok(packet)
     }
 
     /// Unencrypted helpers are retained for protocol fixtures and isolated tests.
@@ -613,13 +620,14 @@ impl std::error::Error for TransportError {}
 /// Plasmo Voice 2.2.1's negotiated packet-encryption algorithm.
 pub const ENCRYPTION_AES_CBC_PKCS5: &str = "AES/CBC/PKCS5Padding";
 const AES_BLOCK_LEN: usize = 16;
-const MAX_ENCRYPTED_DATAGRAM: usize = 65_507;
+const MAX_ENCRYPTED_AUDIO_FRAME: usize = MAX_AUDIO_FRAME;
 
 /// Errors from the negotiated Plasmo Voice AES-CBC layer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CryptoError {
     InvalidKeyLength(usize),
     MalformedCiphertext,
+    FrameTooLarge(usize),
     InvalidPadding,
     RandomUnavailable,
 }
@@ -665,8 +673,8 @@ pub fn encrypt_payload_with_iv(
             .encrypt_padded_vec_mut::<Pkcs7>(plaintext),
         length => return Err(CryptoError::InvalidKeyLength(length)),
     };
-    if ciphertext.len() + AES_BLOCK_LEN > MAX_ENCRYPTED_DATAGRAM {
-        return Err(CryptoError::MalformedCiphertext);
+    if ciphertext.len() + AES_BLOCK_LEN > MAX_ENCRYPTED_AUDIO_FRAME {
+        return Err(CryptoError::FrameTooLarge(ciphertext.len() + AES_BLOCK_LEN));
     }
     let mut output = Vec::with_capacity(AES_BLOCK_LEN + ciphertext.len());
     output.extend_from_slice(iv);
@@ -684,8 +692,10 @@ pub fn decrypt_payload(key: &[u8], encrypted: &[u8]) -> Result<Vec<u8>, CryptoEr
     if !matches!(key.len(), 16 | 24 | 32) {
         return Err(CryptoError::InvalidKeyLength(key.len()));
     }
+    if encrypted.len() > MAX_ENCRYPTED_AUDIO_FRAME {
+        return Err(CryptoError::FrameTooLarge(encrypted.len()));
+    }
     if encrypted.len() < AES_BLOCK_LEN * 2
-        || encrypted.len() > MAX_ENCRYPTED_DATAGRAM
         || (encrypted.len() - AES_BLOCK_LEN) % AES_BLOCK_LEN != 0
     {
         return Err(CryptoError::MalformedCiphertext);
