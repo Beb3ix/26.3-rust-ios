@@ -680,42 +680,152 @@ mod control_tests {
         );
     }
 
+    fn push_utf(out: &mut Vec<u8>, value: &str) {
+        out.extend_from_slice(&(value.len() as u16).to_be_bytes());
+        out.extend_from_slice(value.as_bytes());
+    }
+
     #[test]
-    fn decodes_config_encryption_envelope() {
+    fn decodes_full_config_packet_collections() {
         let mut bytes = vec![3];
         bytes.extend_from_slice(&[0x55; 16]);
         bytes.extend_from_slice(&48_000i32.to_be_bytes());
         bytes.extend_from_slice(&1200i32.to_be_bytes());
-        bytes.push(1); // codec present
-        bytes.extend_from_slice(&4u16.to_be_bytes());
-        bytes.extend_from_slice(b"opus");
+
+        bytes.push(1); // capture codec present
+        push_utf(&mut bytes, "opus");
         bytes.extend_from_slice(&1i32.to_be_bytes());
-        bytes.extend_from_slice(&4u16.to_be_bytes());
-        bytes.extend_from_slice(b"mode");
-        bytes.extend_from_slice(&6u16.to_be_bytes());
-        bytes.extend_from_slice(b"voice1");
+        push_utf(&mut bytes, "mode");
+        push_utf(&mut bytes, "voice1");
+
         bytes.push(1); // encryption present
         let algorithm = "AES/CBC/PKCS5Padding";
-        bytes.extend_from_slice(&(algorithm.len() as u16).to_be_bytes());
-        bytes.extend_from_slice(algorithm.as_bytes());
+        push_utf(&mut bytes, algorithm);
         bytes.extend_from_slice(&256i32.to_be_bytes());
-        bytes.extend_from_slice(&[0xabu8; 256]);
-        // ConfigPacket has more fields after EncryptionInfo; the envelope parser
-        // intentionally stops here and leaves those fields to the full parser.
-        bytes.extend_from_slice(&[0xde, 0xad]);
+        bytes.extend_from_slice(&[0xab; 256]);
+
+        // One source line without a player allow-list.
+        bytes.extend_from_slice(&1i32.to_be_bytes());
+        push_utf(&mut bytes, "proximity");
+        push_utf(&mut bytes, "pv.line.proximity");
+        push_utf(&mut bytes, "voice");
+        bytes.extend_from_slice(&1.0f64.to_be_bytes());
+        bytes.extend_from_slice(&2i32.to_be_bytes());
+        bytes.push(0);
+
+        // One voice activation, with two selectable distances.
+        bytes.extend_from_slice(&1i32.to_be_bytes());
+        push_utf(&mut bytes, "proximity");
+        push_utf(&mut bytes, "pv.activation.proximity");
+        push_utf(&mut bytes, "voice");
+        bytes.extend_from_slice(&2i32.to_be_bytes());
+        bytes.extend_from_slice(&(-1i32).to_be_bytes());
+        bytes.extend_from_slice(&64i32.to_be_bytes());
+        bytes.extend_from_slice(&32i32.to_be_bytes());
+        bytes.extend_from_slice(&[1, 1, 1, 0]); // proximity, transitive, stereo, no codec
+        bytes.extend_from_slice(&10i32.to_be_bytes());
+
+        // Permission map.
+        bytes.extend_from_slice(&1i32.to_be_bytes());
+        push_utf(&mut bytes, "voice.chat");
+        bytes.push(1);
+
+        // PlayerIconConfig, added since Plasmo Voice 2.1.7.
+        bytes.extend_from_slice(&1i32.to_be_bytes());
+        push_utf(&mut bytes, "HIDE_SOURCE_ICON");
+        for value in [0.0f64, 1.25, 0.0] {
+            bytes.extend_from_slice(&value.to_be_bytes());
+        }
+
         assert_eq!(
             ControlPacket::decode_clientbound(&bytes).unwrap(),
             ControlPacket::ConfigEnvelope {
                 server_id: [0x55; 16],
                 sample_rate: 48_000,
                 mtu_size: 1200,
-                codec_name: Some("opus".into()),
+                codec_info: Some(CodecInfo {
+                    name: "opus".into(),
+                    params: [("mode".into(), "voice1".into())].into(),
+                }),
                 encryption: Some(EncryptionInfo {
                     algorithm: algorithm.into(),
                     encrypted_key: vec![0xab; 256],
                 }),
+                source_lines: vec![VoiceSourceLine {
+                    name: "proximity".into(),
+                    translation: "pv.line.proximity".into(),
+                    icon: "voice".into(),
+                    default_volume: 1.0,
+                    weight: 2,
+                    players: None,
+                }],
+                activations: vec![VoiceActivation {
+                    name: "proximity".into(),
+                    translation: "pv.activation.proximity".into(),
+                    icon: "voice".into(),
+                    distances: vec![-1, 64],
+                    default_distance: 32,
+                    proximity: true,
+                    transitive: true,
+                    stereo_supported: true,
+                    encoder_info: None,
+                    weight: 10,
+                }],
+                permissions: [("voice.chat".into(), true)].into(),
+                player_icon: Some(PlayerIconConfig {
+                    visibility: vec!["HIDE_SOURCE_ICON".into()],
+                    offset: [0.0, 1.25, 0.0],
+                }),
             }
         );
+    }
+
+    #[test]
+    fn accepts_legacy_config_without_player_icon_extension() {
+        let mut bytes = vec![3];
+        bytes.extend_from_slice(&[0x55; 16]);
+        bytes.extend_from_slice(&48_000i32.to_be_bytes());
+        bytes.extend_from_slice(&1200i32.to_be_bytes());
+        bytes.extend_from_slice(&[0, 0]); // no codec, no encryption
+        bytes.extend_from_slice(&0i32.to_be_bytes()); // source lines
+        bytes.extend_from_slice(&0i32.to_be_bytes()); // activations
+        bytes.extend_from_slice(&0i32.to_be_bytes()); // permissions
+        let decoded = ControlPacket::decode_clientbound(&bytes).unwrap();
+        assert!(matches!(
+            decoded,
+            ControlPacket::ConfigEnvelope { player_icon: None, .. }
+        ));
+    }
+
+    #[test]
+    fn java_modified_utf_decodes_null_non_ascii_and_surrogate_pairs() {
+        let encoded = [
+            0, 10, // ten encoded bytes
+            0xc0, 0x80, // NUL
+            0xc3, 0xa9, // é
+            0xed, 0xa0, 0xbd, // high surrogate
+            0xed, 0xb8, 0x80, // low surrogate
+        ];
+        let mut input = &encoded[..];
+        assert_eq!(read_java_utf(&mut input, 10).unwrap(), "\0é🚀");
+        assert!(input.is_empty());
+    }
+
+    #[test]
+    fn rejects_invalid_modified_utf_and_config_collection_counts() {
+        let mut invalid_utf = &[0, 2, 0xc1, 0x81][..];
+        assert_eq!(read_java_utf(&mut invalid_utf, 8), Err(DecodeError::InvalidUtf));
+
+        let mut bytes = vec![3];
+        bytes.extend_from_slice(&[0x55; 16]);
+        bytes.extend_from_slice(&48_000i32.to_be_bytes());
+        bytes.extend_from_slice(&1200i32.to_be_bytes());
+        bytes.extend_from_slice(&[0, 0]);
+        bytes.extend_from_slice(&128i32.to_be_bytes()); // source-line count exceeds protocol cap
+        assert!(matches!(
+            ControlPacket::decode_clientbound(&bytes),
+            Err(DecodeError::InvalidLength(128))
+        ));
     }
 
     #[test]
