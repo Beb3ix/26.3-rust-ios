@@ -999,7 +999,7 @@ impl Game<'_> {
     #[cfg(feature = "audio")]
     pub fn set_voice_microphone_enabled(&mut self, enabled: bool) -> Result<()> {
         let Some(remote) = self.remote.as_mut() else {
-            anyhow::bail!("not connected to a Minecraft server");
+            return Err(std::io::Error::other("not connected to a Minecraft server").into());
         };
         if !enabled {
             remote.voice_capture = None;
@@ -1017,10 +1017,12 @@ impl Game<'_> {
             return Ok(());
         }
         if remote.voice_udp.is_none() || remote.voice_aes_key.is_none() {
-            anyhow::bail!("Plasmo Voice handshake is not ready yet");
+            return Err(std::io::Error::other("Plasmo Voice handshake is not ready yet").into());
         }
         if remote.voice_active_activation.is_none() {
-            anyhow::bail!("Plasmo Voice server did not advertise an activation mode");
+            return Err(std::io::Error::other(
+                "Plasmo Voice server did not advertise an activation mode",
+            ).into());
         }
         let capture = self.audio.start_voice_capture()?;
         let output_channels = if remote.voice_active_stereo && capture.channels() == 2 {
@@ -1033,7 +1035,9 @@ impl Game<'_> {
             capture.channels(),
             output_channels,
         )
-        .map_err(|error| anyhow::anyhow!("cannot initialize Opus microphone encoder: {error}"))?;
+        .map_err(|error| std::io::Error::other(format!(
+            "cannot initialize Opus microphone encoder: {error}"
+        )))?;
         remote.voice_active_stereo = output_channels == 2;
         remote.voice_capture = Some(capture);
         remote.voice_capture_encoder = Some(encoder);
@@ -1048,7 +1052,9 @@ impl Game<'_> {
 
     #[cfg(not(feature = "audio"))]
     pub fn set_voice_microphone_enabled(&mut self, _enabled: bool) -> Result<()> {
-        anyhow::bail!("this Horizon build was compiled without audio input support");
+        Err(std::io::Error::other(
+            "this Horizon build was compiled without audio input support",
+        ).into())
     }
 
     /// Convert captured device chunks into Opus frames and send encrypted PlayerAudio packets.
