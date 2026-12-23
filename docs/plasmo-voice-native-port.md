@@ -22,7 +22,7 @@ One hard blocker remains: microphone capture is not implemented by Horizon yet. 
 
 The sample packages do not establish which Horizon engine/SDK commit Voxil currently ships. Their SDK pins are old and the packages themselves are WASM. A Native HMOD built against a newer SDK may be refused or incompatible with Voxil's pinned game build. Voxil is closed-source, so its exact pin cannot be verified from public GitHub.
 
-Conclusion: the right packaging target is a Native HMOD. The current upstream API now appears to cover native UDP, custom-payload send/receive, and audio output; microphone capture remains unavailable upstream. Before building a Voxil-targeted package, we must establish that Voxil's engine includes the newer native APIs. Otherwise even a correct HMOD cannot use them.
+Conclusion: a Native HMOD is a technically valid transport layer for receive-side voice: current Horizon upstream exposes UDP, custom-payload send/receive, and audio output. It is not yet sufficient for full two-way voice because the upstream microphone-capture host API still denies capture. This branch therefore integrates Plasmo Voice into the native Horizon client, where platform microphone capture can be implemented directly. A separate Native HMOD receive-only prototype remains possible, but it must not be presented as a complete voice client. Voxil compatibility still depends on its shipped engine exposing the required native APIs; that version is not publicly verified.
 ## Protocol facts confirmed from Plasmo Voice source
 
 - Minecraft custom payloads carry the TCP control packets. The protocol packet registry assigns stable packet IDs; the client sends and receives typed packets over the existing Minecraft connection.
@@ -105,9 +105,9 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 - The receive path is wired through UDP ping negotiation, AES frame decryption, Opus decoding, jitter buffering and the shared output mixer, but it has not yet been tested against a real server. Timer-driven liveness deadlines, reconnect/resynchronization and timestamp-aware jitter correction remain outstanding.
 - The ConfigPacket parser reads capture codec parameters, optional encryption metadata, source lines and player allow-lists, activation modes and distance sets, permissions, and optional PlayerIconConfig. It accepts legacy packets that end after permissions (pre-2.1.7 servers). Java Modified UTF-8 is decoded, including NUL and surrogate pairs.
 - The opt-in microphone transmit path is wired for CPAL-supported desktop input devices, but it has not been tested end-to-end against a real server. Push-to-talk, activation-key handling, mute/deafen controls and the UI are not wired.
-- The iOS workflow builds `horizon-client` with the `audio` feature, and the CPAL input-stream API is implemented, but this feature branch has not yet been built for the iOS target or tested on a physical iPhone. Verify CoreAudio input availability, AVAudioSession category/activation, microphone permission prompting, interruptions and route changes. The Info.plist usage string alone does not grant permission.
+- The iOS workflow builds `horizon-client` with the `audio` feature, and the CPAL input-stream API is implemented. iOS input capture, AVAudioSession category/activation, microphone permission prompting, interruptions and route changes have not been verified on a physical iPhone. The Info.plist usage string alone does not grant permission.
 - End-to-end interoperability against a real Paper + Plasmo Voice 2.2.1 server has not yet been demonstrated. Passing unit tests and compilation are not a substitute for that test.
-- The sandboxed mod API cannot open sockets or access audio input; `.hmod` remains the wrong integration layer.
+- WASM HMODs do not expose the native socket/audio APIs. Native HMODs do expose UDP, custom payloads and audio output in current Horizon upstream, but microphone capture is still denied there. The current full-duplex implementation is therefore integrated into the native Horizon client rather than shipped as a standalone HMOD.
 
 ## Latest progress
 
