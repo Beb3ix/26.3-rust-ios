@@ -1017,6 +1017,7 @@ impl Game<'_> {
                                 Ok(udp) => {
                                     log::info!("Horizon: Plasmo Voice UDP endpoint connected ({host}:{port})");
                                     remote.voice_udp = Some(udp);
+                                    remote.start_voice_udp_worker();
                                 }
                                 Err(error) => {
                                     remote.voice_udp = None;
@@ -1075,6 +1076,7 @@ impl Game<'_> {
                                         codec_info.as_ref().map(|codec| codec.name.as_str())
                                     );
                                     remote.voice_aes_key = Some(aes_key);
+                                    remote.start_voice_udp_worker();
                                 }
                                 Ok(aes_key) => {
                                     log::warn!("Horizon: Plasmo Voice AES key has invalid length {}", aes_key.len());
@@ -6696,6 +6698,32 @@ impl horizon_client::interaction_input::InteractionWorld for RemoteInputWorld<'_
 }
 
 impl Remote {
+    /// Start encrypted UDP reception as soon as both the server socket and AES key exist.
+    fn start_voice_udp_worker(&mut self) {
+        if self.voice_udp_worker.is_some() {
+            return;
+        }
+        let (Some(udp), Some(key)) = (self.voice_udp.as_ref(), self.voice_aes_key.clone()) else {
+            return;
+        };
+        match VoiceUdpWorker::spawn(udp, key) {
+            Ok(worker) => {
+                self.voice_udp_worker = Some(worker);
+                log::info!("Horizon: Plasmo Voice encrypted UDP receiver started");
+            }
+            Err(error) => {
+                log::warn!("Horizon: could not start Plasmo Voice UDP receiver: {error}");
+            }
+        }
+    }
+
+    /// Take a bounded batch of packets accumulated by the network worker.
+    fn drain_voice_udp(&self) -> Vec<horizon_voice_protocol::Datagram> {
+        self.voice_udp_worker
+            .as_ref()
+            .map_or_else(Vec::new, |worker| worker.drain(128))
+    }
+
     /// Players in the server's player list, this one included.
     pub(super) fn player_count(&self) -> usize {
         self.players.len()
