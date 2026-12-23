@@ -1270,6 +1270,12 @@ impl Game<'_> {
                     self.close_dialogs();
                     if let Some(r) = self.remote.as_mut() {
                         r.joined = true;
+                        // Paper's Plasmo Voice plugin only requests PlayerInfo after
+                        // the client announces the plugin channel on the play connection.
+                        r.session.send_custom_payload(
+                            "minecraft:register",
+                            horizon_voice_protocol::CONTROL_CHANNEL.as_bytes().to_vec(),
+                        );
                         r.profile = uuid;
                         r.profile_name = name.clone();
                         // LevelLoadingScreen's line: no player name.
@@ -1590,6 +1596,14 @@ impl Game<'_> {
                 Event::Reconfigured(registries) => {
                     self.boss_overlay.reset();
                     self.set_registries(registries);
+                    // A server can restart the play phase during a transfer/reconfiguration.
+                    // Re-announce the channel so Paper can request Plasmo Voice player info again.
+                    if let Some(remote) = self.remote.as_mut() {
+                        remote.session.send_custom_payload(
+                            "minecraft:register",
+                            horizon_voice_protocol::CONTROL_CHANNEL.as_bytes().to_vec(),
+                        );
+                    }
                 }
                 // handleTransfer: "Cannot transfer to server from
                 // singleplayer" (no ServerData), so the world just closes.
