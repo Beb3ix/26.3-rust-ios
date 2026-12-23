@@ -111,9 +111,9 @@ pub(super) struct Remote {
     pub brand: String,
     /// The server announced it runs mods' quiet commands.
     pub quiet_commands: bool,
-    /// Plasmo Voice control packets received over the Minecraft connection.
-    /// Kept in arrival order for the voice protocol state machine.
-    pub(super) voice_payloads: VecDeque<Vec<u8>>,
+    /// Native UDP socket announced by the Plasmo Voice control channel.
+    /// Dropping the remote session closes the socket on disconnect.
+    pub(super) voice_udp: Option<horizon_voice_protocol::UdpTransport>,
     pub(super) builtin: Arc<Builtin>,
     lang: Arc<Language>,
     pub(super) registries: Arc<Dynamic>,
@@ -456,7 +456,7 @@ impl Game<'_> {
             session,
             brand: "unknown".into(),
             quiet_commands: false,
-            voice_payloads: VecDeque::new(),
+            voice_udp: None,
             builtin: Arc::new(builtin),
             lang,
             registries: Arc::new(Dynamic::default()),
@@ -900,13 +900,42 @@ impl Game<'_> {
                     }
                 }
                 Event::VoicePayload(payload) => {
-                    if let Some(remote) = &mut self.remote {
-                        // Bound the queue: control packets must not grow without limit
-                        // if a future voice handler is temporarily unable to drain it.
-                        if remote.voice_payloads.len() < 128 {
-                            remote.voice_payloads.push_back(payload);
-                        } else {
-                            log::warn!("Horizon: dropping queued Plasmo Voice control packet (queue full)");
+                    let Some(remote) = self.remote.as_mut() else {
+                        continue;
+                    };
+                    match horizon_voice_protocol::ControlPacket::decode_clientbound(&payload) {
+                        Ok(horizon_voice_protocol::ControlPacket::Connection { secret, host, port }) => {
+                            let host = if host == "0.0.0.0" {
+                                horizon_protocol::servers::parse_address(&remote.session.address)
+                                    .map(|(host, _)| host)
+                                    .unwrap_or_default()
+                            } else {
+                                host
+                            };
+                            match horizon_voice_protocol::UdpTransport::connect(
+                                &host,
+                                port as u16,
+                                secret,
+                                Duration::from_secs(2),
+                            ) {
+                                Ok(udp) => {
+                                    log::info!("Horizon: Plasmo Voice UDP endpoint connected ({host}:{port})");
+                                    remote.voice_udp = Some(udp);
+                                }
+                                Err(error) => {
+                                    remote.voice_udp = None;
+                                    log::warn!("Horizon: Plasmo Voice UDP connection failed: {error}");
+                                }
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::PlayerInfoRequest) => {
+                            log::debug!("Horizon: Plasmo Voice requested player info; RSA handshake is not implemented yet");
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::Unknown { id, .. }) => {
+                            log::debug!("Horizon: unhandled Plasmo Voice TCP packet {id}");
+                        }
+                        Err(error) => {
+                            log::warn!("Horizon: invalid Plasmo Voice TCP packet: {error}");
                         }
                     }
                 }
