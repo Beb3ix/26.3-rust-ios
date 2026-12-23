@@ -1412,10 +1412,16 @@ impl Game<'_> {
                             remote.voice_source_ends.remove(&source_id);
                         }
                         Ok(horizon_voice_protocol::ControlPacket::SelfSourceInfo {
-                            source_info, ..
+                            source_info,
+                            activation_id,
+                            sequence,
+                            ..
                         }) => {
                             let source_id = source_info.id;
                             let channels = if source_info.stereo { 2 } else { 1 };
+                            remote.voice_active_activation = Some(activation_id);
+                            remote.voice_tx_sequence = sequence;
+                            remote.voice_active_stereo = source_info.stereo;
                             remote.voice_sources.insert(source_id, source_info);
                             remote.voice_jitter.entry(source_id).or_default();
                             if !remote.voice_decoders.contains_key(&source_id) {
