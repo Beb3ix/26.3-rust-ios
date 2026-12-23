@@ -111,6 +111,9 @@ pub(super) struct Remote {
     pub brand: String,
     /// The server announced it runs mods' quiet commands.
     pub quiet_commands: bool,
+    /// Plasmo Voice control packets received over the Minecraft connection.
+    /// Kept in arrival order for the voice protocol state machine.
+    pub(super) voice_payloads: VecDeque<Vec<u8>>,
     pub(super) builtin: Arc<Builtin>,
     lang: Arc<Language>,
     pub(super) registries: Arc<Dynamic>,
@@ -453,6 +456,7 @@ impl Game<'_> {
             session,
             brand: "unknown".into(),
             quiet_commands: false,
+            voice_payloads: VecDeque::new(),
             builtin: Arc::new(builtin),
             lang,
             registries: Arc::new(Dynamic::default()),
@@ -893,6 +897,17 @@ impl Game<'_> {
                 Event::Brand(brand) => {
                     if let Some(remote) = &mut self.remote {
                         remote.brand = brand;
+                    }
+                }
+                Event::VoicePayload(payload) => {
+                    if let Some(remote) = &mut self.remote {
+                        // Bound the queue: control packets must not grow without limit
+                        // if a future voice handler is temporarily unable to drain it.
+                        if remote.voice_payloads.len() < 128 {
+                            remote.voice_payloads.push_back(payload);
+                        } else {
+                            log::warn!("Horizon: dropping queued Plasmo Voice control packet (queue full)");
+                        }
                     }
                 }
                 Event::QuietCommands => {
