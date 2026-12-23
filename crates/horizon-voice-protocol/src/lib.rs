@@ -817,7 +817,7 @@ mod control_tests {
             0xc0, 0x80, // NUL
             0xc3, 0xa9, // é
             0xed, 0xa0, 0xbd, // high surrogate
-            0xed, 0xb8, 0x80, // low surrogate
+            0xed, 0xba, 0x80, // low surrogate for U+1F680
         ];
         let mut input = &encoded[..];
         assert_eq!(read_java_utf(&mut input, 10).unwrap(), "\0é🚀");
