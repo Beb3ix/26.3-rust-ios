@@ -493,7 +493,20 @@ fn read_activation(input: &mut &[u8]) -> Result<VoiceActivation, DecodeError> {
     for _ in 0..distance_count {
         distances.push(read_i32(input)?);
     }
-    let default_distance = read_i32(input)?;
+    let requested_default_distance = read_i32(input)?;
+    let default_distance = if distances.is_empty() {
+        0
+    } else if distances.len() == 2 && distances[0] == -1 {
+        if (1..=distances[1]).contains(&requested_default_distance) {
+            requested_default_distance
+        } else {
+            distances[1] / 2
+        }
+    } else if distances.contains(&requested_default_distance) {
+        requested_default_distance
+    } else {
+        distances[distances.len() / 2]
+    };
     let proximity = read_bool(input)?;
     let transitive = read_bool(input)?;
     let stereo_supported = read_bool(input)?;
