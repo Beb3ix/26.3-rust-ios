@@ -1117,6 +1117,18 @@ impl Game<'_> {
         };
         for datagram in packets {
             match datagram.packet {
+                horizon_voice_protocol::VoicePacket::Ping { .. } => {
+                    // The UDP worker consumes and replies to pings before forwarding packets.
+                }
+                horizon_voice_protocol::VoicePacket::SelfAudioInfo {
+                    source_id: _,
+                    sequence,
+                    data: _,
+                    distance,
+                } => {
+                    remote.voice_tx_sequence = sequence.saturating_add(1);
+                    remote.voice_active_distance = distance;
+                }
                 horizon_voice_protocol::VoicePacket::SourceAudio {
                     frame,
                     source_id,
