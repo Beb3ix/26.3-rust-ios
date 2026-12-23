@@ -156,6 +156,64 @@ fn attach(mixer: &Mutex<Mixer>, channel: ChannelId, samples: Samples, looping: b
 type Stream = cpal::Stream;
 #[cfg(not(feature = "audio"))]
 type Stream = std::convert::Infallible;
+#[cfg(feature = "audio")]
+pub struct VoiceCapture {
+    _stream: cpal::Stream,
+    receiver: std::sync::mpsc::Receiver<Vec<f32>>,
+    sample_rate: u32,
+    channels: u8,
+}
+
+#[cfg(feature = "audio")]
+impl VoiceCapture {
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    pub fn channels(&self) -> u8 {
+        self.channels
+    }
+
+    /// Take at most max_chunks callback buffers without blocking the game thread.
+    pub fn drain(&self, max_chunks: usize) -> Vec<Vec<f32>> {
+        let mut chunks = Vec::new();
+        for _ in 0..max_chunks {
+            match self.receiver.try_recv() {
+                Ok(chunk) => chunks.push(chunk),
+                Err(std::sync::mpsc::TryRecvError::Empty
+                    | std::sync::mpsc::TryRecvError::Disconnected) => break,
+            }
+        }
+        chunks
+    }
+}
+
+#[cfg(feature = "audio")]
+fn build_input_stream<T>(
+    device: &cpal::Device,
+    config: &cpal::StreamConfig,
+    sender: std::sync::mpsc::SyncSender<Vec<f32>>,
+) -> Result<cpal::Stream>
+where
+    T: cpal::SizedSample + cpal::Sample,
+    f32: cpal::FromSample<T>,
+{
+    let stream = device.build_input_stream(
+        config,
+        move |data: &[T], _| {
+            let samples = data
+                .iter()
+                .map(|sample| f32::from_sample(*sample))
+                .collect::<Vec<_>>();
+            // Never block a real-time audio callback. On overflow, discard this
+            // callback chunk; the bounded frame assembler will recover on later data.
+            let _ = sender.try_send(samples);
+        },
+        |error| log::warn!("Horizon: microphone input stream error: {error}"),
+        None,
+    )?;
+    Ok(stream)
+}
 pub struct Audio {
     _stream: Option<Stream>,
     pub engine: SoundEngine,
@@ -738,6 +796,57 @@ impl Audio {
         }
         Err(format!("no audio output device opened ({})", errors.join("; ")).into())
     }
+    /// Open the default microphone only after an explicit voice-chat enable action.
+    ///
+    /// The CPAL input callback copies converted f32 PCM into a bounded queue and
+    /// never blocks. Dropping VoiceCapture stops the input stream immediately.
+    #[cfg(feature = "audio")]
+    pub fn start_voice_capture(&self) -> Result<VoiceCapture> {
+        use cpal::{SampleFormat as F, traits::{DeviceTrait, HostTrait, StreamTrait}};
+
+        let host = cpal::default_host();
+        let device = host
+            .default_input_device()
+            .or_else(|| host.input_devices().ok().and_then(|mut devices| devices.next()))
+            .ok_or_else(|| anyhow::anyhow!("no microphone input device is available"))?;
+        let supported = device.default_input_config()?;
+        let sample_rate = supported.sample_rate().0;
+        let channels = supported.channels();
+        if !(1..=2).contains(&channels) {
+            anyhow::bail!("voice chat supports mono or stereo microphone input; device exposes {channels} channels");
+        }
+
+        let (sender, receiver) = std::sync::mpsc::sync_channel(16);
+        let config = supported.config();
+        let stream = match supported.sample_format() {
+            F::F32 => build_input_stream::<f32>(&device, &config, sender),
+            F::F64 => build_input_stream::<f64>(&device, &config, sender),
+            F::I8 => build_input_stream::<i8>(&device, &config, sender),
+            F::I16 => build_input_stream::<i16>(&device, &config, sender),
+            F::I32 => build_input_stream::<i32>(&device, &config, sender),
+            F::I64 => build_input_stream::<i64>(&device, &config, sender),
+            F::U8 => build_input_stream::<u8>(&device, &config, sender),
+            F::U16 => build_input_stream::<u16>(&device, &config, sender),
+            F::U32 => build_input_stream::<u32>(&device, &config, sender),
+            F::U64 => build_input_stream::<u64>(&device, &config, sender),
+            F::I24 => build_input_stream::<cpal::I24>(&device, &config, sender),
+            other => anyhow::bail!("unsupported microphone sample format: {other}"),
+        }?;
+        stream.play()?;
+        log::info!(
+            "Horizon: voice microphone opened ({} Hz, {} channel(s), {})",
+            sample_rate,
+            channels,
+            supported.sample_format()
+        );
+        Ok(VoiceCapture {
+            _stream: stream,
+            receiver,
+            sample_rate,
+            channels: channels as u8,
+        })
+    }
+
     fn bound(&mut self) -> Bound<'_, MixerBackend> {
         Bound {
             engine: &mut self.engine,
