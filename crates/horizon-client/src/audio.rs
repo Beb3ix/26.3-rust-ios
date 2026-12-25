@@ -13,7 +13,7 @@ use crate::sound_events::{Sound, SoundRegistry};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use horizon_core::random::{LegacyRandom, RandomSource};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     fs,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
@@ -40,9 +40,23 @@ struct Channel {
     at: [f32; 3],
     relative: bool,
 }
+/// A decoded Plasmo Voice source waiting for the output callback.
+struct VoicePlayback {
+    /// Interleaved 48 kHz mono/stereo PCM samples.
+    samples: VecDeque<f32>,
+    channels: usize,
+    phase: f64,
+    /// None means listener-relative audio; otherwise world-space source position.
+    at: Option<[f32; 3]>,
+    gain: f32,
+    /// Maximum audible distance. None means no distance attenuation.
+    max_distance: Option<f32>,
+}
+
 #[derive(Default)]
 struct Mixer {
     channels: HashMap<ChannelId, Channel>,
+    voice_channels: HashMap<[u8; 16], VoicePlayback>,
     listener: [f64; 3],
     listener_yaw: f32,
     listener_pitch: f32,
@@ -142,6 +156,67 @@ fn attach(mixer: &Mutex<Mixer>, channel: ChannelId, samples: Samples, looping: b
 type Stream = cpal::Stream;
 #[cfg(not(feature = "audio"))]
 type Stream = std::convert::Infallible;
+#[cfg(feature = "audio")]
+pub struct VoiceCapture {
+    _stream: cpal::Stream,
+    receiver: std::sync::mpsc::Receiver<Vec<f32>>,
+    sample_rate: u32,
+    channels: u8,
+}
+
+#[cfg(feature = "audio")]
+impl VoiceCapture {
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
+    }
+
+    pub fn channels(&self) -> u8 {
+        self.channels
+    }
+
+    /// Take at most max_chunks callback buffers without blocking the game thread.
+    pub fn drain(&self, max_chunks: usize) -> Vec<Vec<f32>> {
+        let mut chunks = Vec::new();
+        for _ in 0..max_chunks {
+            match self.receiver.try_recv() {
+                Ok(chunk) => chunks.push(chunk),
+                Err(
+                    std::sync::mpsc::TryRecvError::Empty
+                    | std::sync::mpsc::TryRecvError::Disconnected,
+                ) => break,
+            }
+        }
+        chunks
+    }
+}
+
+#[cfg(feature = "audio")]
+fn build_input_stream<T>(
+    device: &cpal::Device,
+    config: &cpal::StreamConfig,
+    sender: std::sync::mpsc::SyncSender<Vec<f32>>,
+) -> Result<cpal::Stream>
+where
+    T: cpal::SizedSample + cpal::Sample,
+    f32: cpal::FromSample<T>,
+{
+    use cpal::Sample;
+    let stream = device.build_input_stream(
+        config,
+        move |data: &[T], _| {
+            let samples = data
+                .iter()
+                .map(|sample| f32::from_sample(*sample))
+                .collect::<Vec<_>>();
+            // Never block a real-time audio callback. On overflow, discard this
+            // callback chunk; the bounded frame assembler will recover on later data.
+            let _ = sender.try_send(samples);
+        },
+        |error| log::warn!("Horizon: microphone input stream error: {error}"),
+        None,
+    )?;
+    Ok(stream)
+}
 pub struct Audio {
     _stream: Option<Stream>,
     pub engine: SoundEngine,
@@ -460,6 +535,86 @@ fn mix(mixer: &mut Mixer, data: &mut [f32], channels: usize, rate: u32) {
             c.position += step;
         }
     }
+    // Mix decoded Plasmo Voice sources through the same spatial output path.
+    // The source clock is 48 kHz; linear interpolation adapts it to the device rate.
+    let mut drained = Vec::new();
+    for (source_id, voice) in &mut mixer.voice_channels {
+        let voice_frames = voice.samples.len() / voice.channels;
+        if voice_frames == 0 {
+            drained.push(*source_id);
+            continue;
+        }
+
+        let relative = voice.at.is_none();
+        let delta = if let Some(at) = voice.at {
+            [
+                f64::from(at[0]) - listener[0],
+                f64::from(at[1]) - listener[1],
+                f64::from(at[2]) - listener[2],
+            ]
+        } else {
+            [0.0, 0.0, 1.0]
+        };
+        let distance =
+            (delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]).sqrt() as f32;
+        let attenuation = if relative {
+            1.0
+        } else {
+            distance_gain(voice.max_distance, distance)
+        };
+        let gain = voice.gain.clamp(0.0, 1.0) * attenuation;
+        let [left_pan, right_pan] = if relative {
+            [1.0, 1.0]
+        } else {
+            let [left, right] =
+                stereo_gains(dot(delta, right), dot(delta, up), dot(delta, forward));
+            [left, right]
+        };
+        let step = f64::from(48_000u32) / f64::from(rate.max(1));
+        for output_frame in data.chunks_mut(channels) {
+            let index = voice.phase as usize;
+            if index >= voice_frames {
+                break;
+            }
+            let next_index = (index + 1).min(voice_frames - 1);
+            let fraction = (voice.phase - index as f64) as f32;
+            let sample_at = |frame: usize, channel: usize| {
+                let frame_channel = if voice.channels == 1 { 0 } else { channel };
+                voice.samples[frame * voice.channels + frame_channel]
+            };
+            let first_left = sample_at(index, 0);
+            let next_left = sample_at(next_index, 0);
+            let left = first_left * (1.0 - fraction) + next_left * fraction;
+            let right = if voice.channels == 2 {
+                let first_right = sample_at(index, 1);
+                let next_right = sample_at(next_index, 1);
+                first_right * (1.0 - fraction) + next_right * fraction
+            } else {
+                left
+            };
+            if channels >= 2 {
+                output_frame[0] += left * gain * left_pan;
+                output_frame[1] += right * gain * right_pan;
+            } else {
+                output_frame[0] += (left + right) * 0.5 * gain;
+            }
+            voice.phase += step;
+        }
+
+        // Retire only complete source frames consumed by this callback.
+        let consumed = (voice.phase as usize).min(voice.samples.len() / voice.channels);
+        for _ in 0..consumed * voice.channels {
+            voice.samples.pop_front();
+        }
+        voice.phase -= consumed as f64;
+        if voice.samples.is_empty() {
+            drained.push(*source_id);
+        }
+    }
+    for source_id in drained {
+        mixer.voice_channels.remove(&source_id);
+    }
+
     // Limit the whole buffer together, preserving waveform and stereo balance
     // instead of flattening each overloaded sample; release over 200 ms
     // (OpenAL Soft's output limiter, `ALC_OUTPUT_LIMITER_SOFT`, releases
@@ -642,12 +797,169 @@ impl Audio {
         }
         Err(format!("no audio output device opened ({})", errors.join("; ")).into())
     }
+    /// Open the default microphone only after an explicit voice-chat enable action.
+    ///
+    /// The CPAL input callback copies converted f32 PCM into a bounded queue and
+    /// never blocks. Dropping VoiceCapture stops the input stream immediately.
+    #[cfg(feature = "audio")]
+    pub fn start_voice_capture(&self) -> Result<VoiceCapture> {
+        use cpal::{
+            SampleFormat as F,
+            traits::{DeviceTrait, HostTrait, StreamTrait},
+        };
+
+        #[cfg(target_os = "ios")]
+        horizon_ios::prepare_voice_audio_session().map_err(anyhow::Error::msg)?;
+
+        let host = cpal::default_host();
+        let device = host
+            .default_input_device()
+            .or_else(|| {
+                host.input_devices()
+                    .ok()
+                    .and_then(|mut devices| devices.next())
+            })
+            .ok_or_else(|| anyhow::anyhow!("no microphone input device is available"))?;
+        let supported = device.default_input_config()?;
+        let sample_rate = supported.sample_rate().0;
+        let channels = supported.channels();
+        if !(1..=2).contains(&channels) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!("voice chat supports mono or stereo microphone input; device exposes {channels} channels"),
+            ).into());
+        }
+
+        let (sender, receiver) = std::sync::mpsc::sync_channel(16);
+        let config = supported.config();
+        let stream = match supported.sample_format() {
+            F::F32 => build_input_stream::<f32>(&device, &config, sender),
+            F::F64 => build_input_stream::<f64>(&device, &config, sender),
+            F::I8 => build_input_stream::<i8>(&device, &config, sender),
+            F::I16 => build_input_stream::<i16>(&device, &config, sender),
+            F::I32 => build_input_stream::<i32>(&device, &config, sender),
+            F::I64 => build_input_stream::<i64>(&device, &config, sender),
+            F::U8 => build_input_stream::<u8>(&device, &config, sender),
+            F::U16 => build_input_stream::<u16>(&device, &config, sender),
+            F::U32 => build_input_stream::<u32>(&device, &config, sender),
+            F::U64 => build_input_stream::<u64>(&device, &config, sender),
+            F::I24 => build_input_stream::<cpal::I24>(&device, &config, sender),
+            other => Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                format!("unsupported microphone sample format: {other}"),
+            )
+            .into()),
+        }?;
+        stream.play()?;
+        log::info!(
+            "Horizon: voice microphone opened ({} Hz, {} channel(s), {})",
+            sample_rate,
+            channels,
+            supported.sample_format()
+        );
+        Ok(VoiceCapture {
+            _stream: stream,
+            receiver,
+            sample_rate,
+            channels: channels as u8,
+        })
+    }
+
     fn bound(&mut self) -> Bound<'_, MixerBackend> {
         Bound {
             engine: &mut self.engine,
             backend: &mut self.backend,
         }
     }
+    /// Append decoded 48 kHz voice PCM to a source's bounded playout queue.
+    /// Mono frames contain 960 samples; stereo frames contain 1,920 interleaved samples.
+    pub fn push_voice_pcm(&mut self, source_id: [u8; 16], samples: &[f32], channels: u8) -> bool {
+        let channels = usize::from(channels);
+        if !(channels == 1 || channels == 2)
+            || samples.is_empty()
+            || samples.len() % channels != 0
+            || samples.iter().any(|sample| !sample.is_finite())
+        {
+            return false;
+        }
+        let Ok(mut mixer) = self.backend.mixer.lock() else {
+            return false;
+        };
+        let voice = mixer
+            .voice_channels
+            .entry(source_id)
+            .or_insert_with(|| VoicePlayback {
+                samples: VecDeque::new(),
+                channels,
+                phase: 0.0,
+                at: None,
+                gain: 1.0,
+                max_distance: None,
+            });
+        if voice.channels != channels {
+            voice.samples.clear();
+            voice.phase = 0.0;
+            voice.channels = channels;
+        }
+        const MAX_QUEUED_FRAMES: usize = 48_000; // one second per source
+        let incoming_frames = samples.len() / channels;
+        if incoming_frames >= MAX_QUEUED_FRAMES {
+            voice.samples.clear();
+            voice.samples.extend(
+                samples[samples.len() - MAX_QUEUED_FRAMES * channels..]
+                    .iter()
+                    .copied(),
+            );
+            voice.phase = 0.0;
+            return true;
+        }
+        let current_frames = voice.samples.len() / channels;
+        let excess = current_frames + incoming_frames;
+        if excess > MAX_QUEUED_FRAMES {
+            let drop_frames = excess - MAX_QUEUED_FRAMES;
+            for _ in 0..drop_frames * channels {
+                voice.samples.pop_front();
+            }
+            voice.phase = (voice.phase - drop_frames as f64).max(0.0);
+        }
+        voice.samples.extend(samples.iter().copied());
+        true
+    }
+
+    /// Update a decoded voice source's position and spatial attenuation.
+    pub fn set_voice_source(
+        &mut self,
+        source_id: [u8; 16],
+        position: Option<[f32; 3]>,
+        gain: f32,
+        max_distance: Option<f32>,
+    ) {
+        if let Ok(mut mixer) = self.backend.mixer.lock() {
+            let voice = mixer
+                .voice_channels
+                .entry(source_id)
+                .or_insert_with(|| VoicePlayback {
+                    samples: VecDeque::new(),
+                    channels: 1,
+                    phase: 0.0,
+                    at: None,
+                    gain: 1.0,
+                    max_distance: None,
+                });
+            voice.at = position;
+            voice.gain = if gain.is_finite() { gain.max(0.0) } else { 0.0 };
+            voice.max_distance =
+                max_distance.filter(|distance| distance.is_finite() && *distance > 0.0);
+        }
+    }
+
+    /// Stop a voice source immediately (source end, player disconnect or session teardown).
+    pub fn remove_voice_source(&mut self, source_id: [u8; 16]) {
+        if let Ok(mut mixer) = self.backend.mixer.lock() {
+            mixer.voice_channels.remove(&source_id);
+        }
+    }
+
     /// `SoundManager.updateSource`: the camera position and rotation
     /// (`Listener.setTransform` takes its forward and up vectors).
     pub fn set_listener(&mut self, position: [f64; 3], yaw: f32, pitch: f32) {
@@ -986,6 +1298,68 @@ mod tests {
             assert!((frame[1] - sample).abs() < 1e-6, "{frame:?}");
         }
         assert!(data.iter().all(|s| s.abs() <= 1.0));
+    }
+
+    #[test]
+    fn voice_source_mixes_mono_pcm_and_is_removed_when_drained() {
+        let mut mixer = Mixer::default();
+        mixer.voice_channels.insert(
+            [0x11; 16],
+            VoicePlayback {
+                samples: VecDeque::from(vec![0.25, 0.5, 0.75, 1.0]),
+                channels: 1,
+                phase: 0.0,
+                at: None,
+                gain: 1.0,
+                max_distance: None,
+            },
+        );
+        let mut output = [0.0; 8];
+        mix(&mut mixer, &mut output, 2, 48_000);
+        assert_eq!(output, [0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0]);
+        assert!(!mixer.voice_channels.contains_key(&[0x11; 16]));
+    }
+
+    #[test]
+    fn voice_source_is_spatially_attenuated_and_panned() {
+        let mut mixer = Mixer::default();
+        mixer.voice_channels.insert(
+            [0x22; 16],
+            VoicePlayback {
+                samples: VecDeque::from(vec![1.0; 8]),
+                channels: 1,
+                phase: 0.0,
+                at: Some([-8.0, 0.0, 0.0]),
+                gain: 1.0,
+                max_distance: Some(16.0),
+            },
+        );
+        let mut output = [0.0; 4];
+        mix(&mut mixer, &mut output, 2, 48_000);
+        // Halfway to max distance gives 0.5 attenuation; west is on the right.
+        assert!(output[0].abs() < 1e-5);
+        assert!((output[1] - 0.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn voice_source_resamples_48khz_pcm_to_device_rate() {
+        let mut mixer = Mixer::default();
+        mixer.voice_channels.insert(
+            [0x33; 16],
+            VoicePlayback {
+                samples: VecDeque::from((0..96).map(|i| i as f32 / 96.0).collect::<Vec<_>>()),
+                channels: 1,
+                phase: 0.0,
+                at: None,
+                gain: 1.0,
+                max_distance: None,
+            },
+        );
+        let mut output = [0.0; 8];
+        mix(&mut mixer, &mut output, 2, 24_000);
+        assert!((output[0] - output[1]).abs() < 1e-6);
+        assert!(output[2] > output[0]);
+        assert!(mixer.voice_channels[&[0x33; 16]].samples.len() < 96);
     }
 
     #[test]

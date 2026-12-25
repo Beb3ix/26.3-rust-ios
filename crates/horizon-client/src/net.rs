@@ -40,6 +40,8 @@ pub enum Event {
     Status(String),
     /// The server's `minecraft:brand` custom payload.
     Brand(String),
+    /// A Plasmo Voice control-channel payload (raw bytes, in TCP order).
+    VoicePayload(Vec<u8>),
     /// The server runs mods' quiet commands (`horizon_protocol::quiet`).
     QuietCommands,
     /// Configuration finished: the play state begins with these registries.
@@ -200,6 +202,15 @@ impl Session {
     /// Everything received since the last poll.
     pub fn poll(&self) -> Vec<Event> {
         self.events.try_iter().collect()
+    }
+    /// Send a Minecraft custom payload on the active play connection.
+    /// Used by protocol extensions such as Plasmo Voice; the payload is copied
+    /// into the normal Minecraft connection and remains ordered with game packets.
+    pub fn send_custom_payload(&self, channel: &str, data: Vec<u8>) {
+        self.send(play::Serverbound::CustomPayload(cfg::CustomPayload {
+            channel: channel.to_owned(),
+            data,
+        }));
     }
     /// Send a play packet; silently dropped once the connection is gone,
     /// and while the server has the connection back in configuration (a
@@ -589,6 +600,13 @@ fn receive_play(
             play::Clientbound::Disconnect(d) => return Ok(plain(&d.reason, lang)),
             play::Clientbound::CustomPayload(p) if p.channel == "minecraft:brand" => {
                 receive_brand(&p, send);
+            }
+            play::Clientbound::CustomPayload(p)
+                if p.channel == horizon_voice_protocol::CONTROL_CHANNEL =>
+            {
+                if send.send(Event::VoicePayload(p.data)).is_err() {
+                    return Ok("Disconnected".into());
+                }
             }
             other => {
                 if send.send(Event::Packet(Box::new(other))).is_err() {

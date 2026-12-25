@@ -110,6 +110,36 @@ impl Game<'_> {
             return;
         }
         let playing = !self.touch_paused();
+        // Keep voice controls outside the movement pad: tapping the Voice tile
+        // must never move, jump, interact with or open the player's inventory.
+        if playing && touch.phase == TouchPhase::Started {
+            if voice_button_rect(batch.width).contains(at) {
+                self.voice_panel_open = !self.voice_panel_open;
+                self.pad.menu_ignored = Some(touch.id);
+                return;
+            }
+            if self.voice_panel_open {
+                if voice_toggle_rect(batch.width).contains(at) {
+                    self.pad.menu_ignored = Some(touch.id);
+                    let enabled = !self.voice_mic_enabled;
+                    match self.set_voice_microphone_enabled(enabled) {
+                        Ok(()) => self.voice_mic_enabled = enabled,
+                        Err(error) => {
+                            self.voice_mic_enabled = false;
+                            self.error = Some(format!("Plasmo Voice: {error}"));
+                        }
+                    }
+                    return;
+                }
+                // Taps elsewhere in the panel are consumed; a tap outside closes it
+                // without leaking through to the in-world controls.
+                self.pad.menu_ignored = Some(touch.id);
+                if !voice_panel_rect(batch.width).contains(at) {
+                    self.voice_panel_open = false;
+                }
+                return;
+            }
+        }
         let controls = &mut self.pad.touch;
         if controls.owns(touch.id) || (touch.phase == TouchPhase::Started && playing) {
             controls.layout = layout;
@@ -518,7 +548,76 @@ impl Game<'_> {
             Rect::new(kx, ky, knob, knob),
             rgba(160, 160, 160, if active { 200 } else { 120 }),
         );
+
+        // A dedicated, always-visible Voice entry point on the in-game HUD.
+        let voice_button = voice_button_rect(batch.width);
+        tile(batch, atlas, voice_button, self.voice_panel_open);
+        let voice_label = "VOICE";
+        let voice_width = HudBatch::text_width(atlas, voice_label);
+        batch.text(
+            atlas,
+            voice_label,
+            voice_button.x + (voice_button.w - voice_width) / 2.0,
+            voice_button.y + (voice_button.h - 8.0) / 2.0,
+            white(),
+            true,
+        );
+
+        if self.voice_panel_open {
+            let panel = voice_panel_rect(batch.width);
+            rounded(batch, atlas, panel, rgba(18, 22, 28, 232));
+            batch.text(
+                atlas,
+                "ГОЛОСОВОЙ ЧАТ",
+                panel.x + 10.0,
+                panel.y + 9.0,
+                white(),
+                true,
+            );
+            let connected = self
+                .remote
+                .as_ref()
+                .is_some_and(|remote| remote.voice_udp.is_some() && remote.voice_aes_key.is_some());
+            let status = if connected {
+                "Plasmo Voice: подключён"
+            } else if self.remote.is_some() {
+                "Ожидание Plasmo Voice"
+            } else {
+                "Нет подключения к серверу"
+            };
+            batch.text(atlas, status, panel.x + 10.0, panel.y + 25.0, white(), true);
+
+            let toggle = voice_toggle_rect(batch.width);
+            tile(batch, atlas, toggle, self.voice_mic_enabled);
+            let toggle_label = if self.voice_mic_enabled {
+                "МИКРОФОН: ВКЛ"
+            } else {
+                "МИКРОФОН: ВЫКЛ"
+            };
+            let toggle_width = HudBatch::text_width(atlas, toggle_label);
+            batch.text(
+                atlas,
+                toggle_label,
+                toggle.x + (toggle.w - toggle_width) / 2.0,
+                toggle.y + (toggle.h - 8.0) / 2.0,
+                white(),
+                true,
+            );
+        }
     }
+}
+
+fn voice_button_rect(width: f32) -> Rect {
+    Rect::new((width - 116.0).max(8.0), 12.0, 80.0, 28.0)
+}
+
+fn voice_panel_rect(width: f32) -> Rect {
+    Rect::new((width - 236.0).max(8.0), 48.0, 200.0, 112.0)
+}
+
+fn voice_toggle_rect(width: f32) -> Rect {
+    let panel = voice_panel_rect(width);
+    Rect::new(panel.x + 10.0, panel.y + 46.0, panel.w - 20.0, 28.0)
 }
 
 const WHITE: u32 = 0xe6ff_ffff;

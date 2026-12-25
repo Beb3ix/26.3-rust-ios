@@ -44,7 +44,12 @@ use horizon_world::{
 };
 use std::{
     collections::{HashMap, VecDeque},
-    sync::Arc,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, TryRecvError},
+    },
+    thread::{self, JoinHandle},
     time::{Duration, Instant},
 };
 use winit::{event::MouseButton, keyboard::KeyCode};
@@ -71,6 +76,57 @@ impl ChunkGenerator for NoTerrain {
     }
     fn finish(&self, _: Proto) -> Chunk {
         Chunk::empty(0, 0)
+    }
+}
+
+/// Resolve a Plasmo Voice source to a world-space position for the spatial mixer.
+fn voice_source_position(
+    remote: &Remote,
+    source: &horizon_voice_protocol::VoiceSourceInfo,
+    listener: Option<[f64; 3]>,
+) -> Option<[f32; 3]> {
+    let player_position = |uuid: [u8; 16]| {
+        let profile = u128::from_be_bytes(uuid);
+        let entity_id = remote
+            .level_players
+            .iter()
+            .find_map(|(entity_id, candidate)| (*candidate == profile).then_some(*entity_id))?;
+        remote
+            .entities
+            .get(&entity_id)
+            .map(|entity| entity.position)
+    };
+    let to_f32 = |position: [f64; 3]| [position[0] as f32, position[1] as f32, position[2] as f32];
+    match &source.extra {
+        horizon_voice_protocol::VoiceSourceExtra::Player(player) => {
+            player_position(player.uuid).map(to_f32)
+        }
+        horizon_voice_protocol::VoiceSourceExtra::Entity { entity_id } => remote
+            .entities
+            .get(entity_id)
+            .map(|entity| to_f32(entity.position)),
+        horizon_voice_protocol::VoiceSourceExtra::Static { position, .. } => {
+            Some([position[0] as f32, position[1] as f32, position[2] as f32])
+        }
+        horizon_voice_protocol::VoiceSourceExtra::Direct {
+            sender,
+            relative_position,
+            camera_relative,
+        } => {
+            let base = if *camera_relative {
+                listener
+            } else {
+                sender
+                    .as_ref()
+                    .and_then(|profile| player_position(profile.uuid))
+            }?;
+            let offset = relative_position.unwrap_or([0.0; 3]);
+            Some([
+                (base[0] + offset[0]) as f32,
+                (base[1] + offset[1]) as f32,
+                (base[2] + offset[2]) as f32,
+            ])
+        }
     }
 }
 
@@ -106,11 +162,137 @@ enum Received {
     Chunk(Arc<ChunkFormat>),
 }
 
+/// Dedicated non-blocking-to-the-game-loop receive worker for encrypted voice UDP.
+struct VoiceUdpWorker {
+    stop: Arc<AtomicBool>,
+    packets: Receiver<horizon_voice_protocol::Datagram>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl VoiceUdpWorker {
+    fn spawn(udp: &horizon_voice_protocol::UdpTransport, key: Vec<u8>) -> std::io::Result<Self> {
+        let socket = udp.try_clone_with_timeout(Duration::from_millis(100))?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let thread_stop = stop.clone();
+        let (sender, packets) = mpsc::sync_channel(128);
+        let thread = thread::Builder::new()
+            .name("horizon-voice-udp".into())
+            .spawn(move || {
+                let mut last_ping = Instant::now() - Duration::from_secs(2);
+                let mut last_server_packet = Instant::now();
+                let mut connected = false;
+                while !thread_stop.load(Ordering::Acquire) {
+                    // A quiet voice channel still receives server keepalives. If those stop,
+                    // resume the initial ping handshake instead of remaining permanently
+                    // marked connected after a stale UDP path.
+                    if connected && last_server_packet.elapsed() >= Duration::from_secs(10) {
+                        connected = false;
+                        log::debug!(
+                            "Horizon: Plasmo Voice UDP keepalive timed out; retrying handshake"
+                        );
+                    }
+                    if !connected && last_ping.elapsed() >= Duration::from_secs(1) {
+                        if let Err(error) = socket.send_ping(true) {
+                            log::debug!("Horizon: Plasmo Voice UDP ping failed: {error}");
+                        }
+                        last_ping = Instant::now();
+                    }
+                    match socket.recv_encrypted_datagram(&key) {
+                        Ok(packet) => {
+                            last_server_packet = Instant::now();
+                            if matches!(
+                                &packet.packet,
+                                horizon_voice_protocol::VoicePacket::Ping { .. }
+                            ) {
+                                connected = true;
+                                if let Err(error) = socket.send_ping(false) {
+                                    log::debug!(
+                                        "Horizon: Plasmo Voice UDP ping reply failed: {error}"
+                                    );
+                                }
+                            } else {
+                                match sender.try_send(packet) {
+                                    Ok(()) => {}
+                                    Err(mpsc::TrySendError::Full(_)) => {
+                                        // Drop the newest packet rather than let voice
+                                        // traffic consume unbounded memory or stall the socket.
+                                    }
+                                    Err(mpsc::TrySendError::Disconnected(_)) => break,
+                                }
+                            }
+                        }
+                        Err(horizon_voice_protocol::TransportError::Io(error))
+                            if matches!(
+                                error.kind(),
+                                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+                            ) => {}
+                        Err(error) => {
+                            log::debug!(
+                                "Horizon: discarded invalid Plasmo Voice UDP packet: {error}"
+                            );
+                        }
+                    }
+                }
+            })?;
+        Ok(Self {
+            stop,
+            packets,
+            thread: Some(thread),
+        })
+    }
+
+    fn drain(&self, limit: usize) -> Vec<horizon_voice_protocol::Datagram> {
+        let mut drained = Vec::new();
+        for _ in 0..limit {
+            match self.packets.try_recv() {
+                Ok(packet) => drained.push(packet),
+                Err(TryRecvError::Empty | TryRecvError::Disconnected) => break,
+            }
+        }
+        drained
+    }
+}
+
+impl Drop for VoiceUdpWorker {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
 pub(super) struct Remote {
     pub session: Session,
     pub brand: String,
     /// The server announced it runs mods' quiet commands.
     pub quiet_commands: bool,
+    /// Native UDP socket announced by the Plasmo Voice control channel.
+    /// Dropping the remote session closes the socket on disconnect.
+    pub(super) voice_udp: Option<horizon_voice_protocol::UdpTransport>,
+    /// Ephemeral RSA-2048 key pair used to decrypt Plasmo Voice's negotiated config key.
+    pub(super) voice_rsa: Option<horizon_protocol::rsa::RsaPrivateKey>,
+    /// Decrypted AES key negotiated over the Plasmo Voice TCP control channel.
+    pub(super) voice_aes_key: Option<Vec<u8>>,
+    /// UDP connection secret announced by the server.
+    voice_secret: Option<[u8; 16]>,
+    voice_tx_sequence: i64,
+    voice_active_activation: Option<[u8; 16]>,
+    voice_active_distance: i16,
+    voice_active_stereo: bool,
+    #[cfg(feature = "audio")]
+    voice_capture: Option<horizon_client::audio::VoiceCapture>,
+    #[cfg(feature = "audio")]
+    voice_capture_encoder: Option<horizon_voice_audio::VoiceCaptureEncoder>,
+    /// Receives decrypted UDP packets off the render/game thread.
+    voice_udp_worker: Option<VoiceUdpWorker>,
+    voice_players: HashMap<[u8; 16], horizon_voice_protocol::VoicePlayerInfo>,
+    voice_sources: HashMap<[u8; 16], horizon_voice_protocol::VoiceSourceInfo>,
+    voice_source_lines: HashMap<[u8; 16], horizon_voice_protocol::VoiceSourceLine>,
+    voice_activations: HashMap<[u8; 16], horizon_voice_protocol::VoiceActivation>,
+    voice_jitter: HashMap<[u8; 16], horizon_voice_audio::JitterBuffer>,
+    voice_decoders: HashMap<[u8; 16], horizon_voice_audio::VoiceDecoder>,
+    voice_source_ends: HashMap<[u8; 16], i64>,
     pub(super) builtin: Arc<Builtin>,
     lang: Arc<Language>,
     pub(super) registries: Arc<Dynamic>,
@@ -453,6 +635,26 @@ impl Game<'_> {
             session,
             brand: "unknown".into(),
             quiet_commands: false,
+            voice_udp: None,
+            voice_rsa: None,
+            voice_aes_key: None,
+            voice_secret: None,
+            voice_tx_sequence: 0,
+            voice_active_activation: None,
+            voice_active_distance: 0,
+            voice_active_stereo: false,
+            #[cfg(feature = "audio")]
+            voice_capture: None,
+            #[cfg(feature = "audio")]
+            voice_capture_encoder: None,
+            voice_udp_worker: None,
+            voice_players: HashMap::new(),
+            voice_sources: HashMap::new(),
+            voice_source_lines: HashMap::new(),
+            voice_activations: HashMap::new(),
+            voice_jitter: HashMap::new(),
+            voice_decoders: HashMap::new(),
+            voice_source_ends: HashMap::new(),
             builtin: Arc::new(builtin),
             lang,
             registries: Arc::new(Dynamic::default()),
@@ -549,6 +751,11 @@ impl Game<'_> {
         self.clear_waypoints();
         self.boss_overlay.reset();
         if let Some(mut r) = self.remote.take() {
+            // Stop every mixer source before the UDP worker and decoder state drop.
+            for source_id in r.voice_sources.keys().copied().collect::<Vec<_>>() {
+                self.audio.remove_voice_source(source_id);
+            }
+            r.voice_udp_worker.take();
             r.session.disconnect();
         }
         self.server_packs_disconnect();
@@ -803,13 +1010,195 @@ impl Game<'_> {
         Ok(())
     }
 
+    /// Explicitly enable or disable microphone transmission.
+    /// This does not auto-enable on server join: the caller must request it.
+    #[cfg(feature = "audio")]
+    pub fn set_voice_microphone_enabled(&mut self, enabled: bool) -> Result<()> {
+        let Some(remote) = self.remote.as_mut() else {
+            return Err(std::io::Error::other("not connected to a Minecraft server").into());
+        };
+        if !enabled {
+            remote.voice_capture = None;
+            remote.voice_capture_encoder = None;
+            if remote.voice_secret.is_some() {
+                remote.session.send_custom_payload(
+                    horizon_voice_protocol::CONTROL_CHANNEL,
+                    horizon_voice_protocol::ControlPacket::encode_player_state(false, true),
+                );
+            }
+            return Ok(());
+        }
+
+        if remote.voice_capture.is_some() {
+            return Ok(());
+        }
+        if remote.voice_udp.is_none() || remote.voice_aes_key.is_none() {
+            return Err(std::io::Error::other("Plasmo Voice handshake is not ready yet").into());
+        }
+        if remote.voice_active_activation.is_none() {
+            return Err(std::io::Error::other(
+                "Plasmo Voice server did not advertise an activation mode",
+            )
+            .into());
+        }
+        let capture = self.audio.start_voice_capture()?;
+        let output_channels = if remote.voice_active_stereo && capture.channels() == 2 {
+            2
+        } else {
+            1
+        };
+        let encoder = horizon_voice_audio::VoiceCaptureEncoder::new_with_channels(
+            capture.sample_rate(),
+            capture.channels(),
+            output_channels,
+        )
+        .map_err(|error| {
+            std::io::Error::other(format!(
+                "cannot initialize Opus microphone encoder: {error}"
+            ))
+        })?;
+        remote.voice_active_stereo = output_channels == 2;
+        remote.voice_capture = Some(capture);
+        remote.voice_capture_encoder = Some(encoder);
+        remote.voice_tx_sequence = 0;
+        remote.session.send_custom_payload(
+            horizon_voice_protocol::CONTROL_CHANNEL,
+            horizon_voice_protocol::ControlPacket::encode_player_state(false, false),
+        );
+        log::info!("Horizon: Plasmo Voice microphone enabled");
+        Ok(())
+    }
+
+    #[cfg(not(feature = "audio"))]
+    pub fn set_voice_microphone_enabled(&mut self, _enabled: bool) -> Result<()> {
+        Err(
+            std::io::Error::other("this Horizon build was compiled without audio input support")
+                .into(),
+        )
+    }
+
+    /// Convert captured device chunks into Opus frames and send encrypted PlayerAudio packets.
+    #[cfg(feature = "audio")]
+    fn poll_voice_capture(&mut self) {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let Some(remote) = self.remote.as_mut() else {
+            return;
+        };
+        let (Some(capture), Some(encoder)) = (
+            remote.voice_capture.as_ref(),
+            remote.voice_capture_encoder.as_mut(),
+        ) else {
+            return;
+        };
+        let chunks = capture.drain(16);
+        let Some(secret) = remote.voice_secret else {
+            return;
+        };
+        let Some(activation_id) = remote.voice_active_activation else {
+            return;
+        };
+        let Some(key) = remote.voice_aes_key.clone() else {
+            return;
+        };
+        let Some(udp) = remote.voice_udp.as_ref() else {
+            return;
+        };
+
+        for chunk in chunks {
+            let encoded_frames = match encoder.encode_ready_frames(&chunk) {
+                Ok(frames) => frames,
+                Err(error) => {
+                    log::warn!("Horizon: microphone Opus encoding failed: {error}");
+                    continue;
+                }
+            };
+            for data in encoded_frames {
+                let sequence = remote.voice_tx_sequence;
+                remote.voice_tx_sequence = remote.voice_tx_sequence.saturating_add(1);
+                let timestamp_ms = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|duration| duration.as_millis().min(i64::MAX as u128) as i64)
+                    .unwrap_or_default();
+                let datagram = horizon_voice_protocol::Datagram {
+                    header: horizon_voice_protocol::Header {
+                        kind: horizon_voice_protocol::PacketKind::PlayerAudio,
+                        secret,
+                        timestamp_ms,
+                    },
+                    packet: horizon_voice_protocol::VoicePacket::PlayerAudio {
+                        frame: horizon_voice_protocol::AudioFrame { sequence, data },
+                        activation_id,
+                        distance: remote.voice_active_distance,
+                        stereo: remote.voice_active_stereo,
+                    },
+                };
+                if let Err(error) = udp.send_encrypted_datagram(&datagram, &key) {
+                    log::warn!("Horizon: failed to send Plasmo Voice microphone frame: {error}");
+                    break;
+                }
+            }
+        }
+    }
+
     /// Process what the network thread received (once per frame, like the
     /// client's packet processor), in order. Chunk packets get
     /// `CHUNK_PACKETS_PER_FRAME`: once a frame has spent it, the events from
     /// the next chunk packet on wait for the next frame, unless they have
     /// already waited `BACKLOG_LIMIT`. A chunk packet still decoding holds
     /// back what follows it.
+    fn poll_voice_udp(&mut self) {
+        let packets = self
+            .remote
+            .as_ref()
+            .map_or_else(Vec::new, Remote::drain_voice_udp);
+        let Some(remote) = self.remote.as_mut() else {
+            return;
+        };
+        for datagram in packets {
+            match datagram.packet {
+                horizon_voice_protocol::VoicePacket::Ping { .. } => {
+                    // The UDP worker consumes and replies to pings before forwarding packets.
+                }
+                horizon_voice_protocol::VoicePacket::SelfAudioInfo {
+                    source_id: _,
+                    sequence,
+                    data: _,
+                    distance,
+                } => {
+                    remote.voice_tx_sequence = sequence.saturating_add(1);
+                    remote.voice_active_distance = distance;
+                }
+                horizon_voice_protocol::VoicePacket::SourceAudio {
+                    frame,
+                    source_id,
+                    source_state: _,
+                    distance,
+                } => {
+                    // TCP SourceInfo establishes the source's decoder parameters.
+                    // Ignore UDP frames until that control metadata has arrived.
+                    if !remote.voice_sources.contains_key(&source_id) {
+                        continue;
+                    }
+                    // SourceAudio.distance is the server-reported current distance,
+                    // not the source's maximum audible radius. Do not feed it into
+                    // linear attenuation as max_distance (that would mute the source).
+                    let _server_distance = distance;
+                    if let Some(jitter) = remote.voice_jitter.get_mut(&source_id) {
+                        let _ = jitter.insert(frame.sequence, frame.data);
+                    }
+                }
+                horizon_voice_protocol::VoicePacket::PlayerAudio { .. } => {
+                    // PlayerAudio is the client -> server direction. A server
+                    // should not send it back as a remote source packet.
+                    log::debug!("Horizon: ignored serverbound-direction Plasmo Voice UDP packet");
+                }
+            }
+        }
+    }
+
     pub(super) fn poll_remote(&mut self) -> Result<()> {
+        self.poll_voice_udp();
         let Some(r) = self.remote.as_mut() else {
             return Ok(());
         };
@@ -881,6 +1270,12 @@ impl Game<'_> {
                     self.close_dialogs();
                     if let Some(r) = self.remote.as_mut() {
                         r.joined = true;
+                        // Paper's Plasmo Voice plugin only requests PlayerInfo after
+                        // the client announces the plugin channel on the play connection.
+                        r.session.send_custom_payload(
+                            "minecraft:register",
+                            horizon_voice_protocol::CONTROL_CHANNEL.as_bytes().to_vec(),
+                        );
                         r.profile = uuid;
                         r.profile_name = name.clone();
                         // LevelLoadingScreen's line: no player name.
@@ -895,6 +1290,304 @@ impl Game<'_> {
                         remote.brand = brand;
                     }
                 }
+                Event::VoicePayload(payload) => {
+                    let Some(remote) = self.remote.as_mut() else {
+                        continue;
+                    };
+                    match horizon_voice_protocol::ControlPacket::decode_clientbound(&payload) {
+                        Ok(horizon_voice_protocol::ControlPacket::Connection {
+                            secret,
+                            host,
+                            port,
+                        }) => {
+                            remote.voice_secret = Some(secret);
+                            let host = if host == "0.0.0.0" {
+                                horizon_protocol::servers::parse_address(&remote.session.address)
+                                    .map(|(host, _)| host)
+                                    .unwrap_or_default()
+                            } else {
+                                host
+                            };
+                            match horizon_voice_protocol::UdpTransport::connect(
+                                &host,
+                                port as u16,
+                                secret,
+                                Duration::from_secs(2),
+                            ) {
+                                Ok(udp) => {
+                                    log::info!(
+                                        "Horizon: Plasmo Voice UDP endpoint connected ({host}:{port})"
+                                    );
+                                    remote.voice_udp = Some(udp);
+                                    remote.start_voice_udp_worker();
+                                }
+                                Err(error) => {
+                                    remote.voice_udp = None;
+                                    log::warn!(
+                                        "Horizon: Plasmo Voice UDP connection failed: {error}"
+                                    );
+                                }
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::PlayerInfoRequest) => {
+                            // Plasmo Voice 2.2.1 requires the client's X.509 RSA-2048 public key
+                            // in PlayerInfo before it will send the configuration packet.
+                            let key = match horizon_protocol::rsa::RsaPrivateKey::generate(2048) {
+                                Ok(key) => key,
+                                Err(error) => {
+                                    log::error!(
+                                        "Horizon: failed to generate Plasmo Voice RSA key: {error}"
+                                    );
+                                    continue;
+                                }
+                            };
+                            let public_key = key.public_der();
+                            match horizon_voice_protocol::ControlPacket::encode_player_info(
+                                false,
+                                false,
+                                horizon_core::VANILLA_VERSION,
+                                "2.2.1",
+                                &public_key,
+                            ) {
+                                Ok(response) => {
+                                    remote.session.send_custom_payload(
+                                        horizon_voice_protocol::CONTROL_CHANNEL,
+                                        response,
+                                    );
+                                    remote.voice_rsa = Some(key);
+                                    log::info!("Horizon: sent Plasmo Voice player info (RSA-2048)");
+                                }
+                                Err(error) => {
+                                    log::error!(
+                                        "Horizon: failed to encode Plasmo Voice player info: {error}"
+                                    );
+                                }
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::ConfigEnvelope {
+                            server_id,
+                            sample_rate,
+                            mtu_size,
+                            codec_info,
+                            encryption,
+                            activations,
+                            ..
+                        }) => {
+                            remote.voice_activations = activations
+                                .into_iter()
+                                .map(|activation| (activation.id(), activation))
+                                .collect();
+                            let selected_activation = remote
+                                .voice_activations
+                                .values()
+                                .find(|activation| activation.name == "proximity")
+                                .or_else(|| remote.voice_activations.values().next())
+                                .map(|activation| {
+                                    (
+                                        activation.id(),
+                                        i16::try_from(activation.default_distance).unwrap_or(0),
+                                        activation.stereo_supported,
+                                    )
+                                });
+                            if let Some((id, distance, stereo)) = selected_activation {
+                                remote.voice_active_activation = Some(id);
+                                remote.voice_active_distance = distance;
+                                remote.voice_active_stereo = stereo;
+                            }
+                            let Some(encryption) = encryption else {
+                                log::warn!(
+                                    "Horizon: Plasmo Voice server sent a config without encryption"
+                                );
+                                continue;
+                            };
+                            if encryption.algorithm != "AES/CBC/PKCS5Padding" {
+                                log::warn!(
+                                    "Horizon: unsupported Plasmo Voice encryption algorithm {}",
+                                    encryption.algorithm
+                                );
+                                continue;
+                            }
+                            let Some(key) = remote.voice_rsa.as_ref() else {
+                                log::warn!(
+                                    "Horizon: Plasmo Voice config arrived without an RSA private key"
+                                );
+                                continue;
+                            };
+                            match key.decrypt(&encryption.encrypted_key) {
+                                Ok(aes_key) if matches!(aes_key.len(), 16 | 24 | 32) => {
+                                    log::info!(
+                                        "Horizon: decrypted Plasmo Voice AES key (server {server_id:02x?}, {sample_rate} Hz, MTU {mtu_size}, codec {:?})",
+                                        codec_info.as_ref().map(|codec| codec.name.as_str())
+                                    );
+                                    remote.voice_aes_key = Some(aes_key);
+                                    remote.start_voice_udp_worker();
+                                }
+                                Ok(aes_key) => {
+                                    log::warn!(
+                                        "Horizon: Plasmo Voice AES key has invalid length {}",
+                                        aes_key.len()
+                                    );
+                                    remote.voice_aes_key = None;
+                                }
+                                Err(error) => {
+                                    log::warn!(
+                                        "Horizon: failed to decrypt Plasmo Voice AES key: {error}"
+                                    );
+                                    remote.voice_aes_key = None;
+                                }
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::PlayerList(players)) => {
+                            remote.voice_players = players
+                                .into_iter()
+                                .map(|player| (player.uuid, player))
+                                .collect();
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::PlayerInfoUpdate(player)) => {
+                            remote.voice_players.insert(player.uuid, player);
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::PlayerDisconnect(player_id)) => {
+                            remote.voice_players.remove(&player_id);
+                            let removed = remote
+                                .voice_sources
+                                .iter()
+                                .filter_map(|(source_id, source)| {
+                                    let belongs_to_player = match &source.extra {
+                                        horizon_voice_protocol::VoiceSourceExtra::Player(
+                                            player,
+                                        ) => player.uuid == player_id,
+                                        horizon_voice_protocol::VoiceSourceExtra::Direct {
+                                            sender: Some(player),
+                                            ..
+                                        } => player.uuid == player_id,
+                                        _ => false,
+                                    };
+                                    belongs_to_player.then_some(*source_id)
+                                })
+                                .collect::<Vec<_>>();
+                            for source_id in removed {
+                                remote.voice_sources.remove(&source_id);
+                                remote.voice_jitter.remove(&source_id);
+                                remote.voice_decoders.remove(&source_id);
+                                remote.voice_source_ends.remove(&source_id);
+                                self.audio.remove_voice_source(source_id);
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceInfo(source)) => {
+                            let source_id = source.id;
+                            let channels = if source.stereo { 2 } else { 1 };
+                            remote.voice_sources.insert(source_id, source);
+                            remote.voice_jitter.entry(source_id).or_default();
+                            if !remote.voice_decoders.contains_key(&source_id) {
+                                match horizon_voice_audio::VoiceDecoder::new(channels) {
+                                    Ok(decoder) => {
+                                        remote.voice_decoders.insert(source_id, decoder);
+                                    }
+                                    Err(error) => {
+                                        log::warn!(
+                                            "Horizon: cannot create Plasmo Voice decoder: {error}"
+                                        );
+                                    }
+                                }
+                            }
+                            remote.voice_source_ends.remove(&source_id);
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SelfSourceInfo {
+                            source_info,
+                            activation_id,
+                            sequence,
+                            ..
+                        }) => {
+                            let source_id = source_info.id;
+                            let channels = if source_info.stereo { 2 } else { 1 };
+                            remote.voice_active_activation = Some(activation_id);
+                            remote.voice_tx_sequence = sequence;
+                            remote.voice_active_stereo = source_info.stereo;
+                            remote.voice_sources.insert(source_id, source_info);
+                            remote.voice_jitter.entry(source_id).or_default();
+                            if !remote.voice_decoders.contains_key(&source_id) {
+                                if let Ok(decoder) =
+                                    horizon_voice_audio::VoiceDecoder::new(channels)
+                                {
+                                    remote.voice_decoders.insert(source_id, decoder);
+                                }
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceAudioEnd {
+                            source_id,
+                            sequence,
+                        }) => {
+                            remote.voice_source_ends.insert(source_id, sequence);
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::ActivationRegister(
+                            activation,
+                        )) => {
+                            remote.voice_activations.insert(activation.id(), activation);
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::ActivationUnregister(
+                            activation_id,
+                        )) => {
+                            remote.voice_activations.remove(&activation_id);
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceLineRegister(line)) => {
+                            remote.voice_source_lines.insert(line.id(), line);
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceLineUnregister(
+                            line_id,
+                        )) => {
+                            remote.voice_source_lines.remove(&line_id);
+                            let removed = remote
+                                .voice_sources
+                                .iter()
+                                .filter_map(|(source_id, source)| {
+                                    (source.line_id == line_id).then_some(*source_id)
+                                })
+                                .collect::<Vec<_>>();
+                            for source_id in removed {
+                                remote.voice_sources.remove(&source_id);
+                                remote.voice_jitter.remove(&source_id);
+                                remote.voice_decoders.remove(&source_id);
+                                remote.voice_source_ends.remove(&source_id);
+                                self.audio.remove_voice_source(source_id);
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceLinePlayerAdd {
+                            line_id,
+                            player,
+                        }) => {
+                            if let Some(line) = remote.voice_source_lines.get_mut(&line_id) {
+                                let players = line.players.get_or_insert_with(Vec::new);
+                                if !players.iter().any(|entry| entry.uuid == player.uuid) {
+                                    players.push(player);
+                                }
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceLinePlayerRemove {
+                            line_id,
+                            player_id,
+                        }) => {
+                            if let Some(line) = remote.voice_source_lines.get_mut(&line_id)
+                                && let Some(players) = line.players.as_mut()
+                            {
+                                players.retain(|player| player.uuid != player_id);
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::SourceLinePlayersList {
+                            line_id,
+                            players,
+                        }) => {
+                            if let Some(line) = remote.voice_source_lines.get_mut(&line_id) {
+                                line.players = Some(players);
+                            }
+                        }
+                        Ok(horizon_voice_protocol::ControlPacket::Unknown { id, .. }) => {
+                            log::debug!("Horizon: unhandled Plasmo Voice TCP packet {id}");
+                        }
+                        Err(error) => {
+                            log::warn!("Horizon: invalid Plasmo Voice TCP packet: {error}");
+                        }
+                    }
+                }
                 Event::QuietCommands => {
                     if let Some(remote) = &mut self.remote {
                         remote.quiet_commands = true;
@@ -903,6 +1596,14 @@ impl Game<'_> {
                 Event::Reconfigured(registries) => {
                     self.boss_overlay.reset();
                     self.set_registries(registries);
+                    // A server can restart the play phase during a transfer/reconfiguration.
+                    // Re-announce the channel so Paper can request Plasmo Voice player info again.
+                    if let Some(remote) = self.remote.as_mut() {
+                        remote.session.send_custom_payload(
+                            "minecraft:register",
+                            horizon_voice_protocol::CONTROL_CHANNEL.as_bytes().to_vec(),
+                        );
+                    }
                 }
                 // handleTransfer: "Cannot transfer to server from
                 // singleplayer" (no ServerData), so the world just closes.
@@ -3622,9 +4323,87 @@ impl Game<'_> {
         Ok(())
     }
 
+    /// Decode one 20 ms playout slot per active source and enqueue PCM into the game mixer.
+    fn tick_voice_playback(&mut self) {
+        let listener = self
+            .player
+            .as_ref()
+            .map(|player| [player.position.x, player.position.y, player.position.z]);
+        let mut output = Vec::new();
+        let mut ended = Vec::new();
+
+        if let Some(remote) = self.remote.as_mut() {
+            let source_ids = remote.voice_sources.keys().copied().collect::<Vec<_>>();
+            for source_id in source_ids {
+                let Some(source) = remote.voice_sources.get(&source_id).cloned() else {
+                    continue;
+                };
+                let position = voice_source_position(remote, &source, listener);
+                let gain = remote
+                    .voice_source_lines
+                    .get(&source.line_id)
+                    .map_or(1.0, |line| line.default_volume as f32);
+                // The wire's SourceAudio.distance is instantaneous distance, not
+                // max range. Until the source activation range is negotiated here,
+                // preserve the server's audible range and spatialize without a guessed cutoff.
+                let max_distance = None;
+                let channels = if source.stereo { 2 } else { 1 };
+
+                let playout = remote
+                    .voice_jitter
+                    .get_mut(&source_id)
+                    .map_or(horizon_voice_audio::PlayoutFrame::Waiting, |jitter| {
+                        jitter.pop_next()
+                    });
+                let pcm = match playout {
+                    horizon_voice_audio::PlayoutFrame::Waiting => None,
+                    horizon_voice_audio::PlayoutFrame::Packet(encoded) => remote
+                        .voice_decoders
+                        .get_mut(&source_id)
+                        .and_then(|decoder| decoder.decode_20ms(Some(&encoded)).ok()),
+                    horizon_voice_audio::PlayoutFrame::Lost => remote
+                        .voice_decoders
+                        .get_mut(&source_id)
+                        .and_then(|decoder| decoder.decode_20ms(None).ok()),
+                };
+                output.push((source_id, position, gain, max_distance, channels, pcm));
+
+                let finished = remote.voice_source_ends.get(&source_id).is_some_and(|end| {
+                    remote.voice_jitter.get(&source_id).is_none_or(|jitter| {
+                        jitter.is_empty() && jitter.next_sequence().is_none_or(|next| next > *end)
+                    })
+                });
+                if finished {
+                    ended.push(source_id);
+                }
+            }
+
+            for source_id in &ended {
+                remote.voice_sources.remove(source_id);
+                remote.voice_jitter.remove(source_id);
+                remote.voice_decoders.remove(source_id);
+                remote.voice_source_ends.remove(source_id);
+            }
+        }
+
+        for (source_id, position, gain, max_distance, channels, pcm) in output {
+            self.audio
+                .set_voice_source(source_id, position, gain, max_distance);
+            if let Some(pcm) = pcm {
+                let _ = self.audio.push_voice_pcm(source_id, &pcm, channels);
+            }
+        }
+        for source_id in ended {
+            self.audio.remove_voice_source(source_id);
+        }
+    }
+
     /// One client tick while connected (Minecraft.tick with a ClientLevel).
     pub(super) fn tick_remote(&mut self) -> Result<()> {
         self.tick_remote_level()?;
+        #[cfg(feature = "audio")]
+        self.poll_voice_capture();
+        self.tick_voice_playback();
         // Client mods tick on any server, single player's own included.
         self.tick_mods();
         self.native_tick();
@@ -6497,6 +7276,32 @@ impl horizon_client::interaction_input::InteractionWorld for RemoteInputWorld<'_
 }
 
 impl Remote {
+    /// Start encrypted UDP reception as soon as both the server socket and AES key exist.
+    fn start_voice_udp_worker(&mut self) {
+        if self.voice_udp_worker.is_some() {
+            return;
+        }
+        let (Some(udp), Some(key)) = (self.voice_udp.as_ref(), self.voice_aes_key.clone()) else {
+            return;
+        };
+        match VoiceUdpWorker::spawn(udp, key) {
+            Ok(worker) => {
+                self.voice_udp_worker = Some(worker);
+                log::info!("Horizon: Plasmo Voice encrypted UDP receiver started");
+            }
+            Err(error) => {
+                log::warn!("Horizon: could not start Plasmo Voice UDP receiver: {error}");
+            }
+        }
+    }
+
+    /// Take a bounded batch of packets accumulated by the network worker.
+    fn drain_voice_udp(&self) -> Vec<horizon_voice_protocol::Datagram> {
+        self.voice_udp_worker
+            .as_ref()
+            .map_or_else(Vec::new, |worker| worker.drain(128))
+    }
+
     /// Players in the server's player list, this one included.
     pub(super) fn player_count(&self) -> usize {
         self.players.len()

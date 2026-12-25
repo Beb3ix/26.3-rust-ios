@@ -1,0 +1,49 @@
+name: Plasmo Voice protocol
+
+on:
+  push:
+    branches:
+      - feat/plasmo-voice-native-port
+  pull_request:
+    paths:
+      - "crates/horizon-voice-protocol/**"
+      - "crates/horizon-voice-audio/**"
+      - "crates/horizon-client/src/net.rs"
+      - "crates/horizon-client/src/game/remote.rs"
+      - "crates/horizon-client/src/audio.rs"
+      - "crates/horizon-client/Cargo.toml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/plasmo-voice-protocol.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plasmo-voice-protocol-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  protocol:
+    name: Test Plasmo Voice protocol
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux audio build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libudev-dev
+      - uses: Swatinem/rust-cache@v2
+      - name: Test Opus framing and jitter buffer
+        run: cargo test --locked -p horizon-voice-audio
+      - name: Test protocol crate
+        run: cargo test --locked -p horizon-voice-protocol
+      - name: Check voice audio crate
+        run: cargo check --locked -p horizon-voice-audio
+      - name: Check protocol crate
+        run: cargo check --locked -p horizon-voice-protocol
+      - name: Test Horizon voice mixer
+        run: cargo test --locked -p horizon-client --lib audio::tests::voice_source
+      - name: Check Horizon client integration
+        run: cargo check --locked -p horizon-client

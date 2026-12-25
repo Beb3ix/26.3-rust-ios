@@ -51,4 +51,4 @@ jobs:
         with:
           targets: aarch64-apple-ios
       - name: Check iOS client compilation
-        run: cargo check -p horizon-client --target aarch64-apple-ios --no-default-features
+        run: cargo check -p horizon-client --target aarch64-apple-ios --no-default-features --features audio

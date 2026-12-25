@@ -1545,6 +1545,10 @@ struct Game<'a> {
     /// Minecraft.pause: a single-player screen that pauses the game is open.
     pause: bool,
     debug: bool,
+    /// Whether the in-game Plasmo Voice quick-settings panel is open.
+    voice_panel_open: bool,
+    /// Microphone transmission is opt-in and disabled on every fresh session.
+    voice_mic_enabled: bool,
     screen: Screen,
     window: Option<Arc<Window>>,
     renderer: Option<Renderer>,
@@ -12845,7 +12849,11 @@ impl ApplicationHandler for Game<'_> {
         }
         self.window = Some(window);
         #[cfg(target_os = "ios")]
-        horizon_ios::force_game_landscape(self.window.as_ref().and_then(|window| ui_view_controller(window)));
+        horizon_ios::force_game_landscape(
+            self.window
+                .as_ref()
+                .and_then(|window| ui_view_controller(window)),
+        );
         self.apply_settings();
         self.previous = Instant::now();
     }
@@ -12858,7 +12866,11 @@ impl ApplicationHandler for Game<'_> {
         // on the first resize (and subsequent scene resizes), when the scene is attached.
         #[cfg(target_os = "ios")]
         if matches!(&event, WindowEvent::Resized(_)) {
-            horizon_ios::force_game_landscape(self.window.as_ref().and_then(|window| ui_view_controller(window)));
+            horizon_ios::force_game_landscape(
+                self.window
+                    .as_ref()
+                    .and_then(|window| ui_view_controller(window)),
+            );
         }
         #[cfg(target_os = "ios")]
         if let WindowEvent::KeyboardInput { event, .. } = &event
@@ -14031,6 +14043,8 @@ impl<'a> Game<'a> {
             was_playing: false,
             pause: false,
             debug: false,
+            voice_panel_open: false,
+            voice_mic_enabled: false,
             screen: Screen::Playing,
             window: None,
             renderer: None,
