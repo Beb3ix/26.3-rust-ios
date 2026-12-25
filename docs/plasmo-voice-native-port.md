@@ -101,6 +101,12 @@ These details must be checked against the exact 2.2.1 source and packet serializ
 - Added GitHub Actions checks for protocol, Opus audio and Horizon client compilation.
 - The client announces `plasmo:voice/v2` through the `minecraft:register` play payload after login and after a play-phase reconfiguration. Paper checks registered channels when the voice plugin starts while players are already online; newly joined players are also covered by Plasmo Voice's independent PlayerInfo request scheduler.
 
+## On-screen voice controls
+
+The iOS in-game HUD now has a dedicated **VOICE** button, separate from the movement controls. It opens a compact voice panel with the Plasmo Voice handshake status and an explicit microphone enable/disable control. Microphone capture remains off by default and is started only after the player taps the enable control. Taps inside the panel are consumed so they do not leak into movement, block interaction or inventory input.
+
+This is the first UI slice, not the finished settings page. Push-to-talk, mute/deafen, output volume, per-player volume and device/route settings still need to be wired.
+
 ## Current blockers
 
 - The receive path is wired through UDP ping negotiation, AES frame decryption, Opus decoding, jitter buffering and the shared output mixer, but it has not yet been tested against a real server. A 10-second no-valid-datagram deadline now restarts the UDP ping handshake; full reconnect/resynchronization and timestamp-aware jitter correction remain outstanding.
