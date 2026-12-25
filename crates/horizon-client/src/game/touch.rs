@@ -574,9 +574,10 @@ impl Game<'_> {
                 white(),
                 true,
             );
-            let connected = self.remote.as_ref().is_some_and(|remote| {
-                remote.voice_udp.is_some() && remote.voice_aes_key.is_some()
-            });
+            let connected = self
+                .remote
+                .as_ref()
+                .is_some_and(|remote| remote.voice_udp.is_some() && remote.voice_aes_key.is_some());
             let status = if connected {
                 "Plasmo Voice: подключён"
             } else if self.remote.is_some() {
@@ -584,14 +585,7 @@ impl Game<'_> {
             } else {
                 "Нет подключения к серверу"
             };
-            batch.text(
-                atlas,
-                status,
-                panel.x + 10.0,
-                panel.y + 25.0,
-                white(),
-                true,
-            );
+            batch.text(atlas, status, panel.x + 10.0, panel.y + 25.0, white(), true);
 
             let toggle = voice_toggle_rect(batch.width);
             tile(batch, atlas, toggle, self.voice_mic_enabled);
